@@ -1,6 +1,8 @@
 import { statSync } from "node:fs";
 import { CommandRegistry } from "./handlers/registry.js";
-import { loadCommands, loadEvents, loadInteractionHandlers } from "./loaders/files.js";
+import { loadCommands, loadEvents, loadInteractionHandlers, loadPlugins } from "./loaders/files.js";
+import { PluginRegistry } from "./plugins.js";
+import type { SparkPlugin } from "./plugins.js";
 import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import {
@@ -26,6 +28,22 @@ export interface InvokeResult {
   remainingMs?: number;
   value?: unknown;
 }
+
+/** Everything invoke() needs about one slash or prefix invocation. */
+type InvocationContext = {
+  userId: string;
+  guildId?: string | null;
+  inGuild: boolean;
+  memberPermissions: Set<string>;
+  raw: unknown;
+  args?: string[];
+  kind: "slash" | "prefix";
+  commandType?: CommandType;
+  targetId?: string | null;
+  subcommand?: string | null;
+  subcommandGroup?: string | null;
+  options?: Record<string, unknown>;
+};
 
 /**
  * Member permissions for one interaction or message.
@@ -92,6 +110,7 @@ export class SparkBot {
   readonly commands = new CommandRegistry();
   readonly cooldowns = new CooldownStore();
   readonly interactions = new InteractionRouter();
+  readonly plugins = new PluginRegistry();
   events: LoadedEvent[] = [];
   ready = false;
   // Per-client bookkeeping: a WeakSet keeps a client attached exactly once
@@ -107,6 +126,15 @@ export class SparkBot {
       prefix: options.prefix ?? "!",
       commandsDir: options.commandsDir,
     };
+  }
+
+  /**
+   * Registers a plugin. Call before `load()` so its `setup` hook runs; a
+   * plugin added later still receives the runtime hooks from then on.
+   */
+  use(plugin: SparkPlugin): this {
+    this.plugins.use(plugin);
+    return this;
   }
 
   async load(): Promise<this> {
@@ -175,6 +203,37 @@ export class SparkBot {
         }
       }
     }
+    // Plugins load last so setup() sees the final registries and can extend
+    // them. `plugins` is plain JavaScript from the options object: a string or
+    // object used to be iterated or throw mid-load.
+    if (this.options.plugins !== undefined) {
+      if (!Array.isArray(this.options.plugins)) {
+        throw new Error("plugins must be an array of plugin objects");
+      }
+      for (const plugin of this.options.plugins) this.use(plugin);
+    }
+    if (this.options.pluginsDir) {
+      // Same reasoning as commandsDir: a typo'd path must not silently leave
+      // the bot without the plugins it expects.
+      let pluginsIsDirectory = false;
+      try {
+        pluginsIsDirectory = statSync(this.options.pluginsDir).isDirectory();
+      } catch {
+        // Fall through to the same error as a path that exists but is a file.
+      }
+      if (!pluginsIsDirectory) {
+        throw new Error(`pluginsDir is not a directory: ${this.options.pluginsDir}`);
+      }
+      const loadedPlugins = await loadPlugins(this.options.pluginsDir);
+      for (const loaded of loadedPlugins) {
+        try {
+          this.use(loaded.plugin);
+        } catch (error) {
+          throw new Error(`${loaded.path}: ${(error as Error | null | undefined)?.message ?? error}`);
+        }
+      }
+    }
+    await this.plugins.setup(this);
     return this;
   }
 
@@ -240,29 +299,34 @@ export class SparkBot {
     this.options.client = client;
     const onReady = async () => {
       this.ready = true;
-      if (this.options.autoRegister === false) return;
       // discord.js sets client.user before it emits ready, so both this call
-      // and the ready event can reach here. Register once per client.
+      // and the ready event can reach here. Register slash commands and run
+      // plugin ready hooks once per client.
       if (this.readyHandled.has(client)) return;
       this.readyHandled.add(client);
-      try {
-        // Discord's bulk overwrite replaces the whole command list, so an
-        // empty payload deletes every registered command. An empty commands
-        // dir (or a bot with only prefix commands) must not wipe them on ready;
-        // registerSlash() stays available for a deliberate clear.
-        if (!this.slashPayload().length) {
-          console.warn("[sparkcord] no slashable commands loaded; skipping slash registration");
-          return;
+      if (this.options.autoRegister !== false) {
+        try {
+          // Discord's bulk overwrite replaces the whole command list, so an
+          // empty payload deletes every registered command. An empty commands
+          // dir (or a bot with only prefix commands) must not wipe them on ready;
+          // registerSlash() stays available for a deliberate clear.
+          if (!this.slashPayload().length) {
+            console.warn("[sparkcord] no slashable commands loaded; skipping slash registration");
+          } else {
+            await this.registerSlash(client);
+          }
+        } catch (error) {
+          // A nullish rejection must not turn this handler into an unhandled
+          // rejection: the async listener has no caller to catch a TypeError.
+          console.error(
+            "[sparkcord] slash registration failed:",
+            (error as Error | null | undefined)?.message ?? error,
+          );
         }
-        await this.registerSlash(client);
-      } catch (error) {
-        // A nullish rejection must not turn this handler into an unhandled
-        // rejection: the async listener has no caller to catch a TypeError.
-        console.error(
-          "[sparkcord] slash registration failed:",
-          (error as Error | null | undefined)?.message ?? error,
-        );
       }
+      // Runs even with autoRegister: false: readiness is independent of
+      // registration, and a plugin error is contained by the registry.
+      await this.plugins.ready(this, client);
     };
     // discord.js 14.16 renamed `ready` to `clientReady` and discord.js 15
     // removed the old name. Listening for `ready` still works on 14.x but
@@ -306,6 +370,11 @@ export class SparkBot {
   }
 
   async handleInteraction(interaction: unknown): Promise<InvokeResult> {
+    // Plugins run first so one can observe or veto every payload, including a
+    // malformed one. A veto is reported like any other skipped invocation.
+    if (!(await this.plugins.interaction(interaction, this))) {
+      return { ok: false, reason: "plugin" };
+    }
     // Public method typed `unknown`: a nullish or primitive payload is simply
     // not a slash command, not a reason to throw while reading its predicates.
     if (interaction === null || typeof interaction !== "object") {
@@ -439,6 +508,10 @@ export class SparkBot {
   }
 
   async handleMessage(message: unknown): Promise<InvokeResult> {
+    // Same as handleInteraction(): plugins see every payload first and may veto.
+    if (!(await this.plugins.message(message, this))) {
+      return { ok: false, reason: "plugin" };
+    }
     // Same reasoning as handleInteraction(): only a real message object can be
     // a prefix command, and a malformed payload must not throw here.
     if (message === null || typeof message !== "object") {
@@ -472,27 +545,27 @@ export class SparkBot {
     });
   }
 
-  async invoke(
-    name: string,
-    ctx: {
-      userId: string;
-      guildId?: string | null;
-      inGuild: boolean;
-      memberPermissions: Set<string>;
-      raw: unknown;
-      args?: string[];
-      kind: "slash" | "prefix";
-      commandType?: CommandType;
-      targetId?: string | null;
-      subcommand?: string | null;
-      subcommandGroup?: string | null;
-      options?: Record<string, unknown>;
-    },
-  ): Promise<InvokeResult> {
+  async invoke(name: string, ctx: InvocationContext): Promise<InvokeResult> {
     // commandType is optional on this public method, and an untyped caller may
     // pass null or garbage: only the two real context menu types survive.
     const commandType: CommandType =
       ctx.commandType === "user" || ctx.commandType === "message" ? ctx.commandType : "chat";
+    const result = await this.invokeCommand(name, ctx, commandType);
+    // Observational hook: runs for every outcome (unknown, denied, cooldown,
+    // success, error) and cannot change the result.
+    await this.plugins.command(
+      result,
+      { name, kind: ctx.kind, userId: ctx.userId, guildId: ctx.guildId ?? null, raw: ctx.raw },
+      this,
+    );
+    return result;
+  }
+
+  private async invokeCommand(
+    name: string,
+    ctx: InvocationContext,
+    commandType: CommandType,
+  ): Promise<InvokeResult> {
     const loaded =
       ctx.kind === "prefix"
         ? this.commands.prefixable(name)

@@ -170,6 +170,35 @@ export default {
 
 Metin yerine embed oluşturmak istediğinizde `groupCommandsByCategory()` aynı gruplamayı yapılandırılmış bölümler olarak döndürür.
 
+## Eklentiler
+
+Bir eklenti, framework'ü çatallamadan bir botu genişletir. Eklenti nesnelerini `plugins` ile kaydedin ya da her dosyaya bir modül koyup `pluginsDir` geçin:
+
+```ts
+// src/plugins/audit.ts
+import type { SparkPlugin } from "sparkcord";
+
+export default {
+  name: "audit",
+  setup(bot) {
+    bot.interactions.onComponent({ customId: "audit", run: () => "ok" });
+  },
+  onCommand(result, info) {
+    console.log(`[audit] ${info.kind} ${info.name}: ${result.ok}`);
+  },
+} satisfies SparkPlugin;
+```
+
+```ts
+const bot = await createSparkBot({
+  commandsDir: "./src/commands",
+  plugins: [metricsPlugin],
+  pluginsDir: "./src/plugins",
+});
+```
+
+Kancalar kayıt sırasıyla çalışır. `setup` `load()` sırasında bir kez çalışır ve bot üzerinde komut veya etkileşim işleyicisi kaydedebilir; `onReady` istemci hazır olduğunda her istemci için bir kez çalışır; `onInteraction` ve `onMessage` yönlendirmeden önce çalışır ve veriyi iptal etmek için `false` döndürebilir; `onCommand` her çağrının sonucunu gözlemler. Çalışma zamanı kanca hatası günlüğe yazılır ve olay hatası gibi izole edilir; başarısız bir `setup` ise `load()`'u reddettirir. Eklenti adları büyük/küçük harf duyarsız olarak benzersizdir ve `bot.use(plugin)` oluşturulduktan sonra bir eklenti kaydeder.
+
 ## Intent'ler
 
 | Özellik | Intent |
