@@ -110,6 +110,16 @@ describe("loadCommands and loadEvents", () => {
     await expect(loadCommands(dir)).rejects.toThrow(/Invalid command module/);
   });
 
+  it("rejects a command module whose name is not a non-empty string", async () => {
+    const numeric = moduleDir();
+    writeFileSync(join(numeric, "numeric.js"), 'export default { name: 123, description: "numeric", run: () => 1 };\n');
+    await expect(loadCommands(numeric)).rejects.toThrow(/Invalid command module/);
+
+    const empty = moduleDir();
+    writeFileSync(join(empty, "empty.js"), 'export default { name: "", description: "empty", run: () => 1 };\n');
+    await expect(loadCommands(empty)).rejects.toThrow(/Invalid command module/);
+  });
+
   it("collects failing modules through onError and keeps loading the rest", async () => {
     const dir = moduleDir();
     writeFileSync(join(dir, "good.js"), 'export default { name: "good", description: "ok", run: () => 1 };\n');
@@ -144,6 +154,18 @@ describe("loadCommands and loadEvents", () => {
     const broken = moduleDir();
     writeFileSync(join(broken, "bad.js"), 'export default { name: "bad" };\n');
     await expect(loadEvents(broken)).rejects.toThrow(/Invalid event module/);
+  });
+
+  it("rejects an event module whose name is not a non-empty string", async () => {
+    // client.on() stringifies a number, so `name: 123` used to register a
+    // listener for "123" and never run the handler.
+    const numeric = moduleDir();
+    writeFileSync(join(numeric, "numeric.js"), 'export default { name: 123, run: () => 1 };\n');
+    await expect(loadEvents(numeric)).rejects.toThrow(/Invalid event module/);
+
+    const empty = moduleDir();
+    writeFileSync(join(empty, "empty.js"), 'export default { name: "", run: () => 1 };\n');
+    await expect(loadEvents(empty)).rejects.toThrow(/Invalid event module/);
   });
 
   it("exposes the definition exactly as the module wrote it", async () => {
