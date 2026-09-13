@@ -25,11 +25,11 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `cooldowns` | The [`CooldownStore`](#cooldownstore). |
 | `interactions` | The [`InteractionRouter`](#interactionrouter). |
 | `events` | Loaded event modules (`LoadedEvent[]`). |
-| `ready` | `true` once the attached client emitted `ready`. |
+| `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
 | `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Rejects when `commandsDir` is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet. |
-| `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `ready`. Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
+| `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
 | `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
@@ -676,13 +676,16 @@ interface SparkOptions {
   autoRegister?: boolean;
   denyReplies?: boolean;
   componentsDir?: string;
+  readyEvent?: "clientReady" | "ready";
 }
 ```
 
 Constructor options. `prefix` defaults to `"!"`, `autoRegister` and
 `denyReplies` default to `true`. `commandsDir` and `eventsDir` must be
 filesystem paths, not `file://` URLs. `componentsDir` is reserved for a future
-component-directory loader and is not read yet.
+component-directory loader and is not read yet. `readyEvent` defaults to
+`"clientReady"`; set it to `"ready"` for clients that only emit the deprecated
+pre-14.16 event.
 
 ### `SparkClientLike` **type**
 
