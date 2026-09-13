@@ -255,7 +255,7 @@ Denied invocations (`ownerOnly`, missing permission, guild-only, cooldown) **do 
 
 Autocomplete handlers are gated by the same `ownerOnly`, `guildOnly`, and `permissions` checks before they run: an unauthorized member receives no suggestions and the handler is never invoked.
 
-Cooldown keys are `command:userId` by default, or `command:guild:guildId` when a command sets `cooldownScope: "guild"`. The store garbage-collects expired entries once it reaches 500 keys so a long-lived process does not leak forever.
+Cooldown keys are `command:userId` by default, `command:guild:guildId` when a command sets `cooldownScope: "guild"`, or `command:channel:channelId` when it sets `"channel"` (both shared scopes fall back to the user key when their id is absent). The store garbage-collects expired entries once it reaches 500 keys so a long-lived process does not leak forever.
 
 ## Event modules
 
@@ -344,6 +344,7 @@ import type { CommandContext } from "sparkcord";
 // ctx.userId           author / interaction user
 // ctx.guildId          guild id, null in DMs
 // ctx.inGuild
+// ctx.channelId        channel id, or null when the payload has none
 // ctx.memberPermissions  Set<string> of permission names
 // ctx.raw              Message or ChatInputCommandInteraction
 // ctx.args             prefix args (string[])
