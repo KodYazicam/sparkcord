@@ -18,6 +18,7 @@ export {
   type PermissionContext,
 } from "./utils/permissions.js";
 export { CooldownStore, cooldownKey } from "./utils/cooldown.js";
+export { DISCORD_LOCALES, isDiscordLocale, type DiscordLocale } from "./utils/locales.js";
 export {
   groupCommandsByCategory,
   renderHelp,
