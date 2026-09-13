@@ -9,6 +9,12 @@ export interface ValidationIssue {
   message: string;
 }
 
+/**
+ * Discord's cap on CHAT_INPUT commands per scope (global or one guild).
+ * Exceeding it rejects the whole bulk overwrite, so no command is registered.
+ */
+export const MAX_SLASH_COMMANDS = 100;
+
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
 const OPTION_TYPES = new Set([
   "string",
@@ -346,6 +352,15 @@ export async function validateCommands(
     });
   } catch (error) {
     return { issues: [{ path: dir, message: describeError(error) }], commands: 0 };
+  }
+  // Discord rejects the entire bulk overwrite past this cap, so a directory
+  // that validates every command individually would still register nothing.
+  const slashable = loaded.filter((command) => (command.definition?.kind ?? "both") !== "prefix");
+  if (slashable.length > MAX_SLASH_COMMANDS) {
+    issues.push({
+      path: dir,
+      message: `${slashable.length} slash commands loaded, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; mark some commands kind: "prefix" or remove them`,
+    });
   }
   for (const command of loaded) {
     // One malformed module must never abort the whole run: report it against
