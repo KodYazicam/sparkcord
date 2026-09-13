@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { run } from "../src/cli.js";
+import { packageVersion } from "../src/version.js";
 
 function tempDir(): string {
   return mkdtempSync(join(tmpdir(), "sparkcord-cli-help-"));
@@ -24,6 +25,21 @@ describe("CLI subcommand help", () => {
         const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
         expect(run(["init", flag], dir)).toBe(0);
         expect(printedLog(log)).toContain("Usage:");
+        // The destructive part of the old behaviour: starter files appeared.
+        expect(readdirSync(dir)).toEqual([]);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+
+  for (const flag of ["--version", "-v"]) {
+    it(`init ${flag} prints the version instead of scaffolding`, () => {
+      const dir = tempDir();
+      try {
+        const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+        expect(run(["init", flag], dir)).toBe(0);
+        expect(printedLog(log)).toContain(packageVersion());
         // The destructive part of the old behaviour: starter files appeared.
         expect(readdirSync(dir)).toEqual([]);
       } finally {
