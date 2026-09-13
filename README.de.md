@@ -55,6 +55,8 @@ npm start
 
 Lieber pures JavaScript? [`examples/basic-bot`](./examples/basic-bot) ist ein lauffähiger Node-20+-Bot mit einem Slash- und einem Prefix-Befehl und ohne Build-Schritt.
 
+Sie haben bereits einen Bot mit discord.js geschrieben? Die [Migrationsanleitung](./docs/MIGRATION.md) (auf Englisch) beschreibt Schritt für Schritt den Umzug von Command-Routing, Berechtigungen, Cooldowns und Interaktionen.
+
 Einladungslink (`CLIENT_ID` durch Ihre Anwendungs-ID ersetzen). **Verwenden Sie nicht Administrator (`permissions=8`).**
 
 ```text
