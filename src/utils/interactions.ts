@@ -1,6 +1,9 @@
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
 export function interactionKind(raw: unknown): InteractionKind {
+  // A nullish or primitive payload is simply not a known interaction; reading
+  // a predicate off it used to throw before the caller could report anything.
+  if (raw === null || typeof raw !== "object") return "unknown";
   const ix = raw as {
     isChatInputCommand?: () => boolean;
     isButton?: () => boolean;
@@ -51,7 +54,8 @@ function isAnySelectMenu(ix: {
 }
 
 export function customIdHead(raw: unknown): string | null {
-  const id = (raw as { customId?: string }).customId;
+  if (raw === null || typeof raw !== "object") return null;
+  const id = (raw as { customId?: unknown }).customId;
   if (!id || typeof id !== "string") return null;
   const head = id.split("_")[0];
   if (!/^[a-zA-Z0-9-]{1,64}$/.test(head)) return null;
