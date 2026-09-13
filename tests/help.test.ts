@@ -90,6 +90,26 @@ describe("help category grouping", () => {
     expect(sections).toHaveLength(1);
     expect(sections[0].commands[0].aliases).toEqual(["ok"]);
   });
+
+  it("stays total when HelpOptions is malformed at runtime", () => {
+    const commands = [
+      command({ name: "ping" }),
+      command({ name: "ban", category: "Moderation" }),
+    ];
+
+    expect(() => groupCommandsByCategory(commands, null as unknown as object)).not.toThrow();
+    expect(
+      groupCommandsByCategory(commands, {
+        categoryOrder: "moderation" as unknown as string[],
+        fallbackCategory: 42 as unknown as string,
+      }).map((section) => section.category),
+    ).toEqual(["general", "Moderation"]);
+    expect(
+      groupCommandsByCategory(commands, {
+        categoryOrder: ["moderation", 7 as unknown as string],
+      }).map((section) => section.category),
+    ).toEqual(["Moderation", "general"]);
+  });
 });
 
 describe("renderHelp", () => {
@@ -128,5 +148,17 @@ describe("renderHelp", () => {
   it("returns a friendly message for an empty registry", () => {
     expect(renderHelp([])).toBe("No commands loaded.");
     expect(renderHelp([], { emptyText: "Nothing here." })).toBe("Nothing here.");
+    expect(renderHelp([], { emptyText: 5 as unknown as string })).toBe("No commands loaded.");
+  });
+
+  it("stays total when options are malformed at runtime", () => {
+    const text = renderHelp([command({ name: "ping" })], {
+      prefix: 5 as unknown as string,
+      title: 7 as unknown as string,
+    });
+
+    expect(text).toContain("**Commands**");
+    expect(text).toContain("`ping`");
+    expect(renderHelp([], null as unknown as object)).toBe("No commands loaded.");
   });
 });

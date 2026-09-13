@@ -61,7 +61,15 @@ export function groupCommandsByCategory(
   commands: Iterable<HelpInput>,
   options: HelpOptions = {},
 ): HelpSection[] {
-  const fallback = options.fallbackCategory?.trim() || "general";
+  // HelpOptions also arrives from untyped JavaScript callers: a string
+  // categoryOrder, a numeric fallbackCategory, or a null options object used to
+  // throw before the first command was rendered. Normalise instead, keeping the
+  // documented behaviour for every well-typed value.
+  const opts: HelpOptions = options && typeof options === "object" ? options : {};
+  const fallback =
+    typeof opts.fallbackCategory === "string" && opts.fallbackCategory.trim()
+      ? opts.fallbackCategory.trim()
+      : "general";
   const groups = new Map<string, { category: string; commands: HelpCommand[] }>();
 
   for (const entry of commands) {
@@ -87,7 +95,8 @@ export function groupCommandsByCategory(
   }
 
   const fallbackKey = fallback.toLowerCase();
-  const order = (options.categoryOrder ?? [])
+  const order = (Array.isArray(opts.categoryOrder) ? opts.categoryOrder : [])
+    .filter((category): category is string => typeof category === "string")
     .map((category) => category.trim().toLowerCase())
     .filter(Boolean);
   const rank = (key: string): number => {
@@ -121,18 +130,24 @@ export function groupCommandsByCategory(
  * ```
  */
 export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions = {}): string {
-  const sections = groupCommandsByCategory(commands, options);
-  if (!sections.length) return options.emptyText ?? "No commands loaded.";
+  // Same normalisation as groupCommandsByCategory(): renderHelp() is public and
+  // is called from plain JavaScript, so a null or partially malformed options
+  // object must not throw while building the text.
+  const opts: HelpOptions = options && typeof options === "object" ? options : {};
+  const sections = groupCommandsByCategory(commands, opts);
+  if (!sections.length) {
+    return typeof opts.emptyText === "string" ? opts.emptyText : "No commands loaded.";
+  }
 
-  const title = options.title ?? "Commands";
-  const prefix = options.prefix ? ` (prefix: \`${options.prefix}\`)` : "";
+  const title = typeof opts.title === "string" ? opts.title : "Commands";
+  const prefix = opts.prefix ? ` (prefix: \`${opts.prefix}\`)` : "";
   const lines = [`**${title}**${prefix}`];
 
   for (const section of sections) {
     lines.push("", `**${section.category}**`);
     for (const command of section.commands) {
       const aliases =
-        options.aliases === false || !command.aliases.length
+        opts.aliases === false || !command.aliases.length
           ? ""
           : ` (aliases: ${command.aliases.map((alias) => `\`${alias}\``).join(", ")})`;
       lines.push(`- \`${command.name}\` - ${command.description}${aliases}`);

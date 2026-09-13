@@ -15,7 +15,9 @@ export interface PermissionContext {
 export function isAdministrator(permissions?: Set<string>): boolean {
   if (!permissions) return false;
   for (const name of permissions) {
-    if (name.toLowerCase() === "administrator") return true;
+    // Downstream code builds these sets by hand; a raw flag or a nullish entry
+    // is a caller mistake, not a reason for a boolean helper to throw.
+    if (typeof name === "string" && name.toLowerCase() === "administrator") return true;
   }
   return false;
 }
@@ -25,6 +27,7 @@ function memberBits(permissions?: Set<string>): bigint {
   let bits = 0n;
   if (!permissions) return bits;
   for (const name of permissions) {
+    if (typeof name !== "string") continue;
     const value = permissionBits(name);
     if (value !== undefined) bits |= value;
   }
@@ -41,9 +44,9 @@ function grants(permission: string, permissions: Set<string> | undefined, bits: 
   if (value !== undefined) return (bits & value) !== 0n;
   // Not in the table (a future flag): stay fail-closed, but match the name
   // case-insensitively like the rest of the permission API.
-  const wanted = permission.toLowerCase();
+  const wanted = typeof permission === "string" ? permission.toLowerCase() : "";
   for (const name of permissions ?? []) {
-    if (name.toLowerCase() === wanted) return true;
+    if (typeof name === "string" && name.toLowerCase() === wanted) return true;
   }
   return false;
 }
