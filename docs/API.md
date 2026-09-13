@@ -589,8 +589,11 @@ optionsFromPrefix(args: string[], spec?: CommandOption[]): Record<string, unknow
 ```
 
 Maps positional words onto the option spec in order. `integer`/`number` values
-are coerced when finite, `boolean` accepts `1`, `true`, `yes`, and `on`, and
-everything else stays a string. Missing arguments are omitted.
+are coerced when finite, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
+`false`, `no`, `off`), and everything else stays a string - an unrecognised
+boolean token is kept as written instead of silently becoming `false`, so
+[`checkPrefixInvocation`](#checkprefixinvocation) can report it. Missing
+arguments are omitted.
 
 ### `subcommandsFromSlash`
 
@@ -623,6 +626,36 @@ interface PrefixInvocation {
   options: Record<string, unknown>;
 }
 ```
+
+### `checkPrefixInvocation`
+
+```ts
+checkPrefixInvocation(args: string[], spec?: CommandOption[]): PrefixInvocationCheck
+```
+
+Parses the invocation exactly like
+[`parsePrefixInvocation`](#parseprefixinvocation) and additionally reports what
+would make it fail at runtime: a missing required option of the invoked
+subcommand branch, a value outside the declared `choices`, a non-integer for an
+`integer` option, a non-number for a `number` option, a `boolean` token that is
+not true/false/yes/no/on/off/1/0, an unknown subcommand, or a subcommand group
+used without its subcommand.
+
+`SparkBot` applies it to every prefix command: an invalid invocation replies
+with the aggregated message (unless `denyReplies: false`) and resolves to
+`{ ok: false, reason: "usage" }` before a cooldown is consumed. Slash
+invocations are not checked - Discord validates them before they reach the bot.
+
+### `PrefixInvocationCheck` **type**
+
+```ts
+interface PrefixInvocationCheck extends PrefixInvocation {
+  issues: string[];
+}
+```
+
+The parsed invocation plus its usage problems; `issues` is empty when the
+invocation is usable.
 
 ### `replyTo`
 

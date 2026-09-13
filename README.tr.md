@@ -114,6 +114,8 @@ Seçenek `type` değerleri: `string` (varsayılan), `integer`, `boolean`, `user`
 
 Prefix argümanları `command.options` üzerine **sırayla** eşlenir (`!ban 123 spam` → `{ user: "123", reason: "spam" }`). Tamsayı ve boolean değerler dönüştürülür; artan sözcükler `ctx.args` içinde kalır. Slash tarafında `ctx.options` alanı `interaction.options.data` üzerinden doldurulur.
 
+Zorunlu seçenekler, `choices` listeleri ve sayı/boolean tipleri prefix çağrılarında da denetlenir: eksik zorunlu seçenek, listede olmayan değer, sayı olmayan bir sayı ya da yanlış yazılmış alt komut tek bir kullanım hatası olarak yanıtlanır ve bekleme süresini **başlatmaz**. Bu yanıtı kendiniz ele almak için `denyReplies: false` ayarlayın; çağrı her iki durumda da `{ ok: false, reason: "usage" }` döner.
+
 ## Bağlam menüsü komutları
 
 Discord'da bir üyeye veya mesaja sağ tıklayarak açılan komutlar da vardır. Normal bir slash komutu yerine bunlardan birini kaydetmek için `type` alanını ayarlayın:
