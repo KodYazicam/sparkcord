@@ -110,6 +110,30 @@ describe("loadCommands and loadEvents", () => {
     await expect(loadCommands(dir)).rejects.toThrow(/Invalid command module/);
   });
 
+  it("collects failing modules through onError and keeps loading the rest", async () => {
+    const dir = moduleDir();
+    writeFileSync(join(dir, "good.js"), 'export default { name: "good", description: "ok", run: () => 1 };\n');
+    writeFileSync(join(dir, "broken.js"), 'export default { description: "missing name and run" };\n');
+    const failures: Array<{ file: string; error: unknown }> = [];
+    const loaded = await loadCommands(dir, undefined, (file, error) => failures.push({ file, error }));
+
+    expect(loaded.map((entry) => entry.definition.name)).toEqual(["good"]);
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.file).toBe(join(dir, "broken.js"));
+    expect((failures[0]?.error as Error).message).toMatch(/Invalid command module/);
+  });
+
+  it("collects failing event modules through onError too", async () => {
+    const dir = moduleDir();
+    writeFileSync(join(dir, "ready.js"), 'export default { name: "ready", run: () => 1 };\n');
+    writeFileSync(join(dir, "broken.js"), 'export default { name: "broken" };\n');
+    const failures: string[] = [];
+    const loaded = await loadEvents(dir, undefined, (file) => failures.push(file));
+
+    expect(loaded.map((entry) => entry.definition.name)).toEqual(["ready"]);
+    expect(failures).toEqual([join(dir, "broken.js")]);
+  });
+
   it("loads event modules and rejects ones without a name or a run function", async () => {
     const dir = moduleDir();
     writeFileSync(join(dir, "ready.js"), 'export default { name: "ready", once: true, run: () => 1 };\n');
