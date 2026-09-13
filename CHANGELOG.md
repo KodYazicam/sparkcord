@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `componentsDir` is now read: component (button, select, modal) and
+  autocomplete handler modules are loaded from a directory and registered on
+  the interaction router, completing the file-based setup next to
+  `commandsDir` and `eventsDir`. One handler per module: `{ customId, run }`
+  registers a component handler, `{ command, run }` an autocomplete handler;
+  `component`/`autocomplete` named exports work too. Setting both fields or
+  neither, a missing `run`, an invalid `customId`, or two files for the same
+  id/command are rejected at load with the file path. `loadInteractionHandlers`
+  and the `LoadedInteractionHandler` type are exported for programmatic use.
 - `mentionable` and `attachment` command-option types, mapped to Discord's
   application-command types and accepted by `validate` (they are slash-only
   value types, so choices and autocomplete stay rejected).

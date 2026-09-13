@@ -1,6 +1,6 @@
 import { statSync } from "node:fs";
 import { CommandRegistry } from "./handlers/registry.js";
-import { loadCommands, loadEvents } from "./loaders/files.js";
+import { loadCommands, loadEvents, loadInteractionHandlers } from "./loaders/files.js";
 import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import { parsePrefixArgs, toSlashPayload, optionsFromPrefix, optionsFromSlash, replyTo } from "./utils/slash.js";
@@ -96,6 +96,43 @@ export class SparkBot {
         throw new Error(`eventsDir is not a directory: ${this.options.eventsDir}`);
       }
       this.events = await loadEvents(this.options.eventsDir);
+    }
+    if (this.options.componentsDir) {
+      // Same reasoning as commandsDir/eventsDir: a typo'd path must not leave
+      // the bot silently without its button and autocomplete handlers.
+      let componentsIsDirectory = false;
+      try {
+        componentsIsDirectory = statSync(this.options.componentsDir).isDirectory();
+      } catch {
+        // Fall through to the same error as a path that exists but is a file.
+      }
+      if (!componentsIsDirectory) {
+        throw new Error(`componentsDir is not a directory: ${this.options.componentsDir}`);
+      }
+      const handlers = await loadInteractionHandlers(this.options.componentsDir);
+      // Two files for the same customId/command would silently shadow each
+      // other in the router's maps, so reject them with both paths instead.
+      const seen = new Map<string, string>();
+      for (const loaded of handlers) {
+        const key =
+          loaded.kind === "component"
+            ? `component:${loaded.handler.customId.toLowerCase()}`
+            : `autocomplete:${loaded.handler.command.toLowerCase()}`;
+        const previous = seen.get(key);
+        if (previous) {
+          const id = key.slice(key.indexOf(":") + 1);
+          throw new Error(
+            `Duplicate handler for ${id} in ${loaded.path} (already loaded from ${previous})`,
+          );
+        }
+        seen.set(key, loaded.path);
+        try {
+          if (loaded.kind === "component") this.interactions.onComponent(loaded.handler);
+          else this.interactions.onAutocomplete(loaded.handler);
+        } catch (error) {
+          throw new Error(`${loaded.path}: ${(error as Error | null | undefined)?.message ?? error}`);
+        }
+      }
     }
     return this;
   }
