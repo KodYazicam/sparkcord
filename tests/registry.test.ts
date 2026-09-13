@@ -79,6 +79,22 @@ describe("registry name/alias collisions", () => {
     expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid alias/);
     expect(reg.resolve("oops")).toBeUndefined();
   });
+
+  it("rejects a malformed options field with a clear error instead of a TypeError", () => {
+    const reg = new CommandRegistry();
+    const malformed = { ...command({ name: "oops" }), options: {} } as unknown as CommandDefinition;
+
+    expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid options/);
+    expect(reg.resolve("oops")).toBeUndefined();
+  });
+
+  it("rejects a non-object option entry without registering the command", () => {
+    const reg = new CommandRegistry();
+    const malformed = { ...command({ name: "oops" }), options: [null] } as unknown as CommandDefinition;
+
+    expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid option/);
+    expect(reg.resolve("oops")).toBeUndefined();
+  });
 });
 
 describe("validate name/alias collisions", () => {
