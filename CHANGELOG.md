@@ -125,6 +125,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Autocomplete handlers that return their choices now have them sent.
+  `handleInteraction()` always acknowledged with an empty list, so the
+  documented `run({ focused }) { return [...] }` pattern showed an empty
+  picker. A returned array is now used as the acknowledgement, a non-array
+  return still closes the picker with `[]`, and a handler that answered
+  through `raw.respond()` itself keeps working when the fallback
+  acknowledgement fails.
 - Slash and autocomplete permission checks now read `interaction.memberPermissions`
   instead of `member.permissions`. `member.permissions` is only a
   `PermissionsBitField` for a cached `GuildMember` - an uncached member carries the

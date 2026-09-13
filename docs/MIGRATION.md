@@ -273,7 +273,9 @@ bot.interactions.onAutocomplete({
 
 The handler runs only after the command's `ownerOnly`, `guildOnly`, and
 `permissions` checks pass, so an unauthorized member gets no suggestions.
-Do not combine `autocomplete: true` with `choices` on the same option; Discord
+Return the choices (or call `raw.respond()` yourself); sparkcord sends a
+returned array and closes the picker with an empty list otherwise. Do not
+combine `autocomplete: true` with `choices` on the same option; Discord
 rejects it.
 
 ## 7. Events
