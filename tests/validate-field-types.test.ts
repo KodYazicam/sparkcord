@@ -79,6 +79,30 @@ describe("validate command field types", () => {
     expect(messages({ ...ping, run: undefined }).some((m) => m.includes("run must be a function"))).toBe(true);
   });
 
+  it("reports a non-object command definition instead of reading its fields", () => {
+    for (const definition of [null, undefined, 42, "ping"]) {
+      expect(messages(definition), JSON.stringify(definition)).toEqual(["module must export a command object"]);
+    }
+  });
+
+  it("rejects a non-boolean ownerOnly flag", () => {
+    expect(messages({ ...ping, ownerOnly: "yes" }).some((m) => m.includes("ownerOnly must be a boolean"))).toBe(true);
+  });
+
+  it("reports malformed choice lists and choice entries", () => {
+    const withChoices = (choices: unknown) =>
+      messages({ ...ping, options: [{ name: "target", description: "d", choices }] });
+
+    expect(withChoices("nope").some((m) => m.includes("choices must be an array"))).toBe(true);
+    expect(withChoices([{ value: "a" }]).some((m) => m.includes("choice without a name"))).toBe(true);
+    expect(withChoices([{ name: "x".repeat(101), value: "a" }]).some((m) => m.includes("choice name of 101 chars"))).toBe(
+      true,
+    );
+    expect(withChoices([{ name: "a", value: true }]).some((m) => m.includes("choice value that is not a string or number"))).toBe(
+      true,
+    );
+  });
+
   it("contains a crash while validating one module and keeps going", async () => {
     const dir = mkdtempSync(join(tmpdir(), "sparkcord-validate-contain-"));
     writeFileSync(
