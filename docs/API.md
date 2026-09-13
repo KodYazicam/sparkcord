@@ -515,6 +515,11 @@ Splits `!ban 123 spam` into `{ name: "ban", args: ["123", "spam"] }`. Returns
 `null` when the content does not start with `prefix` or has no command name.
 The name is lowercased.
 
+Arguments may be quoted: `!say "hello world"` yields one argument
+`"hello world"`, single quotes work too, and a backslash escapes the next
+character inside double quotes. Unquoted input splits on whitespace exactly as
+before, and an unterminated quote keeps what was read.
+
 ### `optionsFromSlash`
 
 ```ts

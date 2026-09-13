@@ -194,7 +194,7 @@ Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Di
 
 Slash: `ctx.options` is filled from `interaction.options.data`.
 
-Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. `ctx.args` keeps every word after the command name; mapping options does not consume them.
+Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. `ctx.args` keeps every word after the command name; mapping options does not consume them. Quote an argument to keep spaces in it: `!say "hello world"` → `args: ["hello world"]` (single quotes work too, and `\"` escapes inside double quotes).
 
 ### Subcommands
 

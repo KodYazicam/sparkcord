@@ -380,6 +380,29 @@ describe("prefix parser", () => {
     expect(parsePrefixArgs("hello", "!")).toBeNull();
   });
 
+  it("honours quotes and keeps unquoted splitting unchanged", () => {
+    expect(parsePrefixArgs('!say "hello world"', "!")).toEqual({
+      name: "say",
+      args: ["hello world"],
+    });
+    expect(parsePrefixArgs("!say 'hello world' tail", "!")).toEqual({
+      name: "say",
+      args: ["hello world", "tail"],
+    });
+    // Empty quoted arguments survive; escapes only apply inside double quotes.
+    expect(parsePrefixArgs('!echo "" "a b"', "!")).toEqual({
+      name: "echo",
+      args: ["", "a b"],
+    });
+    expect(parsePrefixArgs('!echo "say \\"hi\\""', "!")).toEqual({
+      name: "echo",
+      args: ['say "hi"'],
+    });
+    // An unterminated quote keeps what was read instead of dropping it.
+    expect(parsePrefixArgs('!echo "open', "!")).toEqual({ name: "echo", args: ["open"] });
+    expect(parsePrefixArgs("!ping   a\tb", "!")).toEqual({ name: "ping", args: ["a", "b"] });
+  });
+
   it("returns null instead of throwing on non-string input", () => {
     // Exported to plain JavaScript: startsWith() used to throw on these.
     expect(parsePrefixArgs(null as never, "!")).toBeNull();
