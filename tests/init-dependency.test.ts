@@ -121,6 +121,22 @@ describe("sparkcord init dependency", () => {
     expect(run(["init", target, "--force"], parent)).toBe(1);
   });
 
+  it("scaffolds missing template files inside an existing directory", () => {
+    const parent = tempDir();
+    const target = join(parent, "my-bot");
+    mkdirSync(join(target, "src", "events"), { recursive: true });
+    writeFileSync(join(target, "src", "index.ts"), "// mine");
+
+    expect(run(["init", target], parent)).toBe(0);
+
+    // The user's file is kept, but the directories it sits in are merged into
+    // instead of skipped wholesale.
+    expect(readFileSync(join(target, "src", "index.ts"), "utf8")).toBe("// mine");
+    expect(existsSync(join(target, "src", "load-env.ts"))).toBe(true);
+    expect(existsSync(join(target, "src", "events", "ready.ts"))).toBe(true);
+    expect(existsSync(join(target, "src", "commands", "ping.ts"))).toBe(true);
+  });
+
   it("reports an unreadable existing package.json instead of throwing", () => {
     const parent = tempDir();
     const target = join(parent, "my-bot");

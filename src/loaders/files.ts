@@ -62,13 +62,32 @@ export function unwrapModule<T>(mod: Record<string, unknown>): T {
 }
 
 function assertLoadable(file: string): void {
-  const stripTypes = process.execArgv.some((a) => a.includes("strip-types") || a.includes("tsx"));
-  const nativeTs = Boolean((process as NodeJS.Process & { features?: { typescript?: boolean } }).features?.typescript);
-  if (file.endsWith(".ts") && !nativeTs && !stripTypes) {
-    throw new Error(
-      `Cannot import TypeScript command ${file} on this Node process. Compile to .js, run Node 22.6+ with --experimental-strip-types, or use tsx.`,
-    );
+  if (!file.endsWith(".ts")) return;
+  // process.features.typescript is the authoritative answer when Node has
+  // native support: it is false when --no-experimental-strip-types turned it
+  // off and non-empty ("strip" or "transform") when the loader is active.
+  const features = (process as NodeJS.Process & { features?: { typescript?: unknown } }).features;
+  if (features?.typescript) return;
+  // Older Node releases expose no feature flag. NODE_OPTIONS enables the loader
+  // exactly like an execArgv flag, --experimental-transform-types also implies
+  // type stripping, and the negated flag must not match "strip-types" as a
+  // substring. Walk in order (NODE_OPTIONS first) so the last flag wins.
+  const flags = [...(process.env.NODE_OPTIONS ?? "").split(/\s+/), ...process.execArgv];
+  let stripTypes = false;
+  for (const arg of flags) {
+    if (arg === "--no-experimental-strip-types") stripTypes = false;
+    else if (
+      arg === "--experimental-strip-types" ||
+      arg === "--experimental-transform-types" ||
+      arg.includes("tsx")
+    ) {
+      stripTypes = true;
+    }
   }
+  if (stripTypes) return;
+  throw new Error(
+    `Cannot import TypeScript command ${file} on this Node process. Compile to .js, run Node 22.6+ with --experimental-strip-types, or use tsx.`,
+  );
 }
 
 export async function loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedCommand[]> {
