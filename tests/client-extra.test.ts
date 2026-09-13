@@ -144,6 +144,12 @@ describe("SparkBot interaction and message routing", () => {
     });
     expect(await bot.handleMessage(null)).toEqual({ ok: false, reason: "not-command" });
     expect(await bot.handleMessage(undefined)).toEqual({ ok: false, reason: "not-command" });
+    // A malformed payload can carry a non-string content; parsing it must not
+    // throw out of a method whose contract is `unknown` in, InvokeResult out.
+    expect(await bot.handleMessage({ author: { bot: false, id: "u" }, content: 5 })).toEqual({
+      ok: false,
+      reason: "not-command",
+    });
   });
 
   it("runs prefix commands but refuses slash-only ones", async () => {
