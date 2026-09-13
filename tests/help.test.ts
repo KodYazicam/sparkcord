@@ -60,6 +60,7 @@ describe("help category grouping", () => {
       description: "ban command",
       aliases: ["b", "banhammer"],
       kind: "both",
+      type: "chat",
     });
   });
 

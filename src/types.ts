@@ -1,5 +1,12 @@
 export type CommandKind = "slash" | "prefix" | "both";
 
+/**
+ * Discord application-command type: a chat-input (slash) command, or a
+ * right-click context menu command on a user or a message. Context menu
+ * commands only exist as interactions; there is nothing to type in chat.
+ */
+export type CommandType = "chat" | "user" | "message";
+
 /** Bucket a command cooldown by member (default) or by whole guild. */
 export type CooldownScope = "user" | "guild";
 
@@ -39,7 +46,15 @@ export interface CommandContext {
   raw: unknown;
   args?: string[];
   options: Record<string, unknown>;
+  /** Entry point: prefix messages and all interactions are `"slash"`. */
   kind: "slash" | "prefix";
+  /** Discord application-command type that invoked this command. */
+  commandType: CommandType;
+  /**
+   * Id of the user or message a context menu command was invoked on, or null
+   * for chat-input and prefix commands.
+   */
+  targetId: string | null;
   /** Subcommand that was invoked (`/admin ban` -> `"ban"`), or null. */
   subcommand: string | null;
   /** Subcommand group that was invoked (`/admin ban` -> `"admin"`), or null. */
@@ -47,9 +62,9 @@ export interface CommandContext {
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
 }
 
-export interface CommandDefinition<Ctx = CommandContext> {
+/** Fields shared by every command flavour. */
+interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
-  description: string;
   kind?: CommandKind;
   category?: string;
   cooldown?: number;
@@ -62,6 +77,21 @@ export interface CommandDefinition<Ctx = CommandContext> {
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
 }
+
+/**
+ * A command module definition.
+ *
+ * The default export of a command file. `type` defaults to `"chat"`, a regular
+ * slash command, which Discord requires a `description` for. `"user"` /
+ * `"message"` register a right-click context menu command instead: Discord
+ * never displays a description for those, so it is optional, and `options`,
+ * subcommands and aliases are rejected.
+ */
+export type CommandDefinition<Ctx = CommandContext> =
+  // `| undefined` keeps an explicit `type: undefined` valid under
+  // exactOptionalPropertyTypes, which consumers may enable.
+  | (CommandDefinitionBase<Ctx> & { type?: "chat" | undefined; description: string })
+  | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 
 export interface EventDefinition<Ctx = unknown> {
   name: string;
