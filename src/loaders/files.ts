@@ -59,7 +59,7 @@ function walk(dir: string, out: string[], seen: Set<string>): void {
 }
 
 export function unwrapModule<T>(mod: Record<string, unknown>): T {
-  const candidate = (mod.default ?? mod.command ?? mod.event ?? mod) as T | { default?: T };
+  const candidate = (mod["default"] ?? mod["command"] ?? mod["event"] ?? mod) as T | { default?: T };
   if (candidate && typeof candidate === "object" && "default" in (candidate as object)) {
     return (candidate as { default: T }).default;
   }
@@ -80,7 +80,7 @@ function assertLoadable(file: string): void {
   // exactly like an execArgv flag, --experimental-transform-types also implies
   // type stripping, and the negated flag must not match "strip-types" as a
   // substring. Walk in order (NODE_OPTIONS first) so the last flag wins.
-  const flags = [...(process.env.NODE_OPTIONS ?? "").split(/\s+/), ...process.execArgv];
+  const flags = [...(process.env["NODE_OPTIONS"] ?? "").split(/\s+/), ...process.execArgv];
   let stripTypes = false;
   for (const arg of flags) {
     if (arg === "--no-experimental-strip-types") stripTypes = false;

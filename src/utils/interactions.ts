@@ -57,7 +57,7 @@ export function customIdHead(raw: unknown): string | null {
   if (raw === null || typeof raw !== "object") return null;
   const id = (raw as { customId?: unknown }).customId;
   if (!id || typeof id !== "string") return null;
-  const head = id.split("_")[0];
+  const [head = ""] = id.split("_");
   if (!/^[a-zA-Z0-9-]{1,64}$/.test(head)) return null;
   return head.toLowerCase();
 }
