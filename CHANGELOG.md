@@ -50,6 +50,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `onComponent({ customId })` now registers under the first `customId`
+  segment, the same key `dispatch()` looks up, and rejects an id that can never
+  match (a second `_` segment, or a value outside the `[a-zA-Z0-9-]`
+  allowlist). Registering `"ticket_close"` used to store a handler that no
+  interaction could ever reach, because dispatch only matched `"ticket"`.
 - A malformed `permissions` field on a command is now rejected at registration
   (`Invalid permissions for <name>: expected an array of permission names`) and
   denied fail-closed by `checkCommandAccess()`. An untyped `.js` command with
