@@ -133,6 +133,11 @@ export class InteractionRouter {
   }
 
   onAutocomplete(handler: AutocompleteHandler): this {
+    // Untyped callers reach this from plain JavaScript: a non-string command
+    // used to fail later with `toLowerCase is not a function`.
+    if (typeof handler?.command !== "string" || !handler.command) {
+      throw new Error("Autocomplete command must be a non-empty string");
+    }
     this.autocomplete.set(handler.command.toLowerCase(), handler);
     return this;
   }
