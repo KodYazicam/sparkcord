@@ -51,6 +51,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The source is now type-checked with the stricter compiler options in
+  `tsconfig.strict.json` (`noUncheckedIndexedAccess`,
+  `noPropertyAccessFromIndexSignature`, `exactOptionalPropertyTypes`,
+  `noImplicitReturns`, `noFallthroughCasesInSwitch`, `noImplicitOverride`) as
+  part of `npm test`. The index-safety fixes are behaviour-preserving: prefix
+  parsing still rejects an empty command name, and `customIdHead()` still
+  returns `null` for a missing head.
 - CI now requests a read-only workflow token (`permissions: contents: read`),
   cancels superseded runs on the same ref, and bounds each job with a timeout,
   so an obsolete run or a stuck install cannot hold a runner indefinitely.

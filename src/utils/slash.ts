@@ -32,7 +32,7 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
         };
         // Discord only sends autocomplete interactions for options registered
         // with this flag, so it must reach the payload.
-        if (option.autocomplete === true) entry.autocomplete = true;
+        if (option.autocomplete === true) entry["autocomplete"] = true;
         return entry;
       }),
   };
@@ -44,10 +44,10 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   // `permissions` value throws here instead of registering the command public.
   const gated = defaultMemberPermissions(command);
   if (command.guildOnly === true || gated !== undefined) {
-    payload.dm_permission = false;
+    payload["dm_permission"] = false;
   }
   if (gated !== undefined) {
-    payload.default_member_permissions = gated;
+    payload["default_member_permissions"] = gated;
   }
   return payload;
 }
@@ -61,7 +61,8 @@ export function parsePrefixArgs(content: string, prefix: string): { name: string
   if (!content.startsWith(prefix)) return null;
   const body = content.slice(prefix.length).trim();
   if (!body) return null;
-  const [name, ...args] = body.split(/\s+/);
+  const [name = "", ...args] = body.split(/\s+/);
+  if (!name) return null;
   return { name: name.toLowerCase(), args };
 }
 
