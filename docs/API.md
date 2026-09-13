@@ -263,6 +263,34 @@ Guild permission check shared by commands, components, and user code.
 permission because there is no member permission set to check. Unknown
 permission names fail closed.
 
+### `hasAnyPermission`
+
+```ts
+hasAnyPermission(
+  ctx: { inGuild: boolean; memberPermissions?: Set<string> },
+  permissions: readonly string[],
+): boolean
+```
+
+True when the member holds at least one of `permissions`. `Administrator`
+satisfies every named permission; an empty list is `false`. Follows the same
+guild and case-insensitive rules as `hasPermission`, and ignores non-string
+entries from an untyped caller.
+
+### `hasAllPermissions`
+
+```ts
+hasAllPermissions(
+  ctx: { inGuild: boolean; memberPermissions?: Set<string> },
+  permissions: readonly string[],
+): boolean
+```
+
+True when the member holds every one of `permissions`. `Administrator`
+satisfies every named permission; an empty list is `true`, vacuously, like
+`Array.prototype.every`. Follows the same guild and case-insensitive rules as
+`hasPermission`, and ignores non-string entries from an untyped caller.
+
 ### `isOwner`
 
 ```ts

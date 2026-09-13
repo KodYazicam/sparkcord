@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../src/handlers/registry.js";
 import { defaultMemberPermissions } from "../src/utils/discord-permissions.js";
-import { checkCommandAccess } from "../src/utils/permissions.js";
+import { checkCommandAccess, hasAllPermissions, hasAnyPermission } from "../src/utils/permissions.js";
 import { toSlashPayload } from "../src/utils/slash.js";
 import type { CommandDefinition } from "../src/types.js";
 
@@ -13,6 +13,43 @@ const command = (overrides: Partial<CommandDefinition> = {}): CommandDefinition 
 });
 
 const ctx = { userId: "1", inGuild: true, memberPermissions: new Set(["BanMembers"]) };
+
+describe("hasAnyPermission / hasAllPermissions", () => {
+  const member = new Set(["SendMessages", "ManageMessages"]);
+  const context = (memberPermissions: Set<string>, inGuild = true) => ({ inGuild, memberPermissions });
+
+  it("requires one for any and every one for all", () => {
+    expect(hasAnyPermission(context(member), ["BanMembers", "ManageMessages"])).toBe(true);
+    expect(hasAnyPermission(context(member), ["BanMembers", "KickMembers"])).toBe(false);
+    expect(hasAllPermissions(context(member), ["SendMessages", "ManageMessages"])).toBe(true);
+    expect(hasAllPermissions(context(member), ["SendMessages", "BanMembers"])).toBe(false);
+  });
+
+  it("keeps Administrator implying every named permission", () => {
+    const admin = context(new Set(["Administrator"]));
+    expect(hasAnyPermission(admin, ["BanMembers"])).toBe(true);
+    expect(hasAllPermissions(admin, ["BanMembers", "ManageGuild"])).toBe(true);
+  });
+
+  it("treats an empty list as false for any and true for all", () => {
+    expect(hasAnyPermission(context(member), [])).toBe(false);
+    expect(hasAllPermissions(context(member), [])).toBe(true);
+  });
+
+  it("fails closed outside a guild", () => {
+    expect(hasAnyPermission(context(member, false), ["SendMessages"])).toBe(false);
+    expect(hasAllPermissions(context(member, false), ["SendMessages"])).toBe(false);
+  });
+
+  it("ignores non-string entries from an untyped caller", () => {
+    const junk = ["ManageMessages", 7, null] as unknown as string[];
+    expect(hasAnyPermission(context(member), junk)).toBe(true);
+    expect(hasAllPermissions(context(member), junk)).toBe(true);
+    const onlyJunk = [7, null] as unknown as string[];
+    expect(hasAnyPermission(context(member), onlyJunk)).toBe(false);
+    expect(hasAllPermissions(context(member), onlyJunk)).toBe(true);
+  });
+});
 
 describe("malformed permissions field", () => {
   it("rejects a string at registration instead of disabling the gate", () => {
