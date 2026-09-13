@@ -82,7 +82,7 @@ Tam `createSparkBot({ client, commandsDir, eventsDir, prefix, owners, devGuildId
 
 ## Komut modülleri
 
-Her dosyada tek bir varsayılan dışa aktarım bulunur. Alt klasörler yüklenir. Yanında duran testler ve tip bildirimleri atlanır: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, karşılık gelen `*.spec.*` biçimleri ve `*.d.ts`. `latest.js` veya `contest.js` adlı bir komut yine yüklenir.
+Her dosyada tek bir varsayılan dışa aktarım bulunur. Alt klasörler yüklenir. Yanında duran testler ve tip bildirimleri atlanır: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, `*.test.mts`, `*.test.cts`, karşılık gelen `*.spec.*` biçimleri ve `*.d.ts` / `*.d.mts` / `*.d.cts`. `latest.js` veya `contest.js` adlı bir komut yine yüklenir.
 
 ```ts
 import type { CommandDefinition } from "sparkcord";

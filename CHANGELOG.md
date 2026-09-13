@@ -71,6 +71,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Command and event loaders now load `.mts` and `.cts` modules, and skip
+  `.d.mts` / `.d.cts` declarations. The extension allowlist only held `.js`,
+  `.mjs`, `.cjs` and `.ts`, so a TypeScript file using the ESM or CommonJS
+  extension was silently ignored even though the same type-stripping runtime
+  handles all three. `assertLoadable()` now treats every TypeScript extension
+  alike, so a Node without type support still fails with the clear
+  `Cannot import TypeScript command` message instead of
+  `ERR_UNKNOWN_FILE_EXTENSION`.
 - Automatic slash registration is skipped (with a warning) when no command is
   slashable. `commands.set([])` is a bulk overwrite that deletes every command
   in the scope, so an existing-but-empty commands directory, an unreadable one,

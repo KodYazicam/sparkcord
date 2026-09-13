@@ -3,9 +3,11 @@ import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
 
-const CODE_EXT = new Set([".js", ".mjs", ".cjs", ".ts"]);
+// ESM and CommonJS TypeScript variants are code modules too: Node's type
+// stripping handles .mts and .cts exactly like .ts.
+const CODE_EXT = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]);
 // Colocated unit tests and declarations must never be imported as command/event modules.
-const SKIP_MODULE = /\.d\.ts$|\.(?:test|spec)\.[cm]?[jt]s$/;
+const SKIP_MODULE = /\.d\.[cm]?ts$|\.(?:test|spec)\.[cm]?[jt]s$/;
 
 export function listModules(dir: string): string[] {
   const out: string[] = [];
@@ -62,7 +64,10 @@ export function unwrapModule<T>(mod: Record<string, unknown>): T {
 }
 
 function assertLoadable(file: string): void {
-  if (!file.endsWith(".ts")) return;
+  // .mts and .cts are TypeScript as well: all three need a type-stripping
+  // runtime or loader, and all three fail with ERR_UNKNOWN_FILE_EXTENSION
+  // without one.
+  if (!/\.(?:ts|mts|cts)$/.test(file)) return;
   // process.features.typescript is the authoritative answer when Node has
   // native support: it is false when --no-experimental-strip-types turned it
   // off and non-empty ("strip" or "transform") when the loader is active.

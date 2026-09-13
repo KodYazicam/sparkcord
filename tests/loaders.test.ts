@@ -19,11 +19,20 @@ describe("listModules", () => {
     mkdirSync(join(dir, "sub", "deep"), { recursive: true });
     writeFileSync(join(dir, "b.js"), "");
     writeFileSync(join(dir, "a.js"), "");
+    writeFileSync(join(dir, "e.mts"), "");
     writeFileSync(join(dir, "sub", "c.mjs"), "");
+    writeFileSync(join(dir, "sub", "f.cts"), "");
     writeFileSync(join(dir, "sub", "deep", "d.cjs"), "");
 
     const names = listModules(dir).map((path) => path.slice(dir.length + 1));
-    expect(names).toEqual(["a.js", "b.js", join("sub", "c.mjs"), join("sub", "deep", "d.cjs")]);
+    expect(names).toEqual([
+      "a.js",
+      "b.js",
+      "e.mts",
+      join("sub", "c.mjs"),
+      join("sub", "deep", "d.cjs"),
+      join("sub", "f.cts"),
+    ]);
     expect(listModules(dir).every((path) => path.startsWith(dir))).toBe(true);
   });
 
@@ -33,8 +42,12 @@ describe("listModules", () => {
     writeFileSync(join(dir, ".hidden.js"), "");
     writeFileSync(join(dir, "notes.txt"), "");
     writeFileSync(join(dir, "types.d.ts"), "");
+    writeFileSync(join(dir, "types.d.mts"), "");
+    writeFileSync(join(dir, "types.d.cts"), "");
     writeFileSync(join(dir, "ping.test.js"), "");
     writeFileSync(join(dir, "ping.spec.ts"), "");
+    writeFileSync(join(dir, "ping.test.mts"), "");
+    writeFileSync(join(dir, "ping.spec.cts"), "");
     writeFileSync(join(dir, "ping.js"), "");
 
     expect(listModules(dir).map((path) => path.slice(dir.length + 1))).toEqual(["ping.js"]);
@@ -145,9 +158,9 @@ describe("TypeScript command support detection", () => {
     default: { name: "ping", description: "pong", run: () => "pong" },
   });
 
-  function tsCommandDir(): string {
+  function tsCommandDir(ext = ".ts"): string {
     const dir = moduleDir();
-    writeFileSync(join(dir, "ping.ts"), "");
+    writeFileSync(join(dir, `ping${ext}`), "");
     return dir;
   }
 
@@ -156,6 +169,22 @@ describe("TypeScript command support detection", () => {
     await expect(loadCommands(tsCommandDir(), importer)).rejects.toThrow(
       /Cannot import TypeScript/,
     );
+  });
+
+  it("refuses .mts and .cts commands without type support too", async () => {
+    stubSupport(false, []);
+    for (const ext of [".mts", ".cts"]) {
+      await expect(loadCommands(tsCommandDir(ext), importer)).rejects.toThrow(
+        /Cannot import TypeScript/,
+      );
+    }
+  });
+
+  it("accepts .mts and .cts commands when type stripping is available", async () => {
+    stubSupport("strip", []);
+    for (const ext of [".mts", ".cts"]) {
+      await expect(loadCommands(tsCommandDir(ext), importer)).resolves.toHaveLength(1);
+    }
   });
 
   it("does not treat --no-experimental-strip-types as support", async () => {
