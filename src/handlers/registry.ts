@@ -47,6 +47,20 @@ export class CommandRegistry {
         }
       }
     }
+    // `cooldown` is multiplied by 1000 in CooldownStore: a string, NaN, or
+    // Infinity from an untyped .js module used to register fine and then either
+    // silently disable the cooldown or block the command forever.
+    const cooldown: unknown = command.definition.cooldown;
+    if (
+      cooldown !== undefined &&
+      (typeof cooldown !== "number" || !Number.isFinite(cooldown) || cooldown <= 0)
+    ) {
+      throw new Error(`Invalid cooldown for ${name}: expected a positive number of seconds`);
+    }
+    const cooldownScope: unknown = command.definition.cooldownScope;
+    if (cooldownScope !== undefined && cooldownScope !== "user" && cooldownScope !== "guild") {
+      throw new Error(`Invalid cooldownScope for ${name}: expected "user" or "guild"`);
+    }
     // Collect and validate every alias before writing anything, so a rejected
     // registration leaves neither the command nor a partial alias set behind.
     const keys: string[] = [];

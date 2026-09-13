@@ -211,15 +211,19 @@ export class SparkBot {
       if (this.options.denyReplies !== false) await replyTo(ctx.raw, denied, { ephemeral: true });
       return { ok: false, reason: denied };
     }
-    if (loaded.definition.cooldown && loaded.definition.cooldown > 0) {
+    const cooldown = loaded.definition.cooldown;
+    if (typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown > 0) {
       const left = this.cooldowns.remaining(
         cooldownKey(loaded.definition.name, ctx.userId, loaded.definition.cooldownScope, ctx.guildId),
-        loaded.definition.cooldown,
+        cooldown,
       );
       if (left > 0) {
         const seconds = Math.ceil(left / 1000);
+        // A prefix invocation is typed with the bot prefix, not a slash.
+        const used =
+          ctx.kind === "prefix" ? `${this.options.prefix}${loaded.definition.name}` : `/${loaded.definition.name}`;
         if (this.options.denyReplies !== false) {
-          await replyTo(ctx.raw, `Please wait ${seconds}s before using /${loaded.definition.name} again.`, {
+          await replyTo(ctx.raw, `Please wait ${seconds}s before using ${used} again.`, {
             ephemeral: true,
           });
         }

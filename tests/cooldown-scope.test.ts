@@ -63,6 +63,28 @@ describe("cooldown scopes", () => {
     expect((await call(bot, "ping", "u1", null)).reason).toBe("cooldown");
   });
 
+  it("names the prefix the member actually typed in the cooldown reply", async () => {
+    const replies: unknown[] = [];
+    const bot = new SparkBot({
+      commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")),
+      prefix: "!",
+      denyReplies: true,
+    });
+    bot.commands.register({ definition: { ...base, cooldown: 30 }, path: "ping.ts" });
+    const ctx = {
+      userId: "u1",
+      guildId: "g1",
+      inGuild: true,
+      memberPermissions: new Set<string>(),
+      raw: { reply: async (payload: unknown) => replies.push(payload) },
+      kind: "prefix" as const,
+    };
+
+    expect((await bot.invoke("ping", ctx)).ok).toBe(true);
+    expect((await bot.invoke("ping", ctx)).reason).toBe("cooldown");
+    expect(replies).toEqual([{ content: "Please wait 30s before using !ping again.", ephemeral: true }]);
+  });
+
   it("passes the guild id to command handlers", async () => {
     const seen: Array<string | null | undefined> = [];
     const bot = botWith({
