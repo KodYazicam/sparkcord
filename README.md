@@ -155,7 +155,7 @@ On Node 20, command files must be `.js` (or you must run with a TypeScript loade
 
 ## Command modules
 
-One default export per file. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, the matching `*.spec.*` forms, and `*.d.ts`. A command named `latest.js` or `contest.js` still loads.
+One command per file: a default export, a `command` named export, or a module namespace with `name` and `run`. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, the matching `*.spec.*` forms, and `*.d.ts`. A command named `latest.js` or `contest.js` still loads.
 
 ```ts
 import type { CommandDefinition } from "sparkcord";
@@ -193,7 +193,7 @@ Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Di
 
 Slash: `ctx.options` is filled from `interaction.options.data`.
 
-Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. Leftover words stay in `ctx.args`.
+Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. `ctx.args` keeps every word after the command name; mapping options does not consume them.
 
 ## Denied commands and cooldowns
 
@@ -201,7 +201,7 @@ Denied invocations (`ownerOnly`, missing permission, guild-only, cooldown) **do 
 
 Autocomplete handlers are gated by the same `ownerOnly`, `guildOnly`, and `permissions` checks before they run: an unauthorized member receives no suggestions and the handler is never invoked.
 
-Cooldown keys are `command:userId` by default, or `command:guild:guildId` when a command sets `cooldownScope: "guild"`. The store garbage-collects expired entries once it grows past 500 keys so a long-lived process does not leak forever.
+Cooldown keys are `command:userId` by default, or `command:guild:guildId` when a command sets `cooldownScope: "guild"`. The store garbage-collects expired entries once it reaches 500 keys so a long-lived process does not leak forever.
 
 ## Event modules
 
@@ -219,7 +219,7 @@ export default {
 
 An event handler may throw or reject; sparkcord contains it. The listener logs `[sparkcord] event <name> failed: …` and returns normally, so one broken event module cannot become an unhandled rejection that terminates the process.
 
-Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); path-like ids are ignored.
+Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched.
 
 An autocomplete handler receives `{ raw, focused, bot }`. `focused` is the text currently typed into the focused option (`""` when Discord omits it), so a handler can filter `ctx.focused` directly. It runs only when the command's `ownerOnly`, `guildOnly`, and `permissions` checks pass, exactly like `run`.
 
@@ -313,6 +313,8 @@ node dist/cli.js --help
 node dist/cli.js --version
 ```
 
+`-h` and `-v` are accepted as aliases for `--help` and `--version`, including after a subcommand.
+
 The installed `sparkcord` binary (`node_modules/.bin/sparkcord`, `npm link`, or `npx sparkcord` once published) exposes the same commands and follows the package `bin` symlink.
 
 `init` copies `templates/basic` into `dir` (`.` if omitted). Absolute paths work. Missing template from a broken install exits `1` instead of writing a stub and claiming success.
@@ -347,7 +349,7 @@ If prefix commands silently do nothing, Message Content is off in the portal.
 | `Duplicate command` | Two files export the same `name`. |
 | Starter fails on Node 20 | Use Node 22.6+ or add `tsx` yourself. Library still supports 20 with `.js` files. |
 | `Cannot import TypeScript command` | Compile, or run with `--experimental-strip-types`. |
-| `commandsDir` empty | Path must exist and contain `.ts`/`.js` files with `name` + `run`. |
+| `commandsDir` empty | Path must exist and contain `.ts`/`.js`/`.mjs`/`.cjs` files with `name` + `run`; a missing directory fails `load()` instead of registering an empty command list. |
 | `refusing to overwrite` | Directory already has `package.json`. Pass `--force` or pick another dir. |
 | Command fails, logs empty | Failed commands log `[sparkcord] command <name> failed (<kind>):`; update sparkcord if that line is missing. |
 

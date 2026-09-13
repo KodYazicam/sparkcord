@@ -26,12 +26,12 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `interactions` | The [`InteractionRouter`](#interactionrouter). |
 | `events` | Loaded event modules (`LoadedEvent[]`). |
 | `ready` | `true` once the attached client emitted `ready`. |
-| `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Resolves to `this`. |
+| `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Rejects when `commandsDir` is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet. |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `ready`. Returns `this`. Attaching the same client twice is a no-op. |
-| `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invoke-result-type). |
-| `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invoke-result-type). |
+| `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). |
+| `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
 | `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
 
 ```ts
@@ -135,7 +135,8 @@ interface CommandContext {
 What `run(ctx)` receives. `raw` is the discord.js `Message` or
 `ChatInputCommandInteraction`; `options` is filled from
 `interaction.options.data` on slash and from positional arguments on prefix;
-`args` keeps the leftover prefix words.
+`args` keeps every prefix word after the command name (mapping options does
+not consume them).
 
 ### `CommandKind` **type**
 
@@ -176,8 +177,9 @@ loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise
 ```
 
 Walks `dir` recursively, imports every `.js`, `.mjs`, `.cjs` or `.ts` module
-(skipping `*.d.ts`, `*.test.*` and `*.spec.*`), unwraps the default export, and
-rejects with a clear error when a module has no `name` or `run`. `importer` is
+(skipping `*.d.ts`, `*.test.*` and `*.spec.*`), unwraps `default`, `command` /
+`event`, or a module namespace with `name` and `run`, and rejects with a clear
+error when a module has no `name` or `run`. `importer` is
 the injection point for tests.
 
 ### `loadEvents`
@@ -339,9 +341,10 @@ A small in-memory key -> expiry map with garbage collection.
   milliseconds left for `key`, or `0` after starting a fresh window of
   `seconds`. `now` is injectable for tests.
 - `clear(key?: string): void` - drops one key, or every key when omitted.
-- `size: number` - live entries.
+- `size: number` - entries currently tracked; expired keys stay until the next
+  `remaining()` call prunes them.
 
-Expired entries are pruned once the store grows past 500 keys.
+Expired entries are pruned once the store reaches 500 keys.
 
 ### `CooldownScope` **type**
 
@@ -444,9 +447,9 @@ toSlashPayload(command: CommandDefinition): Record<string, unknown>
 ```
 
 The Discord application-command payload for one command. It maps option types,
-keeps `autocomplete` when set, sets `dm_permission: false` for `guildOnly`, and
-sets `default_member_permissions` from `permissions` (throwing on an unknown
-permission name).
+keeps `autocomplete` when set, sets `dm_permission: false` for `guildOnly` or a
+non-empty `permissions` list, and sets `default_member_permissions` from
+`permissions` (throwing on an unknown permission name).
 
 ### `parsePrefixArgs`
 
@@ -622,9 +625,9 @@ runCli(argv: string[], cwd?: string): number
 ```
 
 Runs the CLI without touching `process.argv`: `init [dir] [--force]`,
-`validate [dir]`, `--help`, and `--version`. Returns the exit code. `validate`
-runs asynchronously and sets `process.exitCode` when it finishes, so a
-programmatic caller that needs the result should use `validateCommands`
+`validate [dir]`, `--help`/`-h`, and `--version`/`-v`. Returns the exit code.
+`validate` runs asynchronously and sets `process.exitCode` when it finishes, so
+a programmatic caller that needs the result should use `validateCommands`
 directly.
 
 ### `invokedDirectly`
@@ -680,7 +683,7 @@ interface SparkClientLike {
     commands: {
       set: (data: unknown, guildId?: string) => Promise<unknown>;
     };
-  };
+  } | null;
 }
 ```
 

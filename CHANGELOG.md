@@ -66,8 +66,8 @@ All notable changes to this project are documented here. The format follows
 - Refreshed the `ws` lockfile entry to 8.23.2, clearing the high-severity
   unbounded-pong memory-exhaustion advisory (`GHSA-37g9-w4hg-h9qr`) reported by
   `npm audit` through the dev-only `discord.js` dependency tree.
-- Upgraded `vitest` and `@vitest/coverage-v8` to 5.1.0, clearing the dev-only
-  dependency advisories.
+- Upgraded `vitest` and `@vitest/coverage-v8` to the 5.1 line (currently
+  5.1.2), clearing the dev-only dependency advisories.
 
 ### Fixed
 

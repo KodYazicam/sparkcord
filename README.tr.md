@@ -129,7 +129,7 @@ Kendi buton, select, modal ve otomatik tamamlama işleyicileriniz için `hasPerm
 
 `permissions` bildiren komutlarda `toSlashPayload` ayrıca `default_member_permissions` alanını bu Discord bayraklarının OR'u olarak gönderir. Discord komutu yetkisi olmayan üyelerden gizler; `Administrator` görür. Bilinmeyen bir izin adı payload oluşturulurken hata verir ve `sparkcord validate` tarafından bildirilir.
 
-Reddedilen çağrılar `run` fonksiyonunu **çalıştırmaz**. `denyReplies: true` (varsayılan) iken sparkcord slash için ephemeral, prefix için kanal yanıtı gönderir. Otomatik tamamlama işleyicileri de aynı `ownerOnly`, `guildOnly` ve `permissions` denetimlerinden geçer: yetkisiz üye öneri almaz ve işleyici çalışmaz. Depo 500 anahtarı geçtiğinde süresi dolmuş bekleme kayıtlarını temizler.
+Reddedilen çağrılar `run` fonksiyonunu **çalıştırmaz**. `denyReplies: true` (varsayılan) iken sparkcord slash için ephemeral, prefix için kanal yanıtı gönderir. Otomatik tamamlama işleyicileri de aynı `ownerOnly`, `guildOnly` ve `permissions` denetimlerinden geçer: yetkisiz üye öneri almaz ve işleyici çalışmaz. Depo 500 anahtara ulaştığında süresi dolmuş bekleme kayıtlarını temizler.
 
 ## Kategoriler ve yardım
 

@@ -129,7 +129,7 @@ Für eigene Button-, Select-, Modal- und Autocomplete-Handler sind `hasPermissio
 
 Bei Commands mit `permissions` setzt `toSlashPayload` zusätzlich `default_member_permissions` auf die OR-Verknüpfung dieser Discord-Flags. Discord blendet den Befehl dann für Mitglieder ohne die Berechtigung aus; `Administrator` sieht ihn weiterhin. Ein unbekannter Berechtigungsname löst beim Erzeugen des Payloads einen Fehler aus und wird von `sparkcord validate` gemeldet.
 
-Abgelehnte Aufrufe führen `run` **nicht** aus. Mit `denyReplies: true` (Standard) sendet sparkcord eine ephemere Antwort für Slash und eine Kanalantwort für Prefix. Autovervollständigungs-Handler durchlaufen dieselben `ownerOnly`-, `guildOnly`- und `permissions`-Prüfungen: Ein unberechtigtes Mitglied erhält keine Vorschläge und der Handler wird nicht ausgeführt. Der Store entfernt abgelaufene Cooldowns, sobald er 500 Schlüssel überschreitet.
+Abgelehnte Aufrufe führen `run` **nicht** aus. Mit `denyReplies: true` (Standard) sendet sparkcord eine ephemere Antwort für Slash und eine Kanalantwort für Prefix. Autovervollständigungs-Handler durchlaufen dieselben `ownerOnly`-, `guildOnly`- und `permissions`-Prüfungen: Ein unberechtigtes Mitglied erhält keine Vorschläge und der Handler wird nicht ausgeführt. Der Store entfernt abgelaufene Cooldowns, sobald er 500 Schlüssel erreicht.
 
 ## Kategorien und Hilfe
 
