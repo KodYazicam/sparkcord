@@ -49,6 +49,20 @@ describe("SparkBot lifecycle", () => {
     expect(bot.events.map((entry) => entry.definition.name)).toEqual(["ready"]);
   });
 
+  it("refuses to load a commands directory that is missing or not a directory", async () => {
+    const dir = commandsDir();
+    // A typo'd path used to load zero commands and then bulk-overwrite the
+    // guild/global command list with an empty payload on ready.
+    await expect(new SparkBot({ commandsDir: join(dir, "missing") }).load()).rejects.toThrow(
+      /commandsDir is not a directory/,
+    );
+    const file = join(dir, "ping.js");
+    writeFileSync(file, "export default {};\n");
+    await expect(new SparkBot({ commandsDir: file }).load()).rejects.toThrow(
+      /commandsDir is not a directory/,
+    );
+  });
+
   it("refuses to register slash commands before the client application exists", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir() });
     await expect(bot.registerSlash()).rejects.toThrow(/application/);
@@ -112,6 +126,16 @@ describe("SparkBot interaction and message routing", () => {
     // not a command, and reading a predicate off it must not throw.
     expect(await bot.handleInteraction(null)).toEqual({ ok: false, reason: "not-slash" });
     expect(await bot.handleInteraction(undefined)).toEqual({ ok: false, reason: "not-slash" });
+    // A truthy non-string command name used to reach `name.toLowerCase()` and
+    // throw out of a method documented to return an InvokeResult.
+    expect(await bot.handleInteraction({ isChatInputCommand: () => true, commandName: 5 })).toEqual({
+      ok: false,
+      reason: "not-slash",
+    });
+    expect(await bot.handleInteraction({ isAutocomplete: () => true, commandName: {} })).toEqual({
+      ok: false,
+      reason: "no-autocomplete",
+    });
   });
 
   it("dispatches a chat-input interaction to the registered command", async () => {
