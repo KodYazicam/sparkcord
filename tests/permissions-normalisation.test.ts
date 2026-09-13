@@ -49,6 +49,16 @@ describe("hasAnyPermission / hasAllPermissions", () => {
     expect(hasAnyPermission(context(member), onlyJunk)).toBe(false);
     expect(hasAllPermissions(context(member), onlyJunk)).toBe(true);
   });
+
+  it("fails closed when the permission list is not an array", () => {
+    // "ManageMessages" is a string, not a list: normalising it to [] used to
+    // make hasAllPermissions() return true without checking anything.
+    for (const malformed of ["ManageMessages", null, 7, new Set(["ManageMessages"])]) {
+      const value = malformed as unknown as string[];
+      expect(hasAnyPermission(context(member), value)).toBe(false);
+      expect(hasAllPermissions(context(member), value)).toBe(false);
+    }
+  });
 });
 
 describe("malformed permissions field", () => {

@@ -275,7 +275,8 @@ hasAnyPermission(
 True when the member holds at least one of `permissions`. `Administrator`
 satisfies every named permission; an empty list is `false`. Follows the same
 guild and case-insensitive rules as `hasPermission`, and ignores non-string
-entries from an untyped caller.
+entries from an untyped caller. A non-array `permissions` value is rejected
+(`false`).
 
 ### `hasAllPermissions`
 
@@ -289,7 +290,9 @@ hasAllPermissions(
 True when the member holds every one of `permissions`. `Administrator`
 satisfies every named permission; an empty list is `true`, vacuously, like
 `Array.prototype.every`. Follows the same guild and case-insensitive rules as
-`hasPermission`, and ignores non-string entries from an untyped caller.
+`hasPermission`, and ignores non-string entries from an untyped caller. A
+non-array `permissions` value is rejected (`false`) instead of being treated as
+an empty list, so a malformed gate never passes.
 
 ### `isOwner`
 
@@ -297,7 +300,8 @@ satisfies every named permission; an empty list is `true`, vacuously, like
 isOwner(userId: string, owners?: string[]): boolean
 ```
 
-True when `userId` is listed in the bot's owner ids.
+True when `userId` is listed in the bot's owner ids. A non-array `owners`
+value is rejected.
 
 ### `PermissionContext` **type**
 
