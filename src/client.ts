@@ -182,13 +182,29 @@ export class SparkBot {
       }
     }
     if (kind === "button" || kind === "select" || kind === "modal" || kind === "autocomplete") {
+      // Discord waits for an answer to every autocomplete interaction. A miss
+      // (no registered handler) or a handler that throws used to leave the
+      // picker pending until it timed out, while a denied member already got an
+      // empty list. Close it the same way; a second acknowledgement (the
+      // handler already responded) throws and is ignored.
+      const acknowledgeAutocomplete = async (): Promise<void> => {
+        if (kind !== "autocomplete") return;
+        try {
+          await ix.respond?.([]);
+        } catch {
+          // Expired or already acknowledged: nothing left to answer.
+        }
+      };
       try {
-        return await this.interactions.dispatch(interaction, this);
+        const result = await this.interactions.dispatch(interaction, this);
+        if (!result.ok) await acknowledgeAutocomplete();
+        return result;
       } catch (error) {
         const message = (error as Error)?.message || "interaction-error";
         const target = interaction as { customId?: string; commandName?: string };
         const id = target.customId ?? target.commandName ?? "unknown";
         console.error(`[sparkcord] ${kind} ${id} failed:`, error);
+        await acknowledgeAutocomplete();
         return { ok: false, reason: message };
       }
     }

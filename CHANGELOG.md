@@ -71,6 +71,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- An autocomplete interaction with no registered handler, or one whose
+  handler throws, is now acknowledged with an empty choice list. The access
+  gate already answered denied members, but a miss or a failing handler left
+  Discord waiting for a response until the picker timed out. A failing
+  acknowledgement (expired interaction, or the handler already answered) is
+  ignored and the `InvokeResult` is unchanged.
 - Command and event loaders now load `.mts` and `.cts` modules, and skip
   `.d.mts` / `.d.cts` declarations. The extension allowlist only held `.js`,
   `.mjs`, `.cjs` and `.ts`, so a TypeScript file using the ESM or CommonJS
