@@ -87,6 +87,50 @@ describe("localized slash payloads", () => {
     expect(group?.options[0]?.options[0]?.description_localizations).toEqual({ de: "wer" });
   });
 
+  it("maps choice localizations and omits empty maps", () => {
+    const payload = toSlashPayload({
+      ...base,
+      options: [
+        {
+          name: "mode",
+          description: "play mode",
+          type: "string",
+          choices: [
+            { name: "fast", value: "fast", nameLocalizations: { tr: "hızlı", de: "schnell" } },
+            { name: "slow", value: "slow", nameLocalizations: {} },
+          ],
+        },
+      ],
+    });
+    type Choice = { name: string; value: string; name_localizations?: unknown };
+    const [option] = payload.options as Array<{ choices: Choice[] }>;
+    expect(option?.choices[0]).toEqual({
+      name: "fast",
+      value: "fast",
+      name_localizations: { tr: "hızlı", de: "schnell" },
+    });
+    expect(option?.choices[1]).toEqual({ name: "slow", value: "slow" });
+  });
+
+  it("keeps only string values from an untyped choice map and skips malformed choices", () => {
+    const payload = toSlashPayload({
+      ...base,
+      options: [
+        {
+          name: "mode",
+          description: "play mode",
+          choices: [
+            { name: "fast", value: "fast", nameLocalizations: { tr: "x", de: 5, fr: "" } as never },
+            "not a choice",
+          ] as never,
+        },
+      ],
+    });
+    const [option] = payload.options as Array<{ choices: Array<Record<string, unknown>> }>;
+    expect(option?.choices).toHaveLength(1);
+    expect(option?.choices[0]?.["name_localizations"]).toEqual({ tr: "x" });
+  });
+
   it("keeps only string values from an untyped map", () => {
     const payload = toSlashPayload({
       ...base,
@@ -170,6 +214,43 @@ describe("localization validation", () => {
     expect(
       messages({ name: "Report", type: "user", descriptionLocalizations: {}, run: () => undefined }),
     ).toEqual([]);
+  });
+
+  it("accepts free-form choice names with spaces", () => {
+    expect(
+      messages({
+        ...base,
+        options: [
+          {
+            name: "mode",
+            description: "play mode",
+            type: "string",
+            choices: [{ name: "fast", value: "fast", nameLocalizations: { tr: "hızlı seçim" } }],
+          },
+        ],
+      }),
+    ).toEqual([]);
+  });
+
+  it("validates choice localizations", () => {
+    const issues = messages({
+      ...base,
+      options: [
+        {
+          name: "mode",
+          description: "play mode",
+          type: "string",
+          choices: [
+            { name: "fast", value: "fast", nameLocalizations: { klingon: "x" } as never },
+            { name: "slow", value: "slow", nameLocalizations: { de: "y".repeat(101) } },
+            { name: "broken", value: "broken", nameLocalizations: "de" as never },
+          ],
+        },
+      ],
+    });
+    expect(issues.some((message) => message.includes("unknown Discord locale"))).toBe(true);
+    expect(issues.some((message) => message.includes("must be 1-100 characters"))).toBe(true);
+    expect(issues.some((message) => message.includes("must be an object mapping"))).toBe(true);
   });
 
   it("validates option localizations", () => {

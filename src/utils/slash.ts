@@ -35,6 +35,26 @@ function localizationMap(value: unknown): Record<string, string> | undefined {
   return entries.length ? Object.fromEntries(entries) : undefined;
 }
 
+/**
+ * One choice of an option. Discord shows the localized name but keeps matching
+ * the canonical `value`, so only the label is translated.
+ */
+function choicePayload(choice: NonNullable<CommandOption["choices"]>[number]): Record<string, unknown> {
+  const entry: Record<string, unknown> = { name: choice.name, value: choice.value };
+  const localizedNames = localizationMap(choice.nameLocalizations);
+  if (localizedNames) entry["name_localizations"] = localizedNames;
+  return entry;
+}
+
+/**
+ * Choices of an option. An unset field stays undefined (JSON drops it) and a
+ * malformed entry is skipped, like optionsPayload() does for options.
+ */
+function choicesPayload(choices: CommandOption["choices"]): unknown {
+  if (!Array.isArray(choices)) return choices;
+  return choices.filter((choice) => choice && typeof choice === "object").map(choicePayload);
+}
+
 function optionPayload(option: CommandOption): Record<string, unknown> {
   const entry: Record<string, unknown> = {
     name: option.name,
@@ -54,7 +74,7 @@ function optionPayload(option: CommandOption): Record<string, unknown> {
     return entry;
   }
   entry["required"] = option.required ?? false;
-  entry["choices"] = option.choices;
+  entry["choices"] = choicesPayload(option.choices);
   // Discord only sends autocomplete interactions for options registered
   // with this flag, so it must reach the payload.
   if (option.autocomplete === true) entry["autocomplete"] = true;
