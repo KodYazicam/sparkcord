@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Prefix commands now check channel-scoped member permissions when the message
+  exposes them (`channel.permissionsFor(member)`), so channel overwrites are
+  honoured exactly like they already are for slash commands (which read
+  `interaction.memberPermissions`). `member.permissions` stays the fallback for
+  mocks, DMs and partial messages.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
