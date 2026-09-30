@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Autocomplete handler contexts expose `commandName`, `subcommand` and
+  `subcommandGroup`, parsed from the interaction's nested options like the
+  command context already does, so one handler registered for `/admin` can
+  branch between `/admin ban` and `/admin kick`.
+
 ### Fixed
 
 - Prefix commands now check channel-scoped member permissions when the message
