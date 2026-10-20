@@ -53,11 +53,11 @@ export function commandLimitIssues(counts: CommandTypeCounts): string[] {
 }
 
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
-// Discord's own name rule for localized names and option names is Unicode
-// aware: Latin, Devanagari and Thai scripts plus letters/numbers everywhere.
-// The canonical NAME_PATTERN above is deliberately stricter for the ASCII
-// command name, but a translation like "kullanıcı" or "ユーザー" must pass.
-const LOCALIZED_NAME_PATTERN = /^[-_\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
+// Discord's name rule for CHAT_INPUT commands, their options and every
+// `name_localizations` value: letters, numbers, Devanagari, Thai, "-", "_" and
+// U+02BC, 1-32 characters, and lowercase whenever a lowercase variant exists.
+// https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-naming
+const DISCORD_NAME_PATTERN = /^[-_\u02BC\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
 const OPTION_TYPES = new Set([
   "string",
   "integer",
@@ -82,10 +82,16 @@ const MAX_CHOICES = 25;
 const MAX_TEXT = 100;
 // Discord's cap on a string option's max_length; min_length shares the range.
 const MAX_LENGTH = 6000;
+// Discord caps the combined name, description and value characters of one
+// chat-input command (its options, subcommands and choices included) at 8000.
+// Only the longest localization of each field counts, the default included.
+const MAX_COMMAND_TOTAL = 8000;
 // Discord types each choice value after the option type. INTEGER accepts only
-// whole numbers in the safe-integer range; NUMBER accepts any finite double.
+// whole numbers in the safe-integer range; NUMBER accepts any double within
+// ±2^53 (the boundary itself is allowed, unlike for INTEGER).
 const MIN_INTEGER = Number.MIN_SAFE_INTEGER;
 const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
+const MAX_NUMBER = 2 ** 53;
 // Discord's channel type numbers (guild text/voice/category, DM, threads,
 // stage, directory, forum, media). A channel option may restrict its picker to
 // a subset; anything else makes commands.set() reject the payload.
@@ -121,6 +127,16 @@ function describeError(error: unknown): string {
   } catch {
     return "unknown error";
   }
+}
+
+/**
+ * Discord's name rule: the documented character set plus the lowercase
+ * requirement ("if there is a lowercase variant of any letters used, you must
+ * use those"). CHAT_INPUT command names, option names and every localized name
+ * share it; USER/MESSAGE command names are free-form titles instead.
+ */
+function isDiscordName(value: string): boolean {
+  return DISCORD_NAME_PATTERN.test(value) && value === value.toLowerCase();
 }
 
 /**
@@ -167,10 +183,10 @@ function checkLocalizations(
       });
       continue;
     }
-    if (requireNameShape && !LOCALIZED_NAME_PATTERN.test(text)) {
+    if (requireNameShape && !isDiscordName(text)) {
       issues.push({
         path,
-        message: `${where} ${field}[${locale}] must be a Discord name: 1-32 letters, numbers, "-" or "_"`,
+        message: `${where} ${field}[${locale}] must be a Discord name: 1-32 lowercase letters, numbers, "-", "_" or "ʼ"`,
       });
     }
   }
@@ -191,9 +207,9 @@ function choiceValueProblem(
       value <= MAX_INTEGER;
     return whole ? null : `must be a whole number within ${MIN_INTEGER}..${MAX_INTEGER} because the option type is integer`;
   }
-  return typeof value === "number" && Number.isFinite(value)
+  return typeof value === "number" && Number.isFinite(value) && Math.abs(value) <= MAX_NUMBER
     ? null
-    : "must be a finite number because the option type is number";
+    : "must be a number within -2^53..2^53 because the option type is number";
 }
 
 function checkOption(
@@ -207,13 +223,13 @@ function checkOption(
     issues.push({ path, message: "option entry is not an object" });
     return;
   }
-  const nameMessage = `${where} needs a lowercase name of 1-32 chars [a-z0-9_-]`;
+  const nameMessage = `${where} needs a Discord name of 1-32 lowercase letters, numbers, "-", "_" or "ʼ"`;
   if (typeof option.name !== "string") {
     issues.push({
       path,
       message: option.name ? `${where} name must be a string (got ${show(option.name)})` : nameMessage,
     });
-  } else if (!option.name || !NAME_PATTERN.test(option.name)) {
+  } else if (!option.name || !isDiscordName(option.name)) {
     issues.push({ path, message: nameMessage });
   }
   if (typeof option.description !== "string") {
@@ -307,10 +323,12 @@ function checkOption(
       continue;
     }
     if (numeric) {
-      if (value < MIN_INTEGER || value > MAX_INTEGER) {
+      // NUMBER allows the ±2^53 boundary itself; INTEGER stops one below it.
+      const limit = optionType === "integer" ? MAX_INTEGER : MAX_NUMBER;
+      if (value < -limit || value > limit) {
         issues.push({
           path,
-          message: `${where} ${field} must be within ${MIN_INTEGER}..${MAX_INTEGER} (got ${value})`,
+          message: `${where} ${field} must be within ${-limit}..${limit} (got ${value})`,
         });
       }
       if (optionType === "integer" && !Number.isInteger(value)) {
@@ -560,6 +578,51 @@ function checkOptions(
   }
 }
 
+/**
+ * Characters one field contributes to Discord's 8000-char command budget: the
+ * longest of the default value and its localizations.
+ */
+function longestField(defaultValue: unknown, localizations: unknown): number {
+  let longest = typeof defaultValue === "string" ? defaultValue.length : 0;
+  if (localizations && typeof localizations === "object" && !Array.isArray(localizations)) {
+    for (const value of Object.values(localizations)) {
+      if (typeof value === "string" && value.length > longest) longest = value.length;
+    }
+  }
+  return longest;
+}
+
+/**
+ * Discord's 8000-character budget for one CHAT_INPUT command: the combined
+ * length of every name, description and choice value across the command, its
+ * options (subcommands and groups included) and choices. Numeric choice values
+ * are not text and are not counted; only the longest localization of a field
+ * counts, the default included.
+ */
+function commandTotalLength(definition: CommandDefinition): number {
+  let total =
+    longestField(definition.name, definition.nameLocalizations) +
+    longestField(definition.description, definition.descriptionLocalizations);
+  const walk = (options: unknown): void => {
+    if (!Array.isArray(options)) return;
+    for (const option of options as CommandOption[]) {
+      if (!option || typeof option !== "object") continue;
+      total += longestField(option.name, option.nameLocalizations);
+      total += longestField(option.description, option.descriptionLocalizations);
+      if (Array.isArray(option.choices)) {
+        for (const choice of option.choices) {
+          if (!choice || typeof choice !== "object") continue;
+          total += longestField(choice.name, choice.nameLocalizations);
+          if (typeof choice.value === "string") total += choice.value.length;
+        }
+      }
+      walk(option.options);
+    }
+  };
+  walk(definition.options);
+  return total;
+}
+
 /** Static checks on one command definition. No Discord token, no client, no run(). */
 export function validateDefinition(definition: CommandDefinition, path: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
@@ -711,6 +774,17 @@ export function validateDefinition(definition: CommandDefinition, path: string):
     }
   } else if (definition.options !== undefined) {
     checkOptions(definition.options, path, issues, 0);
+  }
+  if (!isContextMenu) {
+    // Discord rejects the whole bulk overwrite when one command exceeds this
+    // budget, even if every individual field is legal.
+    const total = commandTotalLength(definition);
+    if (total > MAX_COMMAND_TOTAL) {
+      issues.push({
+        path,
+        message: `command names, descriptions and choice values total ${total} characters; Discord allows at most ${MAX_COMMAND_TOTAL} for one command`,
+      });
+    }
   }
   if (typeof definition.run !== "function") {
     issues.push({ path, message: "run must be a function" });
