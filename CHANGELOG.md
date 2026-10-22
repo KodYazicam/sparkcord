@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- CommonJS command, event, plugin and interaction-handler modules that assign
+  a named export (`exports.command = ...`, `exports.event = ...`) now load:
+  Node exposes them both as a named export and inside the synthetic `default`
+  (`module.exports`), and the default-first unwrapping returned that wrapper
+  instead. A `default` export still wins when it is a real definition.
 - `validate` now enforces Discord's 8000-character budget for one chat-input
   command: the combined length of the command's, options' and choices' names
   and descriptions plus string choice values, counting only the longest
