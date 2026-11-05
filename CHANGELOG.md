@@ -14,6 +14,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A real nested `default` export (`export default { default: command }`) keeps
+  winning over a same-named CommonJS-style named export; the previous
+  CommonJS fix could prefer the named value instead.
+- A NUMBER prefix argument that only rounds onto the ±2^53 boundary
+  (`9007199254740993`) is kept as text and reported instead of being accepted
+  as the rounded boundary value, and whole-number tokens like `1e30` are
+  reported as out of range rather than as a wrong type.
 - `sparkcord init --force` no longer prints an `npm start` step when the kept
   `package.json` has no start script; it names the starter entry point
   instead. A cross-drive Windows target also gets an absolute `file:`

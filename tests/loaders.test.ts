@@ -80,6 +80,12 @@ describe("unwrapModule", () => {
     const plugin = { name: "audit" };
     expect(unwrapModule({ plugin, default: { plugin } }, ["default", "plugin"])).toBe(plugin);
   });
+
+  it("keeps a real nested default ahead of the CommonJS fallback", () => {
+    const real = { name: "real", description: "x", run: () => 1 };
+    const named = { name: "named", description: "x", run: () => 1 };
+    expect(unwrapModule({ command: named, default: { default: real, command: named } })).toBe(real);
+  });
 });
 
 describe("loadCommands and loadEvents", () => {

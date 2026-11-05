@@ -76,6 +76,11 @@ export function unwrapModule<T>(
   }
   if (candidate && typeof candidate === "object") {
     const record = candidate as Record<string, unknown>;
+    // A nested default (`export default { default: cmd }`) is a deliberate
+    // shape, so it is unwrapped before CommonJS interop is considered.
+    if ("default" in record) {
+      return record["default"] as T;
+    }
     // CommonJS interop: `exports.command = ...` arrives both as a named export
     // and inside the synthetic default (module.exports), so the default-first
     // chain would return the wrapper object instead of the command. When the
@@ -87,9 +92,6 @@ export function unwrapModule<T>(
           return record[key] as T;
         }
       }
-    }
-    if ("default" in record) {
-      return record["default"] as T;
     }
   }
   return candidate as T;
