@@ -18,6 +18,12 @@ const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
   attachment: 11,
 };
 
+// Discord allows at most two levels of nesting (a subcommand, or a group with
+// subcommands). Deeper trees are already invalid, so this generous cap only
+// keeps a malformed or cyclic definition from recursing until the stack
+// overflows. It is a safety limit, not a Discord rule.
+const MAX_OPTION_DEPTH = 8;
+
 const isSubcommandType = (type: CommandOption["type"] | undefined): boolean =>
   type === "subcommand" || type === "subcommandGroup";
 
@@ -55,7 +61,16 @@ function choicesPayload(choices: CommandOption["choices"]): unknown {
   return choices.filter((choice) => choice && typeof choice === "object").map(choicePayload);
 }
 
-function optionPayload(option: CommandOption): Record<string, unknown> {
+function optionPayload(
+  option: CommandOption,
+  depth = 0,
+  ancestors: Set<object> = new Set(),
+): Record<string, unknown> {
+  // A definition built in code can point back at one of its own ancestors.
+  // Building the payload would recurse forever and overflow the stack, so fail
+  // with a message the per-command error handler in slashPayload() can report.
+  if (ancestors.has(option)) throw new TypeError("Option tree contains a cycle");
+  if (depth > MAX_OPTION_DEPTH) throw new TypeError("Options are nested too deeply");
   const entry: Record<string, unknown> = {
     name: option.name,
     description: option.description,
@@ -70,7 +85,12 @@ function optionPayload(option: CommandOption): Record<string, unknown> {
   if (isSubcommandType(option.type)) {
     // Discord nests a subcommand's own options under it; required, choices and
     // autocomplete are rejected on subcommands by validate.
-    entry["options"] = optionsPayload(option.options);
+    ancestors.add(option);
+    try {
+      entry["options"] = optionsPayload(option.options, depth + 1, ancestors);
+    } finally {
+      ancestors.delete(option);
+    }
     return entry;
   }
   entry["required"] = option.required ?? false;
@@ -93,12 +113,16 @@ function optionPayload(option: CommandOption): Record<string, unknown> {
   return entry;
 }
 
-function optionsPayload(options: CommandOption[] | undefined): Record<string, unknown>[] {
+function optionsPayload(
+  options: CommandOption[] | undefined,
+  depth = 0,
+  ancestors: Set<object> = new Set(),
+): Record<string, unknown>[] {
   // Public helper path: a hand-built definition can bypass CommandRegistry,
   // so a malformed options field must not turn into `map is not a function`.
   return (Array.isArray(options) ? options : [])
     .filter((option) => option && typeof option === "object")
-    .map(optionPayload);
+    .map((option) => optionPayload(option, depth, ancestors));
 }
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
