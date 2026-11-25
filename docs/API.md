@@ -1096,7 +1096,11 @@ loads component and autocomplete handler modules (see
 router. `plugins` registers plugin objects and `pluginsDir` loads plugin
 modules (see [`loadPlugins`](#loadplugins)); both run their `setup` hooks
 during `load()`. `readyEvent` defaults to `"clientReady"`; set it to `"ready"`
-for clients that only emit the deprecated pre-14.16 event.
+for clients that only emit the deprecated pre-14.16 event. `load()` rejects a
+malformed value - a non-string `prefix`, an `owners` list that is not an array
+of id strings, an empty `devGuildId`, an unknown `readyEvent`, or a
+non-boolean `autoRegister` / `denyReplies` - instead of silently disabling
+the feature it configures.
 
 ### `SparkClientLike` **type**
 
