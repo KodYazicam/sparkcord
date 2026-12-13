@@ -25,6 +25,11 @@ All notable changes to this project are documented here. The format follows
   The full test matrix stays on Node 22/24 because vitest 5 requires 22.12+.
 - Tests for slash/prefix option mapping and package version fallback.
 - `isAdministrator` exported from the package root for downstream permission checks.
+- Guild-scoped command cooldowns: `cooldownScope: "guild"` shares one window
+  between every member of a server (the key becomes `command:guild:guildId`),
+  while the default `user` scope keeps the existing `command:userId` key.
+- `ctx.guildId` on command contexts, plus exported `hasPermission` and
+  `isOwner` helpers for button, select, modal, and autocomplete handlers.
 
 ### Security
 
