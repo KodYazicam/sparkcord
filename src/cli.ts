@@ -51,6 +51,18 @@ function localDependency(target: string, packageRoot: string): string {
   return path.startsWith("..") ? `file:${path}` : `file:./${path}`;
 }
 
+/** The discord.js range this checkout requires, so the starter cannot pin an older peer. */
+function discordPeerRange(packageRoot: string): string {
+  try {
+    const pkg = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")) as {
+      peerDependencies?: Record<string, string>;
+    };
+    return pkg.peerDependencies?.["discord.js"] ?? "^14.28.1";
+  } catch {
+    return "^14.28.1";
+  }
+}
+
 function pointAtPackage(packagePath: string, target: string, packageRoot: string): void {
   const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as {
     dependencies?: Record<string, string>;
@@ -153,7 +165,9 @@ export function run(argv: string[], cwd = process.cwd()): number {
           type: "module",
           dependencies: {
             sparkcord: localDependency(target, packageRoot),
-            "discord.js": "^14.16.0",
+            // Keep the starter on the same peer range the library requires;
+            // an older pin makes npm report a peer conflict on install.
+            "discord.js": discordPeerRange(packageRoot),
           },
         },
         null,
