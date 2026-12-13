@@ -23,6 +23,16 @@ export class CommandRegistry {
     if (aliases !== undefined && !Array.isArray(aliases)) {
       throw new Error(`Invalid aliases for ${name}: expected an array of lowercase names`);
     }
+    // Same reasoning as aliases: a string or Set would disable the permission
+    // gate or throw later in the access check, so reject it at startup with
+    // the command name attached.
+    const permissions: unknown = command.definition.permissions;
+    if (
+      permissions !== undefined &&
+      (!Array.isArray(permissions) || permissions.some((entry) => typeof entry !== "string"))
+    ) {
+      throw new Error(`Invalid permissions for ${name}: expected an array of permission names`);
+    }
     // Collect and validate every alias before writing anything, so a rejected
     // registration leaves neither the command nor a partial alias set behind.
     const keys: string[] = [];

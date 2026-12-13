@@ -1,5 +1,5 @@
 import type { CommandDefinition } from "../types.js";
-import { permissionBits } from "./discord-permissions.js";
+import { commandPermissionNames, permissionBits } from "./discord-permissions.js";
 
 export interface PermissionContext {
   userId: string;
@@ -78,9 +78,18 @@ export function checkCommandAccess(
   if (command.guildOnly && !ctx.inGuild) {
     return "This command can only be used in a server.";
   }
-  if (command.permissions?.length) {
+  // Fail closed on a malformed field: an untyped .js command with
+  // `permissions: "BanMembers"` used to throw here (outside the caller's
+  // try/catch) and a Set used to skip the gate entirely.
+  let permissions: string[];
+  try {
+    permissions = commandPermissionNames(command);
+  } catch {
+    return "This command has an invalid permission configuration.";
+  }
+  if (permissions.length) {
     if (!ctx.inGuild) return "This command can only be used in a server.";
-    const missing = command.permissions.filter((p) => !hasPermission(ctx, p));
+    const missing = permissions.filter((p) => !hasPermission(ctx, p));
     if (missing.length) return `Missing permission: ${missing.join(", ")}`;
   }
   return null;
