@@ -233,7 +233,9 @@ export class SparkBot {
       });
       return { ok: true, value };
     } catch (error) {
-      const message = (error as Error).message || "command-error";
+      // A command may reject with no value (`Promise.reject()`); reading
+      // `.message` off nullish would throw from the handler itself.
+      const message = (error as Error | null | undefined)?.message || "command-error";
       // The user-facing reply points at the logs, so the failure must land there.
       // Command options, message content, and user ids stay out of the line.
       console.error(`[sparkcord] command ${loaded.definition.name} failed (${ctx.kind}):`, error);
