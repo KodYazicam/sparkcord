@@ -30,6 +30,9 @@ All notable changes to this project are documented here. The format follows
   while the default `user` scope keeps the existing `command:userId` key.
 - `ctx.guildId` on command contexts, plus exported `hasPermission` and
   `isOwner` helpers for button, select, modal, and autocomplete handlers.
+- API reference in `docs/API.md`, kept in sync with the package root exports by
+  `tests/api-docs.test.ts`, and a rewritten `CONTRIBUTING.md` with the Node
+  versions, repository layout, testing and release rules.
 
 ### Security
 
@@ -90,6 +93,9 @@ All notable changes to this project are documented here. The format follows
   value (`throw null`, `throw undefined`, a symbol) instead of crashing with
   `TypeError: Cannot read properties of null (reading 'message')` from its own
   error handler.
+- `packageVersion()` no longer returns a non-string `version` from a
+  hand-edited `package.json` (a number, `null`, or an empty string) as if it
+  were a string; it falls back to `1.0.0` instead.
 - The README invite links now use the permission bitfield they describe
   (`2147568640`: View Channel, Send Messages, Embed Links, Read Message
   History, Use Application Commands). The previous value also granted Send
