@@ -20,6 +20,9 @@ All notable changes to this project are documented here. The format follows
   switcher on every page.
 - Issue templates, pull request template, roadmap, and code of conduct.
 - Coverage gate (55% statements) and coverage artifact in CI.
+- A Node 20 smoke job in CI that builds the package and imports the shipped
+  entry points on the minimum runtime the library declares (`engines >=20`).
+  The full test matrix stays on Node 22/24 because vitest 5 requires 22.12+.
 - Tests for slash/prefix option mapping and package version fallback.
 - `isAdministrator` exported from the package root for downstream permission checks.
 
@@ -39,6 +42,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init --help` (and `-h`) now prints the usage text instead of
+  scaffolding a starter bot into the current directory, and
+  `sparkcord validate --help` no longer lints that directory. Both used to
+  ignore the flag because only the leading argument was inspected.
 - `sparkcord validate <path>` no longer prints `0 command(s) OK` and exits `0`
   when the path exists but is a file. A non-directory target is reported as
   `not a directory` and exits `1`; when no path is given, a `src/commands` file
