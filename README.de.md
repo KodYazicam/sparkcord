@@ -124,6 +124,25 @@ Bei Commands mit `permissions` setzt `toSlashPayload` zusätzlich `default_membe
 
 Abgelehnte Aufrufe führen `run` **nicht** aus. Mit `denyReplies: true` (Standard) sendet sparkcord eine ephemere Antwort für Slash und eine Kanalantwort für Prefix. Autovervollständigungs-Handler durchlaufen dieselben `ownerOnly`-, `guildOnly`- und `permissions`-Prüfungen: Ein unberechtigtes Mitglied erhält keine Vorschläge und der Handler wird nicht ausgeführt. Der Store entfernt abgelaufene Cooldowns, sobald er 500 Schlüssel überschreitet.
 
+## Kategorien und Hilfe
+
+Setze `category` in einer Command-Definition und rendere daraus eine gruppierte Hilfe-Nachricht aus der Registry. Befehle ohne Kategorie landen unter `general`; Abschnitte und Befehlsnamen werden sortiert, Aliase stehen neben jedem Befehl. Mit `categoryOrder` lässt sich die Reihenfolge festlegen, mit `fallbackCategory` der unkategorisierte Bereich umbenennen.
+
+```ts
+import { renderHelp, type CommandContext, type SparkBot } from "sparkcord";
+
+export default {
+  name: "help",
+  description: "List every command by category.",
+  run(ctx: CommandContext) {
+    const bot = ctx.bot as SparkBot;
+    return ctx.reply(renderHelp(bot.commands.all(), { prefix: bot.options.prefix }));
+  },
+};
+```
+
+`groupCommandsByCategory()` liefert dieselbe Gruppierung als strukturierte Abschnitte, wenn du statt Text ein Embed bauen willst.
+
 ## Intents
 
 | Funktion | Intent |

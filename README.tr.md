@@ -124,6 +124,25 @@ Prefix argümanları `command.options` üzerine **sırayla** eşlenir (`!ban 123
 
 Reddedilen çağrılar `run` fonksiyonunu **çalıştırmaz**. `denyReplies: true` (varsayılan) iken sparkcord slash için ephemeral, prefix için kanal yanıtı gönderir. Otomatik tamamlama işleyicileri de aynı `ownerOnly`, `guildOnly` ve `permissions` denetimlerinden geçer: yetkisiz üye öneri almaz ve işleyici çalışmaz. Depo 500 anahtarı geçtiğinde süresi dolmuş bekleme kayıtlarını temizler.
 
+## Kategoriler ve yardım
+
+`category` alanını bir komut tanımına ekleyin ve kayıt defterinden gruplanmış bir yardım mesajı üretin. Kategorisi olmayan komutlar `general` altında toplanır; bölümler ve komut adları sıralanır, takma adlar her komutun yanında listelenir. Kategori sırasını sabitlemek için `categoryOrder`, kategorisiz grubu yeniden adlandırmak için `fallbackCategory` kullanın.
+
+```ts
+import { renderHelp, type CommandContext, type SparkBot } from "sparkcord";
+
+export default {
+  name: "help",
+  description: "List every command by category.",
+  run(ctx: CommandContext) {
+    const bot = ctx.bot as SparkBot;
+    return ctx.reply(renderHelp(bot.commands.all(), { prefix: bot.options.prefix }));
+  },
+};
+```
+
+Metin yerine embed oluşturmak istediğinizde `groupCommandsByCategory()` aynı gruplamayı yapılandırılmış bölümler olarak döndürür.
+
 ## Intent'ler
 
 | Özellik | Intent |

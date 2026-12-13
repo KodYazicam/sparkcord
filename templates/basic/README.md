@@ -34,7 +34,7 @@ npm start
 node --experimental-strip-types src/index.ts
 ```
 
-`src/load-env.ts` parses `.env` before the token is read, so `npm start` works with or without a `.env` file and no `dotenv` package is needed.
+`src/load-env.ts` parses `.env` before the token is read, so no `dotenv` package is needed. Without a `.env` file the process still starts, then exits with the project's own `Missing DISCORD_TOKEN` message instead of Node's `.env: not found`.
 
 ## Layout
 
