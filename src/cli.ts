@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateCommands } from "./validate.js";
@@ -36,6 +36,15 @@ https://github.com/KodYazicam/sparkcord
 `.trim();
 }
 
+/** True only for an existing directory; a file at the same path must not pass. */
+function isDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function localDependency(target: string, packageRoot: string): string {
   const path = relative(target, packageRoot).split(sep).join("/");
   if (!path || path === ".") return "file:.";
@@ -57,9 +66,17 @@ export async function validateDir(requested: string | undefined, cwd: string): P
   const candidates = requested
     ? [isAbsolute(requested) ? requested : join(cwd, requested)]
     : [join(cwd, "src", "commands"), join(cwd, "commands")];
-  const dir = candidates.find((c) => existsSync(c));
+  const dir = candidates.find(isDirectory);
   if (!dir) {
-    console.error(`no commands directory found (looked at: ${candidates.join(", ")})`);
+    // A path that exists but is a file used to reach loadCommands(), where the
+    // readdir error was swallowed: validate printed "0 command(s) OK" for e.g.
+    // a single command file. Report it instead of a false success.
+    const notDirectory = candidates.find((c) => existsSync(c));
+    console.error(
+      notDirectory
+        ? `not a directory: ${notDirectory}`
+        : `no commands directory found (looked at: ${candidates.join(", ")})`,
+    );
     return 1;
   }
   const { issues, commands } = await validateCommands(dir);
@@ -98,6 +115,12 @@ export function run(argv: string[], cwd = process.cwd()): number {
   const force = argv.includes("--force");
   const requested = argv.find((a, i) => i >= 1 && !a.startsWith("-")) ?? ".";
   const target = isAbsolute(requested) ? requested : join(cwd, requested);
+  // mkdirSync({ recursive: true }) throws EEXIST for a file target, which used
+  // to surface as an unhandled stack trace instead of a CLI error.
+  if (existsSync(target) && !isDirectory(target)) {
+    console.error(`refusing to initialise ${target}: it exists and is not a directory`);
+    return 1;
+  }
   mkdirSync(target, { recursive: true });
   const packagePath = join(target, "package.json");
   const hadPackageJson = existsSync(packagePath);
