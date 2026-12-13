@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { groupCommandsByCategory, renderHelp } from "../src/utils/help.js";
+import type { CommandDefinition, LoadedCommand } from "../src/types.js";
+
+function command(
+  overrides: Partial<CommandDefinition> & Pick<CommandDefinition, "name">,
+): CommandDefinition {
+  return { description: `${overrides.name} command`, run: () => "ok", ...overrides };
+}
+
+describe("help category grouping", () => {
+  it("puts uncategorised commands in general and sorts everything", () => {
+    const sections = groupCommandsByCategory([
+      command({ name: "zebra" }),
+      command({ name: "ban", category: "Moderation" }),
+      command({ name: "alpha" }),
+      command({ name: "kick", category: "moderation" }),
+      command({ name: "meme", category: "fun" }),
+    ]);
+
+    expect(sections.map((section) => section.category)).toEqual(["general", "fun", "Moderation"]);
+    expect(sections[0].commands.map((entry) => entry.name)).toEqual(["alpha", "zebra"]);
+    expect(sections[2].commands.map((entry) => entry.name)).toEqual(["ban", "kick"]);
+  });
+
+  it("trims categories, ignores empty ones, and accepts a custom fallback", () => {
+    const sections = groupCommandsByCategory(
+      [
+        command({ name: "ping", category: "  " }),
+        command({ name: "ban", category: " Moderation " }),
+      ],
+      { fallbackCategory: "core" },
+    );
+
+    expect(sections.map((section) => section.category)).toEqual(["core", "Moderation"]);
+  });
+
+  it("honours categoryOrder case-insensitively and appends the rest", () => {
+    const sections = groupCommandsByCategory(
+      [
+        command({ name: "meme", category: "fun" }),
+        command({ name: "ban", category: "Moderation" }),
+        command({ name: "ping" }),
+      ],
+      { categoryOrder: ["MODERATION", "general"] },
+    );
+
+    expect(sections.map((section) => section.category)).toEqual(["Moderation", "general", "fun"]);
+  });
+
+  it("accepts registry entries and keeps aliases", () => {
+    const loaded: LoadedCommand = {
+      definition: command({ name: "ban", aliases: ["b", "banhammer"] }),
+      path: "ban.ts",
+    };
+
+    const [section] = groupCommandsByCategory([loaded]);
+    expect(section.commands[0]).toEqual({
+      name: "ban",
+      description: "ban command",
+      aliases: ["b", "banhammer"],
+      kind: "both",
+    });
+  });
+
+  it("skips entries without a usable name and filters malformed aliases", () => {
+    const malformed = {
+      ...command({ name: "oops" }),
+      aliases: ["ok", 42, ""],
+    } as unknown as CommandDefinition;
+
+    const sections = groupCommandsByCategory([
+      command({ name: "" }),
+      malformed,
+    ]);
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0].commands[0].aliases).toEqual(["ok"]);
+  });
+});
+
+describe("renderHelp", () => {
+  it("renders a Discord-ready block with prefix and aliases", () => {
+    const text = renderHelp(
+      [
+        command({ name: "ping", aliases: ["p"] }),
+        command({ name: "ban", category: "Moderation", description: "Ban a member." }),
+      ],
+      { prefix: "!" },
+    );
+
+    expect(text).toBe(
+      [
+        "**Commands** (prefix: `!`)",
+        "",
+        "**general**",
+        "- `ping` - ping command (aliases: `p`)",
+        "",
+        "**Moderation**",
+        "- `ban` - Ban a member.",
+      ].join("\n"),
+    );
+  });
+
+  it("can hide aliases and override the title", () => {
+    const text = renderHelp([command({ name: "ping", aliases: ["p"] })], {
+      title: "Available",
+      aliases: false,
+    });
+
+    expect(text).toContain("**Available**");
+    expect(text).not.toContain("aliases:");
+  });
+
+  it("returns a friendly message for an empty registry", () => {
+    expect(renderHelp([])).toBe("No commands loaded.");
+    expect(renderHelp([], { emptyText: "Nothing here." })).toBe("Nothing here.");
+  });
+});

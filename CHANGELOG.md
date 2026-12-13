@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `renderHelp()` and `groupCommandsByCategory()` group commands by their
+  existing `category` field, sort sections and names deterministically, and
+  return either a Discord-ready text block or structured sections for embeds.
+  Commands without a category fall into `general`; `categoryOrder` and
+  `fallbackCategory` customise the output.
 - Turkish (`README.tr.md`) and German (`README.de.md`) READMEs with a language
   switcher on every page.
 - Issue templates, pull request template, roadmap, and code of conduct.
@@ -45,6 +50,15 @@ All notable changes to this project are documented here. The format follows
   silently disabling every prefix command. The `options` spread overwrote the
   default with `undefined` (common with `prefix: process.env.PREFIX`), and
   `startsWith(undefined)` only matched the literal string `"undefined"`.
+- A command that throws a nullish value (`throw undefined`,
+  `Promise.reject()`) no longer makes `invoke()` reject from its own error
+  handler. It is reported as `{ ok: false, reason: "command-error" }`, logged,
+  and answered with the generic failure reply like any other command error.
+- The scaffolded starter now depends on the same `discord.js` range as the
+  library peer (`^14.28.1`). The template and the CLI fallback pinned
+  `^14.16.0`, so a starter install could resolve an older discord.js and npm
+  reported a peer conflict. `init` now reads the range from the package it was
+  installed from, and a test keeps the template in sync.
 - The README invite links now use the permission bitfield they describe
   (`2147568640`: View Channel, Send Messages, Embed Links, Read Message
   History, Use Application Commands). The previous value also granted Send
