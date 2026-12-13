@@ -43,6 +43,7 @@ node dist/cli.js init my-bot
 - [Denied commands and cooldowns](#denied-commands-and-cooldowns)
 - [Event modules](#event-modules)
 - [Command context](#command-context)
+- [Categories and help](#categories-and-help)
 - [Permissions and cooldowns](#permissions-and-cooldowns)
 - [Slash registration](#slash-registration)
 - [CLI](#cli)
@@ -240,6 +241,25 @@ import type { CommandContext } from "sparkcord";
 `ctx.reply()` sends the first response. If the command acknowledged early with `ctx.raw.deferReply()`, the next `ctx.reply()` completes that deferred reply with `editReply()` instead of posting a second message, so the user never keeps a stale "Bot is thinking…" placeholder. After a reply was sent, further `ctx.reply()` calls use `followUp()`.
 
 If `run` throws, sparkcord catches it, replies (when `denyReplies` is on), and returns `{ ok: false, reason }` instead of crashing the process.
+
+## Categories and help
+
+Set `category` on a command definition and render a grouped help message from the registry. Commands without a category land in `general`; sections and command names are sorted, and aliases are listed next to each command. Pass `categoryOrder` to pin categories or `fallbackCategory` to rename the uncategorised bucket.
+
+```ts
+import { renderHelp, type CommandContext, type SparkBot } from "sparkcord";
+
+export default {
+  name: "help",
+  description: "List every command by category.",
+  run(ctx: CommandContext) {
+    const bot = ctx.bot as SparkBot;
+    return ctx.reply(renderHelp(bot.commands.all(), { prefix: bot.options.prefix }));
+  },
+};
+```
+
+`groupCommandsByCategory()` returns the same grouping as structured sections when you want to build an embed instead of text.
 
 ## Permissions and cooldowns
 

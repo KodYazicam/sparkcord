@@ -7,6 +7,11 @@ import { run } from "../src/cli.js";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const dirs: string[] = [];
+const peerDiscord = (
+  JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
+    peerDependencies: Record<string, string>;
+  }
+).peerDependencies["discord.js"];
 
 afterEach(() => {
   while (dirs.length) rmSync(dirs.pop()!, { recursive: true, force: true });
@@ -39,6 +44,15 @@ describe("sparkcord init dependency", () => {
       name: string;
     };
     expect(packageRoot.name).toBe("sparkcord");
+    expect(generated.dependencies["discord.js"]).toBe(peerDiscord);
+  });
+
+  it("keeps the starter discord.js pin on the library peer range", () => {
+    const template = JSON.parse(
+      readFileSync(join(root, "templates", "basic", "package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+
+    expect(template.dependencies["discord.js"]).toBe(peerDiscord);
   });
 
   it("leaves an existing package.json alone without --force", () => {
