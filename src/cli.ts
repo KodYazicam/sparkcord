@@ -113,6 +113,12 @@ export function run(argv: string[], cwd = process.cwd()): number {
     console.log(packageVersion());
     return 0;
   }
+  // A subcommand must never act when asked for help: `init --help` used to
+  // scaffold into the current directory and `validate --help` used to lint it.
+  if (argv.includes("--help") || argv.includes("-h")) {
+    console.log(help());
+    return 0;
+  }
   if (cmd === "validate") {
     const requested = argv.find((a, i) => i >= 1 && !a.startsWith("-"));
     void validateDir(requested, cwd).then((code) => {
