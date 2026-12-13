@@ -623,6 +623,43 @@ describe("command failure logging", () => {
     expect(lines[0]).toContain("command boom failed");
     expect(replies).toEqual([{ content: "Command failed. Check the bot logs.", ephemeral: true }]);
   });
+
+  it("contains a command that throws a nullish value", async () => {
+    const bot = new SparkBot({
+      commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")),
+      denyReplies: true,
+    });
+    bot.commands.register({
+      definition: {
+        name: "nullish",
+        description: "throws without a value",
+        run: () => {
+          throw undefined;
+        },
+      },
+      path: "nullish.ts",
+    });
+    const replies: unknown[] = [];
+
+    const { result, lines } = await captureErrors(() =>
+      bot.handleInteraction({
+        isChatInputCommand: () => true,
+        commandName: "nullish",
+        user: { id: "u5" },
+        guildId: "g",
+        member: { permissions: { toArray: () => [] } },
+        options: { data: [] },
+        reply: async (payload: unknown) => {
+          replies.push(payload);
+        },
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "command-error" });
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain("command nullish failed");
+    expect(replies).toEqual([{ content: "Command failed. Check the bot logs.", ephemeral: true }]);
+  });
 });
 
 describe("file listing + cli", () => {
