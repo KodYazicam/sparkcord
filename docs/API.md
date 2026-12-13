@@ -461,7 +461,9 @@ Routes button, select-menu, modal and autocomplete interactions by id.
 - `autocomplete: Map<string, AutocompleteHandler>` - keyed by the lowercased
   command name.
 - `onComponent(handler: ComponentHandler): this` - registers a component
-  handler.
+  handler under the first `customId` segment. Throws when `customId` contains a
+  second `_` segment or characters outside `[a-zA-Z0-9-]`, since `dispatch()`
+  could never match such a handler.
 - `onAutocomplete(handler: AutocompleteHandler): this` - registers an
   autocomplete handler.
 - `dispatch(raw: unknown, bot: unknown): Promise<{ ok: boolean; reason?: string; value?: unknown }>` -
