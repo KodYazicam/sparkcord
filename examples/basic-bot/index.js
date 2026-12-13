@@ -1,0 +1,33 @@
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { Client, GatewayIntentBits } from "discord.js";
+import { createSparkBot } from "sparkcord";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const token = process.env.DISCORD_TOKEN;
+if (!token) {
+  console.error("Missing DISCORD_TOKEN. Export it, or run: node --env-file=.env index.js");
+  process.exit(1);
+}
+
+const client = new Client({
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
+
+const bot = await createSparkBot({
+  client,
+  commandsDir: join(here, "commands"),
+  prefix: "!",
+  owners: (process.env.OWNER_IDS ?? "")
+    .split(",")
+    .map((id) => id.trim())
+    .filter(Boolean),
+  devGuildId: process.env.DEV_GUILD_ID || undefined,
+});
+
+bot.attach(client);
+await client.login(token);

@@ -53,6 +53,8 @@ npm start
 
 `init`, `--force` vermediğiniz sürece var olan bir `package.json` dosyasının üzerine yazmayı reddeder. Oluşan `package.json`, `sparkcord` bağımlılığını göreli bir `file:` yoluyla bu depoya yönlendirir; `npm install` için dosyayı düzenlemeniz gerekmez. Oluşan bot `src/index.ts` içinde `Client` + `createSparkBot` + `attach` + `login` kurar; `.env` dosyasını `src/load-env.ts` yükler, Node 22.6+ üzerinde `dotenv` veya `tsx` gerekmez.
 
+Düz JavaScript mi tercih edersiniz? [`examples/basic-bot`](./examples/basic-bot), tek bir slash + prefix komutu içeren ve derleme adımı gerektirmeyen, Node 20+ ile çalışan bir bottur.
+
 Davet bağlantısı (`CLIENT_ID` yerine uygulama kimliğinizi yazın). **Administrator (`permissions=8`) kullanmayın.**
 
 ```text
