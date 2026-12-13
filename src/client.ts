@@ -29,10 +29,10 @@ export class SparkBot {
 
   constructor(options: SparkOptions) {
     this.options = {
-      prefix: "!",
       autoRegister: true,
       denyReplies: true,
       ...options,
+      prefix: options.prefix ?? "!",
       commandsDir: options.commandsDir,
     };
   }
