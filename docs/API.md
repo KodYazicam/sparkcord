@@ -1,0 +1,524 @@
+# API reference
+
+Everything exported from the package root (`import { ... } from "sparkcord"`).
+Entry points are grouped the same way as `src/index.ts`. Type-only exports are
+marked **type**.
+
+The English [README](../README.md) is the guide; this file is the lookup table.
+
+## Core
+
+### `SparkBot`
+
+```ts
+new SparkBot(options: SparkOptions)
+```
+
+The framework instance. It owns the command registry, the cooldown store, the
+interaction router, and the loaded events. Constructing it does nothing else:
+call `load()` (or use `createSparkBot`) and then `attach(client)`.
+
+| Member | Description |
+| --- | --- |
+| `options` | The resolved options. `commandsDir` is required; `prefix` defaults to `"!"`. |
+| `commands` | The [`CommandRegistry`](#commandregistry). |
+| `cooldowns` | The [`CooldownStore`](#cooldownstore). |
+| `interactions` | The [`InteractionRouter`](#interactionrouter). |
+| `events` | Loaded event modules (`LoadedEvent[]`). |
+| `ready` | `true` once the attached client emitted `ready`. |
+| `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Resolves to `this`. |
+| `slashPayload()` | The Discord application-command payloads for every slashable command. |
+| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet. |
+| `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `ready`. Returns `this`. Attaching the same client twice is a no-op. |
+| `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invoke-result-type). |
+| `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invoke-result-type). |
+| `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
+
+```ts
+import { Client, GatewayIntentBits } from "discord.js";
+import { createSparkBot } from "sparkcord";
+
+const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const bot = await createSparkBot({ client, commandsDir: "./src/commands" });
+bot.attach(client);
+await client.login(process.env.DISCORD_TOKEN);
+```
+
+### `createSparkBot`
+
+```ts
+createSparkBot(options: SparkOptions): Promise<SparkBot>
+```
+
+Constructs a [`SparkBot`](#sparkbot) and awaits `load()`, so commands and
+events are ready before it resolves.
+
+### `InvokeResult` **type**
+
+```ts
+interface InvokeResult {
+  ok: boolean;
+  reason?: string;
+  remainingMs?: number;
+  value?: unknown;
+}
+```
+
+What `handleInteraction`, `handleMessage` and `invoke` resolve to. `ok: false`
+with a `reason` covers denials (`"cooldown"`, a permission message,
+`"unknown"`, `"not-command"`, `"bot"`, ...). `remainingMs` is set for cooldown
+denials; `value` is whatever the command's `run` returned.
+
+## Commands
+
+### `CommandRegistry`
+
+```ts
+new CommandRegistry()
+```
+
+Maps command names and aliases to loaded commands.
+
+- `register(command: LoadedCommand): void` - adds one command. Throws on a
+  duplicate name, an alias that collides with a command or another alias, or a
+  malformed `aliases` field. A rejected registration changes nothing.
+- `resolve(name: string): LoadedCommand | undefined` - name or alias,
+  case-insensitive.
+- `all(): LoadedCommand[]` - registered commands in insertion order.
+- `slashable(): CommandDefinition[]` - every command whose `kind` is not
+  `"prefix"`.
+- `prefixable(name: string): LoadedCommand | undefined` - resolves `name` and
+  drops commands whose `kind` is `"slash"`.
+
+### `CommandDefinition` **type**
+
+```ts
+interface CommandDefinition<Ctx = CommandContext> {
+  name: string;
+  description: string;
+  kind?: "slash" | "prefix" | "both";
+  category?: string;
+  cooldown?: number;
+  guildOnly?: boolean;
+  ownerOnly?: boolean;
+  permissions?: string[];
+  options?: CommandOption[];
+  aliases?: string[];
+  run: (ctx: Ctx) => unknown | Promise<unknown>;
+}
+```
+
+The default export of a command module. `name` is 1-32 chars of `[a-z0-9_-]`,
+`description` is 1-100 chars, `cooldown` is seconds, `aliases` are prefix-only,
+and `permissions` are Discord permission names such as `"BanMembers"`.
+`kind` defaults to `"both"`.
+
+### `CommandContext` **type**
+
+```ts
+interface CommandContext {
+  bot: unknown;
+  command: CommandDefinition<CommandContext>;
+  userId: string;
+  inGuild: boolean;
+  memberPermissions: Set<string>;
+  raw: unknown;
+  args?: string[];
+  options: Record<string, unknown>;
+  kind: "slash" | "prefix";
+  reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
+}
+```
+
+What `run(ctx)` receives. `raw` is the discord.js `Message` or
+`ChatInputCommandInteraction`; `options` is filled from
+`interaction.options.data` on slash and from positional arguments on prefix;
+`args` keeps the leftover prefix words.
+
+### `CommandKind` **type**
+
+`"slash" | "prefix" | "both"` - which entry points a command answers.
+
+### `CommandOption` **type**
+
+```ts
+interface CommandOption {
+  name: string;
+  description: string;
+  type?: "string" | "integer" | "boolean" | "user" | "channel" | "role" | "number";
+  required?: boolean;
+  choices?: Array<{ name: string; value: string | number }>;
+  autocomplete?: boolean;
+}
+```
+
+One entry of `CommandDefinition.options`. `type` defaults to `"string"`.
+`autocomplete` is only valid on `string`, `integer` and `number` options, and
+cannot be combined with `choices`.
+
+## Loading
+
+### `loadCommands`
+
+```ts
+loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedCommand[]>
+```
+
+Walks `dir` recursively, imports every `.js`, `.mjs`, `.cjs` or `.ts` module
+(skipping `*.d.ts`, `*.test.*` and `*.spec.*`), unwraps the default export, and
+rejects with a clear error when a module has no `name` or `run`. `importer` is
+the injection point for tests.
+
+### `loadEvents`
+
+```ts
+loadEvents(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedEvent[]>
+```
+
+Same as [`loadCommands`](#loadcommands) for event modules: each file must
+export `{ name, run }`, and `once` is optional.
+
+### `listModules`
+
+```ts
+listModules(dir: string): string[]
+```
+
+Every loadable command/event file path under `dir`, sorted. Hidden files and
+directories are skipped, and a missing directory returns `[]`.
+
+### `LoadedCommand` **type**
+
+```ts
+interface LoadedCommand {
+  definition: CommandDefinition;
+  path: string;
+}
+```
+
+### `LoadedEvent` **type**
+
+```ts
+interface LoadedEvent {
+  definition: EventDefinition;
+  path: string;
+}
+```
+
+### `EventDefinition` **type**
+
+```ts
+interface EventDefinition<Ctx = unknown> {
+  name: string;
+  once?: boolean;
+  run: (ctx: Ctx, ...args: unknown[]) => unknown | Promise<unknown>;
+}
+```
+
+`name` is any discord.js client event. `once: true` uses `client.once`. The
+handler receives `{ bot, client }` as `ctx`, followed by the Discord arguments.
+A throwing or rejecting event handler is logged and contained; it never becomes
+an unhandled rejection.
+
+## Permissions
+
+### `checkCommandAccess`
+
+```ts
+checkCommandAccess(
+  command: CommandDefinition,
+  ctx: { userId: string; inGuild: boolean; memberPermissions?: Set<string> },
+  owners?: string[],
+): string | null
+```
+
+Returns `null` when the member may run the command, or a human-readable denial
+message. Checks `ownerOnly`, then `guildOnly`, then `permissions`.
+`Administrator` satisfies every permission. Unknown permission names fail
+closed. It only reads the fields above, so it is safe to call from component or
+autocomplete handlers.
+
+### `isAdministrator`
+
+```ts
+isAdministrator(permissions?: Set<string>): boolean
+```
+
+Case-insensitive test for Discord's `Administrator` flag in a set of permission
+names.
+
+## Cooldowns
+
+### `CooldownStore`
+
+```ts
+new CooldownStore()
+```
+
+A small in-memory key -> expiry map with garbage collection.
+
+- `remaining(key: string, seconds: number, now?: number): number` - the
+  milliseconds left for `key`, or `0` after starting a fresh window of
+  `seconds`. `now` is injectable for tests.
+- `clear(key?: string): void` - drops one key, or every key when omitted.
+- `size: number` - live entries.
+
+Expired entries are pruned once the store grows past 500 keys.
+
+### `cooldownKey`
+
+```ts
+cooldownKey(command: string, userId: string): string
+```
+
+Builds the default `command:userId` key.
+
+## Slash and prefix helpers
+
+### `toSlashPayload`
+
+```ts
+toSlashPayload(command: CommandDefinition): Record<string, unknown>
+```
+
+The Discord application-command payload for one command. It maps option types,
+keeps `autocomplete` when set, sets `dm_permission: false` for `guildOnly`, and
+sets `default_member_permissions` from `permissions` (throwing on an unknown
+permission name).
+
+### `parsePrefixArgs`
+
+```ts
+parsePrefixArgs(content: string, prefix: string): { name: string; args: string[] } | null
+```
+
+Splits `!ban 123 spam` into `{ name: "ban", args: ["123", "spam"] }`. Returns
+`null` when the content does not start with `prefix` or has no command name.
+The name is lowercased.
+
+### `optionsFromSlash`
+
+```ts
+optionsFromSlash(raw: unknown): Record<string, unknown>
+```
+
+Reads `interaction.options.data` into a plain name -> value object.
+
+### `optionsFromPrefix`
+
+```ts
+optionsFromPrefix(args: string[], spec?: CommandOption[]): Record<string, unknown>
+```
+
+Maps positional words onto the option spec in order. `integer`/`number` values
+are coerced when finite, `boolean` accepts `1`, `true`, `yes`, and `on`, and
+everything else stays a string. Missing arguments are omitted.
+
+### `replyTo`
+
+```ts
+replyTo(raw: unknown, content: string, extra?: { ephemeral?: boolean }): Promise<unknown>
+```
+
+Replies to a message or interaction without throwing: it uses `editReply` for a
+deferred interaction, `followUp` after an acknowledgement, `reply` otherwise,
+and falls back to `channel.send`. Errors are swallowed, so callers never need a
+try/catch around a denial reply.
+
+## Interactions
+
+### `InteractionRouter`
+
+```ts
+new InteractionRouter()
+```
+
+Routes button, select-menu, modal and autocomplete interactions by id.
+
+- `components: Map<string, ComponentHandler>` - keyed by the lowercased first
+  `customId` segment.
+- `autocomplete: Map<string, AutocompleteHandler>` - keyed by the lowercased
+  command name.
+- `onComponent(handler: ComponentHandler): this` - registers a component
+  handler.
+- `onAutocomplete(handler: AutocompleteHandler): this` - registers an
+  autocomplete handler.
+- `dispatch(raw: unknown, bot: unknown): Promise<{ ok: boolean; reason?: string; value?: unknown }>` -
+  runs the matching handler. Misses report `"bad-custom-id"`, `"no-component"`,
+  `"no-autocomplete"`, or the interaction kind.
+
+```ts
+bot.interactions.onComponent({
+  customId: "ticket",
+  async run({ raw, customId, args, bot }) {
+    await raw.reply(`ticket ${args[0] ?? ""}`);
+  },
+});
+
+bot.interactions.onAutocomplete({
+  command: "ban",
+  async run({ raw, focused, bot }) {
+    await raw.respond([{ name: `${focused} user`, value: "123" }]);
+  },
+});
+```
+
+### `ComponentHandler` **type**
+
+```ts
+type ComponentHandler = {
+  customId: string;
+  run: (ctx: { raw: unknown; customId: string; args: string[]; bot: unknown }) => unknown | Promise<unknown>;
+};
+```
+
+`args` is everything after the first `customId` segment, split on `_`.
+
+### `AutocompleteHandler` **type**
+
+```ts
+type AutocompleteHandler = {
+  command: string;
+  run: (ctx: { raw: unknown; focused: string; bot: unknown }) => unknown | Promise<unknown>;
+};
+```
+
+`focused` is the text typed into the focused option (`""` when Discord omits
+it).
+
+### `interactionKind`
+
+```ts
+interactionKind(raw: unknown): "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown"
+```
+
+Classifies a discord.js interaction (or a mock) using its predicates, falling
+back to the raw `type` number.
+
+### `customIdHead`
+
+```ts
+customIdHead(raw: unknown): string | null
+```
+
+The lowercased first segment of `customId`, or `null` when it is missing or not
+1-64 chars of `[a-zA-Z0-9-]`.
+
+### `InteractionKind` **type**
+
+`"slash" | "button" | "select" | "modal" | "autocomplete" | "unknown"`.
+
+## Validation
+
+### `validateDefinition`
+
+```ts
+validateDefinition(definition: CommandDefinition, path: string): ValidationIssue[]
+```
+
+Static checks on one command definition: name, description, `kind`, `cooldown`,
+booleans, permission names, aliases, option shapes, Discord's 25-option /
+25-choice / 100-char limits, required-before-optional ordering, duplicate option
+names, and choice value types. No Discord token and no `run()` call.
+
+### `validateCommands`
+
+```ts
+validateCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<ValidateResult>
+```
+
+Loads a commands directory exactly like `SparkBot.load()` would, validates every
+definition, and registers them to find duplicate names and aliases. A load
+failure becomes one issue instead of a rejection.
+
+### `ValidationIssue` **type**
+
+```ts
+interface ValidationIssue {
+  path: string;
+  message: string;
+}
+```
+
+### `ValidateResult` **type**
+
+```ts
+interface ValidateResult {
+  issues: ValidationIssue[];
+  commands: number;
+}
+```
+
+## CLI
+
+### `runCli`
+
+```ts
+runCli(argv: string[], cwd?: string): number
+```
+
+Runs the CLI without touching `process.argv`: `init [dir] [--force]`,
+`validate [dir]`, `--help`, and `--version`. Returns the exit code. `validate`
+runs asynchronously and sets `process.exitCode` when it finishes, so a
+programmatic caller that needs the result should use `validateCommands`
+directly.
+
+### `invokedDirectly`
+
+```ts
+invokedDirectly(metaUrl: string): boolean
+```
+
+Whether the module identified by `metaUrl` is the process entry point. It
+compares canonical (`realpath`) paths, so an npm `bin` symlink still counts as a
+direct invocation.
+
+### `packageVersion`
+
+```ts
+packageVersion(metaUrl?: string): string
+```
+
+Reads the neighbouring `package.json` version. Returns `"1.0.0"` when the file
+is missing, unreadable, or has no string version.
+
+## Options
+
+### `SparkOptions` **type**
+
+```ts
+interface SparkOptions {
+  commandsDir: string;
+  eventsDir?: string;
+  prefix?: string;
+  owners?: string[];
+  devGuildId?: string;
+  client?: SparkClientLike;
+  autoRegister?: boolean;
+  denyReplies?: boolean;
+  componentsDir?: string;
+}
+```
+
+Constructor options. `prefix` defaults to `"!"`, `autoRegister` and
+`denyReplies` default to `true`. `commandsDir` and `eventsDir` must be
+filesystem paths, not `file://` URLs. `componentsDir` is reserved for a future
+component-directory loader and is not read yet.
+
+### `SparkClientLike` **type**
+
+```ts
+interface SparkClientLike {
+  user?: { id: string; tag: string } | null;
+  on: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
+  once: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
+  application?: {
+    commands: {
+      set: (data: unknown, guildId?: string) => Promise<unknown>;
+    };
+  };
+}
+```
+
+The minimal client surface `SparkBot` needs. A real discord.js `Client`
+satisfies it; tests can pass a mock.
