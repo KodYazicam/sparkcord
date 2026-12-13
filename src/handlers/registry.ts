@@ -5,7 +5,13 @@ export class CommandRegistry {
   private readonly aliases = new Map<string, string>();
 
   register(command: LoadedCommand): void {
-    const name = command.definition.name.toLowerCase();
+    // Command modules are untyped .js at runtime: a non-string name must be a
+    // clear registration error, not `name.toLowerCase is not a function`.
+    const rawName: unknown = command.definition?.name;
+    if (typeof rawName !== "string" || !rawName) {
+      throw new Error(`Invalid command name: expected a non-empty string (got ${typeof rawName})`);
+    }
+    const name = rawName.toLowerCase();
     if (this.byName.has(name)) {
       throw new Error(`Duplicate command: ${name}`);
     }

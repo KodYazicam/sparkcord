@@ -63,6 +63,22 @@ describe("registry name/alias collisions", () => {
     expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid aliases/);
     expect(reg.resolve("oops")).toBeUndefined();
   });
+
+  it("rejects a non-string command name with a clear error", () => {
+    const reg = new CommandRegistry();
+    const malformed = { ...command({ name: "oops" }), name: 42 } as unknown as CommandDefinition;
+
+    expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid command name/);
+    expect(reg.resolve("oops")).toBeUndefined();
+  });
+
+  it("rejects a non-string alias entry without registering the command", () => {
+    const reg = new CommandRegistry();
+    const malformed = { ...command({ name: "oops" }), aliases: [7] } as unknown as CommandDefinition;
+
+    expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid alias/);
+    expect(reg.resolve("oops")).toBeUndefined();
+  });
 });
 
 describe("validate name/alias collisions", () => {

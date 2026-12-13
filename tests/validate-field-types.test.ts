@@ -62,6 +62,44 @@ describe("validate command field types", () => {
     expect(issues.some((issue) => issue.message.includes("description must be a string"))).toBe(true);
   });
 
+  it("reports values JSON cannot serialize instead of aborting the run", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+
+    const bigName = messages({ ...ping, name: 10n });
+    expect(bigName.some((m) => m.includes("name must be a string"))).toBe(true);
+
+    const cyclicDescription = messages({ ...ping, description: cyclic });
+    expect(cyclicDescription.some((m) => m.includes("description must be a string"))).toBe(true);
+  });
+
+  it("reports malformed option containers, permissions and run fields", () => {
+    expect(messages({ ...ping, options: [null] }).some((m) => m.includes("not an object"))).toBe(true);
+    expect(messages({ ...ping, permissions: "BanMembers" }).some((m) => m.includes("permissions must be an array"))).toBe(true);
+    expect(messages({ ...ping, run: undefined }).some((m) => m.includes("run must be a function"))).toBe(true);
+  });
+
+  it("contains a crash while validating one module and keeps going", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-validate-contain-"));
+    writeFileSync(
+      join(dir, "hostile.js"),
+      [
+        "const options = new Proxy([], { get(target, key) { if (key === 'length') throw new Error('boom'); return target[key]; } });",
+        'export default { name: "hostile", description: "hostile", options, run: () => 1 };',
+        "",
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(dir, "ok.js"),
+      'export default { name: "ok", description: "ok", run: () => 1 };\n',
+    );
+
+    const { issues, commands } = await validateCommands(dir);
+    expect(commands).toBe(2);
+    expect(issues.some((issue) => issue.path.endsWith("hostile.js") && issue.message.includes("could not validate command: boom"))).toBe(true);
+    expect(issues.some((issue) => issue.path.endsWith("ok.js"))).toBe(false);
+  });
+
   it("the validate CLI exits 1 for a numeric description and 0 for a valid one", async () => {
     const bad = mkdtempSync(join(tmpdir(), "sparkcord-cli-field-bad-"));
     writeFileSync(
