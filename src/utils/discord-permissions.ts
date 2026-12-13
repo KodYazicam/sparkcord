@@ -105,8 +105,27 @@ export function toPermissionBitfield(names: readonly string[]): string {
   return bits.toString();
 }
 
+/**
+ * The command's permission names as an array.
+ *
+ * Command modules are untyped `.js` at runtime, so `permissions` may be a
+ * string, a `Set`, or a bitfield. Treating any truthy value as a list used to
+ * disable the gate silently (`Set` has no `length`) or crash the access check
+ * (`"BanMembers".filter is not a function`). Normalise once and reject anything
+ * that is not an array of strings instead.
+ */
+export function commandPermissionNames(command: Pick<CommandDefinition, "permissions">): string[] {
+  const value: unknown = command.permissions;
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((name) => typeof name !== "string")) {
+    throw new TypeError("Invalid permissions: expected an array of permission names");
+  }
+  return value;
+}
+
 /** `default_member_permissions` for a command, or undefined when it is public. */
 export function defaultMemberPermissions(command: CommandDefinition): string | undefined {
-  if (!command.permissions?.length) return undefined;
-  return toPermissionBitfield(command.permissions);
+  const names = commandPermissionNames(command);
+  if (!names.length) return undefined;
+  return toPermissionBitfield(names);
 }
