@@ -154,7 +154,12 @@ export function run(argv: string[], cwd = process.cwd()): number {
     return 1;
   }
   for (const name of readdirSync(template)) {
-    const dest = join(target, name);
+    // npm's packlist always drops a template `.gitignore` from the tarball, so
+    // it ships as `gitignore` and is restored here. Without it, a project
+    // scaffolded from a packed install has nothing ignoring `.env` and a plain
+    // `git add .` stages the bot token.
+    const destName = name === "gitignore" ? ".gitignore" : name;
+    const dest = join(target, destName);
     if (existsSync(dest) && !force) continue;
     cpSync(join(template, name), dest, {
       recursive: true,
