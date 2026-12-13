@@ -99,6 +99,7 @@ interface CommandDefinition<Ctx = CommandContext> {
   kind?: "slash" | "prefix" | "both";
   category?: string;
   cooldown?: number;
+  cooldownScope?: CooldownScope;
   guildOnly?: boolean;
   ownerOnly?: boolean;
   permissions?: string[];
@@ -120,6 +121,7 @@ interface CommandContext {
   bot: unknown;
   command: CommandDefinition<CommandContext>;
   userId: string;
+  guildId: string | null;
   inGuild: boolean;
   memberPermissions: Set<string>;
   raw: unknown;
@@ -247,6 +249,41 @@ isAdministrator(permissions?: Set<string>): boolean
 Case-insensitive test for Discord's `Administrator` flag in a set of permission
 names.
 
+### `hasPermission`
+
+```ts
+hasPermission(
+  ctx: { inGuild: boolean; memberPermissions?: Set<string> },
+  permission: string,
+): boolean
+```
+
+Guild permission check shared by commands, components, and user code.
+`Administrator` implies every permission; a DM never satisfies a guild
+permission because there is no member permission set to check. Unknown
+permission names fail closed.
+
+### `isOwner`
+
+```ts
+isOwner(userId: string, owners?: string[]): boolean
+```
+
+True when `userId` is listed in the bot's owner ids.
+
+### `PermissionContext` **type**
+
+```ts
+interface PermissionContext {
+  userId: string;
+  inGuild: boolean;
+  memberPermissions?: Set<string>;
+}
+```
+
+The fields `checkCommandAccess` reads from a slash interaction, prefix
+message, or component handler.
+
 ## Cooldowns
 
 ### `CooldownStore`
@@ -265,13 +302,97 @@ A small in-memory key -> expiry map with garbage collection.
 
 Expired entries are pruned once the store grows past 500 keys.
 
+### `CooldownScope` **type**
+
+`"user" | "guild"` - the bucket a command cooldown uses. `user` (default) keeps
+one window per member; `guild` shares one window between every member of a
+guild and falls back to the user bucket in DMs.
+
 ### `cooldownKey`
 
 ```ts
-cooldownKey(command: string, userId: string): string
+cooldownKey(
+  command: string,
+  userId: string,
+  scope?: CooldownScope,
+  guildId?: string | null,
+): string
 ```
 
-Builds the default `command:userId` key.
+Builds the bucket key: `command:userId` for the default `user` scope, or
+`command:guild:guildId` when `scope` is `"guild"` and a guild id is available.
+
+## Help
+
+### `renderHelp`
+
+```ts
+renderHelp(commands: Iterable<HelpInput>, options?: HelpOptions): string
+```
+
+Renders a Discord-ready help block grouped by category. It accepts plain
+command definitions or registry entries, so
+`renderHelp(bot.commands.all(), { prefix: bot.options.prefix })` works
+directly. Sections and command names are sorted deterministically; `title`,
+`prefix`, `aliases`, `emptyText`, `categoryOrder` and `fallbackCategory`
+customise the output.
+
+### `groupCommandsByCategory`
+
+```ts
+groupCommandsByCategory(
+  commands: Iterable<HelpInput>,
+  options?: HelpOptions,
+): HelpSection[]
+```
+
+Groups commands by their `category` field (trimmed, case-insensitive) and
+returns structured sections for embeds or custom rendering. Commands without a
+category land in `fallbackCategory` (`"general"` by default).
+
+### `HelpInput` **type**
+
+`CommandDefinition | { definition: CommandDefinition }` - a plain definition or
+a registry entry.
+
+### `HelpCommand` **type**
+
+```ts
+interface HelpCommand {
+  name: string;
+  description: string;
+  aliases: string[];
+  kind: "slash" | "prefix" | "both";
+}
+```
+
+One command inside a rendered section.
+
+### `HelpSection` **type**
+
+```ts
+interface HelpSection {
+  category: string;
+  commands: HelpCommand[];
+}
+```
+
+A category with its commands.
+
+### `HelpOptions` **type**
+
+```ts
+interface HelpOptions {
+  prefix?: string;
+  title?: string;
+  fallbackCategory?: string;
+  categoryOrder?: readonly string[];
+  aliases?: boolean;
+  emptyText?: string;
+}
+```
+
+Options accepted by both help helpers.
 
 ## Slash and prefix helpers
 
