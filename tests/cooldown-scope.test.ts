@@ -1,0 +1,147 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { SparkBot } from "../src/client.js";
+import { cooldownKey } from "../src/utils/cooldown.js";
+import { hasPermission, isOwner } from "../src/utils/permissions.js";
+import { validateDefinition } from "../src/validate.js";
+import type { CommandDefinition } from "../src/types.js";
+
+const base: CommandDefinition = {
+  name: "ping",
+  description: "pong",
+  run: async () => "pong",
+};
+
+function botWith(command: CommandDefinition): SparkBot {
+  const bot = new SparkBot({ commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")), denyReplies: false });
+  bot.commands.register({ definition: command, path: `${command.name}.ts` });
+  return bot;
+}
+
+const call = (bot: SparkBot, name: string, userId: string, guildId: string | null) =>
+  bot.invoke(name, {
+    userId,
+    guildId,
+    inGuild: Boolean(guildId),
+    memberPermissions: new Set(),
+    raw: {},
+    kind: "slash",
+  });
+
+describe("cooldown scopes", () => {
+  it("keeps the historical user key by default", () => {
+    expect(cooldownKey("ping", "u1")).toBe("ping:u1");
+    expect(cooldownKey("ping", "u1", "user", "g1")).toBe("ping:u1");
+  });
+
+  it("buckets guild cooldowns by guild and falls back to the user in DMs", () => {
+    expect(cooldownKey("ping", "u1", "guild", "g1")).toBe("ping:guild:g1");
+    expect(cooldownKey("ping", "u1", "guild", null)).toBe("ping:u1");
+    expect(cooldownKey("ping", "u1", "guild")).toBe("ping:u1");
+  });
+
+  it("shares one window across guild members but not across guilds", async () => {
+    const bot = botWith({ ...base, cooldown: 30, cooldownScope: "guild" });
+    expect((await call(bot, "ping", "u1", "g1")).ok).toBe(true);
+    expect((await call(bot, "ping", "u2", "g1")).reason).toBe("cooldown");
+    expect((await call(bot, "ping", "u2", "g2")).ok).toBe(true);
+  });
+
+  it("keeps per-user windows independent by default", async () => {
+    const bot = botWith({ ...base, cooldown: 30 });
+    expect((await call(bot, "ping", "u1", "g1")).ok).toBe(true);
+    expect((await call(bot, "ping", "u2", "g1")).ok).toBe(true);
+    expect((await call(bot, "ping", "u1", "g1")).reason).toBe("cooldown");
+  });
+
+  it("gives DMs their own user window even for guild-scoped commands", async () => {
+    const bot = botWith({ ...base, cooldown: 30, cooldownScope: "guild" });
+    expect((await call(bot, "ping", "u1", "g1")).ok).toBe(true);
+    expect((await call(bot, "ping", "u1", null)).ok).toBe(true);
+    expect((await call(bot, "ping", "u1", null)).reason).toBe("cooldown");
+  });
+
+  it("passes the guild id to command handlers", async () => {
+    const seen: Array<string | null | undefined> = [];
+    const bot = botWith({
+      ...base,
+      run: (ctx) => {
+        seen.push(ctx.guildId);
+        return "ok";
+      },
+    });
+    await call(bot, "ping", "u1", "g1");
+    await call(bot, "ping", "u1", null);
+    expect(seen).toEqual(["g1", null]);
+  });
+
+  it("wires guildId through handleMessage and handleInteraction", async () => {
+    const seen: Array<string | null> = [];
+    const bot = botWith({
+      ...base,
+      run: (ctx) => {
+        seen.push(ctx.guildId);
+        return "ok";
+      },
+    });
+    await bot.handleMessage({
+      author: { id: "u1", bot: false },
+      content: "!ping",
+      guildId: "g1",
+      member: { permissions: { toArray: () => [] } },
+    });
+    await bot.handleMessage({
+      author: { id: "u1", bot: false },
+      content: "!ping",
+      guildId: null,
+    });
+    await bot.handleInteraction({
+      isChatInputCommand: () => true,
+      commandName: "ping",
+      user: { id: "u1" },
+      guildId: "g2",
+      member: { permissions: { toArray: () => [] } },
+      options: { data: [] },
+    });
+    expect(seen).toEqual(["g1", null, "g2"]);
+  });
+});
+
+describe("permission helpers", () => {
+  it("matches owners exactly", () => {
+    expect(isOwner("42", ["42", "7"])).toBe(true);
+    expect(isOwner("4", ["42"])).toBe(false);
+    expect(isOwner("42")).toBe(false);
+  });
+
+  it("grants held, aliased, and administrator permissions only in a guild", () => {
+    const ctx = { userId: "1", inGuild: true, memberPermissions: new Set(["BanMembers"]) };
+    expect(hasPermission(ctx, "banmembers")).toBe(true);
+    expect(hasPermission(ctx, "ManageMessages")).toBe(false);
+    expect(hasPermission({ ...ctx, memberPermissions: new Set(["Administrator"]) }, "ManageGuild")).toBe(true);
+    expect(hasPermission({ ...ctx, inGuild: false }, "BanMembers")).toBe(false);
+  });
+
+  it("matches an unknown permission name case-insensitively", () => {
+    const ctx = { userId: "1", inGuild: true, memberPermissions: new Set(["FuturePermission"]) };
+    expect(hasPermission(ctx, "futurepermission")).toBe(true);
+    expect(hasPermission(ctx, "OtherPermission")).toBe(false);
+  });
+});
+
+describe("cooldownScope validation", () => {
+  it("accepts user and guild scopes", () => {
+    expect(validateDefinition({ ...base, cooldown: 5, cooldownScope: "user" }, "ping.ts")).toEqual([]);
+    expect(validateDefinition({ ...base, cooldown: 5, cooldownScope: "guild" }, "ping.ts")).toEqual([]);
+  });
+
+  it("rejects an unknown scope from an untyped command module", () => {
+    const issues = validateDefinition(
+      { ...base, cooldown: 5, cooldownScope: "server" } as unknown as CommandDefinition,
+      "ping.ts",
+    );
+    expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user or guild/);
+  });
+});

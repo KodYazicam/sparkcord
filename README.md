@@ -164,6 +164,7 @@ const ping: CommandDefinition = {
   description: "Pong with latency.",
   kind: "both",          // "slash" | "prefix" | "both" (default both)
   cooldown: 3,           // seconds per user
+  cooldownScope: "user", // "guild" shares one window per server
   guildOnly: false,
   ownerOnly: false,
   permissions: [],       // Discord permission names, e.g. "BanMembers"
@@ -199,7 +200,7 @@ Denied invocations (`ownerOnly`, missing permission, guild-only, cooldown) **do 
 
 Autocomplete handlers are gated by the same `ownerOnly`, `guildOnly`, and `permissions` checks before they run: an unauthorized member receives no suggestions and the handler is never invoked.
 
-Cooldown keys are `command:userId`. The store garbage-collects expired entries once it grows past 500 keys so a long-lived process does not leak forever.
+Cooldown keys are `command:userId` by default, or `command:guild:guildId` when a command sets `cooldownScope: "guild"`. The store garbage-collects expired entries once it grows past 500 keys so a long-lived process does not leak forever.
 
 ## Event modules
 
@@ -231,6 +232,7 @@ import type { CommandContext } from "sparkcord";
 // ctx.bot              SparkBot
 // ctx.command          the definition
 // ctx.userId           author / interaction user
+// ctx.guildId          guild id, null in DMs
 // ctx.inGuild
 // ctx.memberPermissions  Set<string> of permission names
 // ctx.raw              Message or ChatInputCommandInteraction
@@ -270,7 +272,7 @@ Checked in this order:
 1. `ownerOnly` vs `options.owners`
 2. `guildOnly`
 3. `permissions` (guild only; names like `BanMembers`, `ManageMessages`)
-4. cooldown (`command:userId`)
+4. cooldown (`command:userId`, or `command:guild:guildId` with `cooldownScope: "guild"`)
 
 `Administrator` satisfies every entry in `permissions`, matching Discord's own
 rule that the flag implies all guild permissions. discord.js reports exactly
@@ -281,6 +283,12 @@ bit, the same way `default_member_permissions` is built, so `banmembers` and
 match `ManageGuildExpressions`. `Administrator` does **not** satisfy `ownerOnly`
 and does **not** make a guild-only command usable in DMs; import
 `isAdministrator` from `sparkcord` when you need the same test in your own code.
+
+For your own button, select, modal, and autocomplete handlers, `hasPermission`
+and `isOwner` are exported and follow the same Administrator and
+case-insensitive rules as command access checks. In a handler, build the context
+from the raw interaction:
+`hasPermission({ inGuild: Boolean(raw.guildId), memberPermissions: new Set(raw.member?.permissions?.toArray?.() ?? []) }, "BanMembers")`.
 
 ## Slash registration
 
@@ -315,7 +323,7 @@ node dist/cli.js validate src/commands
 # validate  6 command(s) OK in /home/me/bot/src/commands
 ```
 
-Checks: `name` is 1-32 chars of `[a-z0-9_-]`, `description` is 1-100 chars, `kind` / `cooldown` / `guildOnly` / `ownerOnly` / `options` types, the `aliases` array (each entry a lowercase name of 1-32 chars), option names and `type` values, choice shapes, permission names, duplicate command names and aliases, duplicate option names within one command, non-boolean `required` flags, and module import failures. It also enforces the limits Discord applies to command options: required options must come before optional ones, at most 25 options, at most 25 choices (only on `string`, `integer`, and `number`), option descriptions/choice names/choice values no longer than 100 characters, and each choice `value` typed after its option (`string`, a whole `integer` within the safe-integer range, or a finite `number`). Violating any of them would make `commands.set()` fail with `50035 Invalid Form Body` and drop every command, so `validate` reports it before the bot starts. With no `dir` argument it tries `src/commands` then `commands`. Exit `0` = ready to run, `1` = issues (each printed as `error <file>: <message>`). Works in CI: run it before deploying, after pulling, or in a pre-push hook.
+Checks: `name` is 1-32 chars of `[a-z0-9_-]`, `description` is 1-100 chars, `kind` / `cooldown` / `cooldownScope` / `guildOnly` / `ownerOnly` / `options` types, the `aliases` array (each entry a lowercase name of 1-32 chars), option names and `type` values, choice shapes, permission names, duplicate command names and aliases, duplicate option names within one command, non-boolean `required` flags, and module import failures. It also enforces the limits Discord applies to command options: required options must come before optional ones, at most 25 options, at most 25 choices (only on `string`, `integer`, and `number`), option descriptions/choice names/choice values no longer than 100 characters, and each choice `value` typed after its option (`string`, a whole `integer` within the safe-integer range, or a finite `number`). Violating any of them would make `commands.set()` fail with `50035 Invalid Form Body` and drop every command, so `validate` reports it before the bot starts. With no `dir` argument it tries `src/commands` then `commands`. Exit `0` = ready to run, `1` = issues (each printed as `error <file>: <message>`). Works in CI: run it before deploying, after pulling, or in a pre-push hook.
 
 ## Intents
 
