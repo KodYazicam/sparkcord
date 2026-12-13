@@ -232,6 +232,66 @@ describe("interaction router", () => {
     expect(seen).toBe("channel,7");
   });
 
+  it("calls discord.js prototype predicates with the interaction as receiver", async () => {
+    // discord.js implements isStringSelectMenu() and friends on BaseInteraction,
+    // and they read this.type/this.componentType. Pulling them into an array and
+    // calling them unbound makes `this` undefined, which throws for every select,
+    // modal, autocomplete and context-menu interaction.
+    class DiscordLikeInteraction {
+      constructor(
+        readonly type: number,
+        readonly componentType?: number,
+      ) {}
+      isButton() {
+        return this.type === 3 && this.componentType === 2;
+      }
+      isAnySelectMenu() {
+        return this.type === 3 && [3, 5, 6, 7, 8].includes(this.componentType ?? -1);
+      }
+      isStringSelectMenu() {
+        return this.type === 3 && this.componentType === 3;
+      }
+      isUserSelectMenu() {
+        return this.type === 3 && this.componentType === 5;
+      }
+      isRoleSelectMenu() {
+        return this.type === 3 && this.componentType === 6;
+      }
+      isMentionableSelectMenu() {
+        return this.type === 3 && this.componentType === 7;
+      }
+      isChannelSelectMenu() {
+        return this.type === 3 && this.componentType === 8;
+      }
+      isModalSubmit() {
+        return this.type === 5;
+      }
+      isAutocomplete() {
+        return this.type === 4;
+      }
+    }
+
+    expect(interactionKind(new DiscordLikeInteraction(3, 3))).toBe("select");
+    expect(interactionKind(new DiscordLikeInteraction(5))).toBe("modal");
+    expect(interactionKind(new DiscordLikeInteraction(4))).toBe("autocomplete");
+
+    const router = new InteractionRouter();
+    let seen = "";
+    router.onComponent({
+      customId: "settings",
+      run: ({ args }) => {
+        seen = args.join(",");
+        return "ok";
+      },
+    });
+    const result = await router.dispatch(
+      Object.assign(new DiscordLikeInteraction(3, 3), { customId: "settings_lang_2" }),
+      null,
+    );
+    expect(result).toEqual({ ok: true, value: "ok" });
+    expect(seen).toBe("lang,2");
+  });
+
   it("passes the typed focused value to autocomplete handlers", async () => {
     // Use discord.js' real resolver: getFocused(true) returns the whole option
     // object, so only getFocused() yields what the user typed.
@@ -468,6 +528,21 @@ describe("SparkBot invoke", () => {
     const result = await bot.handleMessage({
       author: { bot: false, id: "u2" },
       content: "!p",
+      guildId: "g",
+      member: { permissions: { toArray: () => [] } },
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it("keeps the default prefix when the option is explicitly undefined", async () => {
+    // e.g. `prefix: process.env.PREFIX` with no PREFIX set must not disable
+    // every prefix command by spreading undefined over the "!" default.
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-"));
+    const bot = new SparkBot({ commandsDir: dir, prefix: undefined, denyReplies: false });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const result = await bot.handleMessage({
+      author: { bot: false, id: "u4" },
+      content: "!ping",
       guildId: "g",
       member: { permissions: { toArray: () => [] } },
     });
