@@ -1,0 +1,123 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  listModules,
+  loadCommands,
+  loadEvents,
+  unwrapModule,
+} from "../src/loaders/files.js";
+import type { CommandDefinition, EventDefinition } from "../src/types.js";
+
+const moduleDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-loader-"));
+
+describe("listModules", () => {
+  it("walks nested directories and returns the absolute paths sorted", () => {
+    const dir = moduleDir();
+    mkdirSync(join(dir, "sub", "deep"), { recursive: true });
+    writeFileSync(join(dir, "b.js"), "");
+    writeFileSync(join(dir, "a.js"), "");
+    writeFileSync(join(dir, "sub", "c.mjs"), "");
+    writeFileSync(join(dir, "sub", "deep", "d.cjs"), "");
+
+    const names = listModules(dir).map((path) => path.slice(dir.length + 1));
+    expect(names).toEqual(["a.js", "b.js", join("sub", "c.mjs"), join("sub", "deep", "d.cjs")]);
+    expect(listModules(dir).every((path) => path.startsWith(dir))).toBe(true);
+  });
+
+  it("skips hidden entries, non-code files, declarations and colocated tests", () => {
+    const dir = moduleDir();
+    mkdirSync(join(dir, ".git"));
+    writeFileSync(join(dir, ".hidden.js"), "");
+    writeFileSync(join(dir, "notes.txt"), "");
+    writeFileSync(join(dir, "types.d.ts"), "");
+    writeFileSync(join(dir, "ping.test.js"), "");
+    writeFileSync(join(dir, "ping.spec.ts"), "");
+    writeFileSync(join(dir, "ping.js"), "");
+
+    expect(listModules(dir).map((path) => path.slice(dir.length + 1))).toEqual(["ping.js"]);
+  });
+
+  it("returns an empty list for a directory that does not exist", () => {
+    expect(listModules(join(tmpdir(), "sparkcord-missing-loader-dir"))).toEqual([]);
+  });
+});
+
+describe("unwrapModule", () => {
+  it("prefers default, then command, then event, then the module itself", () => {
+    const definition = { name: "x", description: "x", run: () => 1 };
+    expect(unwrapModule({ default: definition })).toBe(definition);
+    expect(unwrapModule({ command: definition })).toBe(definition);
+    expect(unwrapModule({ event: definition })).toBe(definition);
+    expect(unwrapModule(definition)).toBe(definition);
+  });
+
+  it("unwraps a module whose default export is itself a namespace", () => {
+    const definition = { name: "x", description: "x", run: () => 1 };
+    expect(unwrapModule({ default: { default: definition } })).toBe(definition);
+  });
+});
+
+describe("loadCommands and loadEvents", () => {
+  it("imports every module and keeps the file that produced it", async () => {
+    const dir = moduleDir();
+    writeFileSync(
+      join(dir, "ping.js"),
+      'export default { name: "ping", description: "pong", run: () => "pong" };\n',
+    );
+    writeFileSync(
+      join(dir, "pong.js"),
+      'export const command = { name: "pong", description: "ping", run: () => "ping" };\n',
+    );
+
+    const loaded = await loadCommands(dir);
+    expect(loaded.map((entry) => entry.definition.name)).toEqual(["ping", "pong"]);
+    expect(loaded.map((entry) => entry.path)).toEqual([join(dir, "ping.js"), join(dir, "pong.js")]);
+  });
+
+  it("honours a custom importer instead of the filesystem", async () => {
+    const seen: string[] = [];
+    const importer = async (url: string) => {
+      seen.push(url);
+      return { default: { name: "ping", description: "pong", run: () => "pong" } };
+    };
+    const dir = moduleDir();
+    writeFileSync(join(dir, "ping.js"), "");
+
+    const loaded = await loadCommands(dir, importer);
+    expect(loaded).toHaveLength(1);
+    expect(seen).toEqual([pathToFileURL(join(dir, "ping.js")).href]);
+  });
+
+  it("rejects a command module without a name or a run function", async () => {
+    const dir = moduleDir();
+    writeFileSync(join(dir, "broken.js"), 'export default { description: "missing name and run" };\n');
+    await expect(loadCommands(dir)).rejects.toThrow(/Invalid command module/);
+  });
+
+  it("loads event modules and rejects ones without a name or a run function", async () => {
+    const dir = moduleDir();
+    writeFileSync(join(dir, "ready.js"), 'export default { name: "ready", once: true, run: () => 1 };\n');
+    const events = await loadEvents(dir);
+    expect(events.map((entry) => entry.definition.name)).toEqual(["ready"]);
+    expect((events[0].definition as EventDefinition).once).toBe(true);
+
+    const broken = moduleDir();
+    writeFileSync(join(broken, "bad.js"), 'export default { name: "bad" };\n');
+    await expect(loadEvents(broken)).rejects.toThrow(/Invalid event module/);
+  });
+
+  it("exposes the definition exactly as the module wrote it", async () => {
+    const dir = moduleDir();
+    writeFileSync(
+      join(dir, "list.js"),
+      'export default { name: "list", description: "list things", options: [], run: () => [] };\n',
+    );
+    const [loaded] = await loadCommands(dir);
+    const definition = loaded.definition as CommandDefinition;
+    expect(definition.description).toBe("list things");
+    expect(definition.options).toEqual([]);
+  });
+});
