@@ -1,3 +1,5 @@
+import type { CooldownScope } from "../types.js";
+
 export class CooldownStore {
   private readonly hits = new Map<string, number>();
 
@@ -27,6 +29,20 @@ export class CooldownStore {
   }
 }
 
-export function cooldownKey(command: string, userId: string): string {
+/**
+ * Bucket key for a command cooldown.
+ *
+ * The default `user` scope keeps the historical `command:userId` shape so
+ * existing stores and manual `cooldowns.clear("ping:123")` calls keep working.
+ * `guild` scope shares one window between every member of a guild; outside a
+ * guild (DMs) there is nothing to share, so it falls back to the user bucket.
+ */
+export function cooldownKey(
+  command: string,
+  userId: string,
+  scope: CooldownScope = "user",
+  guildId?: string | null,
+): string {
+  if (scope === "guild" && guildId) return `${command}:guild:${guildId}`;
   return `${command}:${userId}`;
 }

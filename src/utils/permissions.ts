@@ -48,12 +48,31 @@ function grants(permission: string, permissions: Set<string> | undefined, bits: 
   return false;
 }
 
+/** True when `userId` is listed in the bot's owner ids. */
+export function isOwner(userId: string, owners: string[] = []): boolean {
+  return owners.includes(userId);
+}
+
+/**
+ * Guild permission check shared by commands, components, and user code.
+ * Administrator implies every guild permission; DMs never satisfy a guild
+ * permission because there is no member permission set to check.
+ */
+export function hasPermission(
+  ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
+  permission: string,
+): boolean {
+  if (!ctx.inGuild) return false;
+  if (isAdministrator(ctx.memberPermissions)) return true;
+  return grants(permission, ctx.memberPermissions, memberBits(ctx.memberPermissions));
+}
+
 export function checkCommandAccess(
   command: CommandDefinition,
   ctx: PermissionContext,
   owners: string[] = [],
 ): string | null {
-  if (command.ownerOnly && !owners.includes(ctx.userId)) {
+  if (command.ownerOnly && !isOwner(ctx.userId, owners)) {
     return "This command is owner-only.";
   }
   if (command.guildOnly && !ctx.inGuild) {
@@ -61,9 +80,7 @@ export function checkCommandAccess(
   }
   if (command.permissions?.length) {
     if (!ctx.inGuild) return "This command can only be used in a server.";
-    const admin = isAdministrator(ctx.memberPermissions);
-    const bits = memberBits(ctx.memberPermissions);
-    const missing = command.permissions.filter((p) => !admin && !grants(p, ctx.memberPermissions, bits));
+    const missing = command.permissions.filter((p) => !hasPermission(ctx, p));
     if (missing.length) return `Missing permission: ${missing.join(", ")}`;
   }
   return null;

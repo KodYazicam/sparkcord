@@ -216,6 +216,12 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (definition.cooldown !== undefined && (!Number.isFinite(definition.cooldown) || definition.cooldown <= 0)) {
     issues.push({ path, message: `cooldown must be a positive number of seconds (got ${show(definition.cooldown)})` });
   }
+  if (definition.cooldownScope !== undefined && !["user", "guild"].includes(definition.cooldownScope)) {
+    issues.push({
+      path,
+      message: `cooldownScope must be user or guild (got ${JSON.stringify(definition.cooldownScope)})`,
+    });
+  }
   if (definition.guildOnly !== undefined && typeof definition.guildOnly !== "boolean") {
     issues.push({ path, message: "guildOnly must be a boolean" });
   }
