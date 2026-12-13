@@ -50,6 +50,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `onComponent({ customId })` now registers under the first `customId`
+  segment, the same key `dispatch()` looks up, and rejects an id that can never
+  match (a second `_` segment, or a value outside the `[a-zA-Z0-9-]`
+  allowlist). Registering `"ticket_close"` used to store a handler that no
+  interaction could ever reach, because dispatch only matched `"ticket"`.
 - `npm run typecheck` now checks the tests as well. `tsconfig.json` no longer
   sets `rootDir: src` while including `tests`, which made a plain
   `tsc -p tsconfig.json` fail with `TS6059` and left test type errors invisible
