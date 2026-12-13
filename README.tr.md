@@ -90,6 +90,7 @@ const ping: CommandDefinition = {
   description: "Pong with latency.",
   kind: "both",          // "slash" | "prefix" | "both" (default both)
   cooldown: 3,           // seconds per user
+  cooldownScope: "user", // "guild" shares one window per server
   guildOnly: false,
   ownerOnly: false,
   permissions: [],       // Discord permission names, e.g. "BanMembers"
@@ -118,9 +119,11 @@ Prefix argümanları `command.options` üzerine **sırayla** eşlenir (`!ban 123
 1. `ownerOnly` ile `options.owners`
 2. `guildOnly`
 3. `permissions` (yalnızca sunucuda; `BanMembers`, `ManageMessages` gibi adlar)
-4. bekleme süresi (`command:userId`)
+4. bekleme süresi (`command:userId`; `cooldownScope: "guild"` ile `command:guild:guildId`)
 
 `Administrator` izni `permissions` listesindeki her girdiyi karşılar; Discord'un kendi kuralı da budur. discord.js sunucu sahibi için tam olarak bu bayrağı bildirdiğinden sahipler ve tam yetkili roller moderasyon komutlarında reddedilmez. `Administrator` `ownerOnly` şartını **karşılamaz** ve yalnızca sunucuda çalışan bir komutu DM'de kullanılabilir yapmaz; aynı denetimi kendi kodunuzda yapmak için `isAdministrator` fonksiyonunu `sparkcord` paketinden içe aktarın.
+
+Kendi buton, select, modal ve otomatik tamamlama işleyicileriniz için `hasPermission` ve `isOwner` dışa aktarılır; komut erişim denetimiyle aynı Administrator ve büyük/küçük harf duyarsız kuralları uygular. İşleyici içinde bağlamı ham etkileşimden oluşturun: `hasPermission({ inGuild: Boolean(raw.guildId), memberPermissions: new Set(raw.member?.permissions?.toArray?.() ?? []) }, "BanMembers")`.
 
 `permissions` bildiren komutlarda `toSlashPayload` ayrıca `default_member_permissions` alanını bu Discord bayraklarının OR'u olarak gönderir. Discord komutu yetkisi olmayan üyelerden gizler; `Administrator` görür. Bilinmeyen bir izin adı payload oluşturulurken hata verir ve `sparkcord validate` tarafından bildirilir.
 
