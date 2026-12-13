@@ -42,6 +42,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `npm run typecheck` now checks the tests as well. `tsconfig.json` no longer
+  sets `rootDir: src` while including `tests`, which made a plain
+  `tsc -p tsconfig.json` fail with `TS6059` and left test type errors invisible
+  to CI; the build keeps its own `rootDir` through `tsconfig.build.json`.
 - `sparkcord init` now writes the starter `.gitignore` even when sparkcord was
   installed from a packed tarball. npm's packlist always drops `.gitignore`
   files from packages, so the template ships it as `gitignore` and `init`
