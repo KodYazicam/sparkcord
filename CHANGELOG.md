@@ -28,6 +28,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord validate <path>` no longer prints `0 command(s) OK` and exits `0`
+  when the path exists but is a file. A non-directory target is reported as
+  `not a directory` and exits `1`; when no path is given, a `src/commands` file
+  is skipped and `commands/` is still tried. `sparkcord init <path>` now refuses
+  a file target with a one-line error instead of an unhandled `EEXIST` stack
+  trace, and leaves the file untouched.
 - The README invite links now use the permission bitfield they describe
   (`2147568640`: View Channel, Send Messages, Embed Links, Read Message
   History, Use Application Commands). The previous value also granted Send
