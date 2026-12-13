@@ -201,6 +201,11 @@ All notable changes to this project are documented here. The format follows
   25 options, more than 25 choices, choices on a type that cannot carry them,
   and option descriptions or choice names/values longer than 100 characters
   are all reported.
+- `sparkcord validate` now reports an unprintable `cooldownScope` (a BigInt,
+  symbol, cyclic object, or an object whose `toJSON` throws) as an issue
+  instead of aborting with a `TypeError` from `JSON.stringify`. The message
+  now uses the same non-throwing formatter as the other untyped command
+  fields, so the remaining checks for that command still run.
 
 ## [1.0.0] - 2026-09-26
 
