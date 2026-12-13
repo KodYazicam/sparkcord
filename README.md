@@ -98,6 +98,8 @@ my-bot/
 
 `.env` is loaded by `src/load-env.ts` on `npm start`, so a missing file falls through to the project's own `Missing DISCORD_TOKEN` message. You do **not** need `dotenv` or `tsx` on Node 22.6+.
 
+Prefer plain JavaScript? [`examples/basic-bot`](./examples/basic-bot) is a runnable Node 20+ bot with one slash + prefix command and no build step.
+
 Invite URL (replace `CLIENT_ID`). **Do not use Administrator (`permissions=8`).**
 
 ```

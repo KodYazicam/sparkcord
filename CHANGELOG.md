@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   return either a Discord-ready text block or structured sections for embeds.
   Commands without a category fall into `general`; `categoryOrder` and
   `fallbackCategory` customise the output.
+- `examples/basic-bot`: a runnable plain-JavaScript bot for Node 20+ with one
+  slash + prefix command, no build step, and a README covering install,
+  slash-command registration, and token-free `validate`.
 - Turkish (`README.tr.md`) and German (`README.de.md`) READMEs with a language
   switcher on every page.
 - Issue templates, pull request template, roadmap, and code of conduct.
@@ -28,6 +31,9 @@ All notable changes to this project are documented here. The format follows
   them directly, so a member refused by `/secret` could still run its
   autocomplete handler and read the suggestions. A denied member now gets
   `{ ok: false, reason }` with no suggestions and the handler is not invoked.
+- Refreshed the `ws` lockfile entry to 8.23.2, clearing the high-severity
+  unbounded-pong memory-exhaustion advisory (`GHSA-37g9-w4hg-h9qr`) reported by
+  `npm audit` through the dev-only `discord.js` dependency tree.
 - Upgraded `vitest` and `@vitest/coverage-v8` to 5.1.0, clearing the dev-only
   dependency advisories.
 
@@ -59,6 +65,10 @@ All notable changes to this project are documented here. The format follows
   `^14.16.0`, so a starter install could resolve an older discord.js and npm
   reported a peer conflict. `init` now reads the range from the package it was
   installed from, and a test keeps the template in sync.
+- `sparkcord validate` now reports a command module that throws a non-`Error`
+  value (`throw null`, `throw undefined`, a symbol) instead of crashing with
+  `TypeError: Cannot read properties of null (reading 'message')` from its own
+  error handler.
 - The README invite links now use the permission bitfield they describe
   (`2147568640`: View Channel, Send Messages, Embed Links, Read Message
   History, Use Application Commands). The previous value also granted Send
