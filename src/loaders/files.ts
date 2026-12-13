@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
@@ -9,11 +9,23 @@ const SKIP_MODULE = /\.d\.ts$|\.(?:test|spec)\.[cm]?[jt]s$/;
 
 export function listModules(dir: string): string[] {
   const out: string[] = [];
-  walk(dir, out);
+  walk(dir, out, new Set());
   return out.sort();
 }
 
-function walk(dir: string, out: string[]): void {
+function walk(dir: string, out: string[], seen: Set<string>): void {
+  // Track the canonical directory, not the lexical path: a symlink that points
+  // back into an ancestor would otherwise recurse until ENAMETOOLONG or a
+  // stack overflow instead of stopping at the first repeat.
+  let real = dir;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    // The directory may be unreadable or vanish mid-walk; the lexical path is
+    // still a safe key for this pass.
+  }
+  if (seen.has(real)) return;
+  seen.add(real);
   let entries;
   try {
     entries = readdirSync(dir);
@@ -23,9 +35,16 @@ function walk(dir: string, out: string[]): void {
   for (const name of entries) {
     if (name.startsWith(".")) continue;
     const abs = join(dir, name);
-    const stat = statSync(abs);
+    // A broken symlink or an entry removed between readdir and stat must not
+    // abort the whole command load.
+    let stat;
+    try {
+      stat = statSync(abs);
+    } catch {
+      continue;
+    }
     if (stat.isDirectory()) {
-      walk(abs, out);
+      walk(abs, out, seen);
       continue;
     }
     if (!CODE_EXT.has(extname(name))) continue;

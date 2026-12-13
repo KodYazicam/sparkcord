@@ -24,6 +24,24 @@ const MAX_TEXT = 100;
 const MIN_INTEGER = Number.MIN_SAFE_INTEGER;
 const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
 
+/**
+ * Formats a value for an issue message without ever throwing. Command modules
+ * are untyped .js, so a BigInt, a cycle, or an object with a hostile toJSON can
+ * reach here; `JSON.stringify` would abort the whole validate run instead of
+ * reporting one issue.
+ */
+function show(value: unknown): string {
+  try {
+    return JSON.stringify(value) ?? String(value);
+  } catch {
+    try {
+      return String(value);
+    } catch {
+      return Object.prototype.toString.call(value);
+    }
+  }
+}
+
 function choiceValueProblem(
   type: "string" | "integer" | "number",
   value: string | number | undefined,
@@ -45,7 +63,7 @@ function choiceValueProblem(
 }
 
 function checkOption(option: CommandOption, path: string, issues: ValidationIssue[]): void {
-  const where = `${path} option ${JSON.stringify(option?.name ?? "")}`;
+  const where = `${path} option ${show(option?.name ?? "")}`;
   if (!option || typeof option !== "object") {
     issues.push({ path, message: "option entry is not an object" });
     return;
@@ -54,7 +72,7 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
   if (typeof option.name !== "string") {
     issues.push({
       path,
-      message: option.name ? `${where} name must be a string (got ${JSON.stringify(option.name)})` : nameMessage,
+      message: option.name ? `${where} name must be a string (got ${show(option.name)})` : nameMessage,
     });
   } else if (!option.name || !NAME_PATTERN.test(option.name)) {
     issues.push({ path, message: nameMessage });
@@ -63,7 +81,7 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
     issues.push({
       path,
       message: option.description
-        ? `${where} description must be a string (got ${JSON.stringify(option.description)})`
+        ? `${where} description must be a string (got ${show(option.description)})`
         : `${where} needs a description`,
     });
   } else if (!option.description) {
@@ -77,7 +95,7 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
   if (option.type !== undefined && !OPTION_TYPES.has(option.type)) {
     issues.push({
       path,
-      message: `${where} has unknown type ${JSON.stringify(option.type)} (allowed: ${[...OPTION_TYPES].join(", ")})`,
+      message: `${where} has unknown type ${show(option.type)} (allowed: ${[...OPTION_TYPES].join(", ")})`,
     });
   }
   if (option.required !== undefined && typeof option.required !== "boolean") {
@@ -145,7 +163,7 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
       if (problem) {
         issues.push({
           path,
-          message: `${where} choice ${JSON.stringify(choice?.name ?? "")} ${problem}`,
+          message: `${where} choice ${show(choice?.name ?? "")} ${problem}`,
         });
       }
     }
@@ -158,12 +176,12 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (!definition || typeof definition !== "object") {
     return [{ path, message: "module must export a command object" }];
   }
-  const nameMessage = `name must be 1-32 chars of [a-z0-9_-] (got ${JSON.stringify(definition.name)})`;
+  const nameMessage = `name must be 1-32 chars of [a-z0-9_-] (got ${show(definition.name)})`;
   const descriptionMessage = `description is required and must be 1-100 chars (got ${definition.description?.length ?? 0})`;
   if (typeof definition.name !== "string") {
     issues.push({
       path,
-      message: definition.name ? `name must be a string (got ${JSON.stringify(definition.name)})` : nameMessage,
+      message: definition.name ? `name must be a string (got ${show(definition.name)})` : nameMessage,
     });
   } else if (!definition.name || !NAME_PATTERN.test(definition.name)) {
     issues.push({ path, message: nameMessage });
@@ -172,17 +190,17 @@ export function validateDefinition(definition: CommandDefinition, path: string):
     issues.push({
       path,
       message: definition.description
-        ? `description must be a string (got ${JSON.stringify(definition.description)})`
+        ? `description must be a string (got ${show(definition.description)})`
         : descriptionMessage,
     });
   } else if (!definition.description || definition.description.length > 100) {
     issues.push({ path, message: descriptionMessage });
   }
   if (definition.kind !== undefined && !["slash", "prefix", "both"].includes(definition.kind)) {
-    issues.push({ path, message: `kind must be slash, prefix, or both (got ${JSON.stringify(definition.kind)})` });
+    issues.push({ path, message: `kind must be slash, prefix, or both (got ${show(definition.kind)})` });
   }
   if (definition.cooldown !== undefined && (!Number.isFinite(definition.cooldown) || definition.cooldown <= 0)) {
-    issues.push({ path, message: `cooldown must be a positive number of seconds (got ${JSON.stringify(definition.cooldown)})` });
+    issues.push({ path, message: `cooldown must be a positive number of seconds (got ${show(definition.cooldown)})` });
   }
   if (definition.guildOnly !== undefined && typeof definition.guildOnly !== "boolean") {
     issues.push({ path, message: "guildOnly must be a boolean" });
@@ -197,7 +215,7 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       if (typeof name !== "string" || !isKnownPermission(name)) {
         issues.push({
           path,
-          message: `unknown Discord permission ${JSON.stringify(name)} in permissions`,
+          message: `unknown Discord permission ${show(name)} in permissions`,
         });
       }
     }
@@ -213,7 +231,7 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       if (typeof alias !== "string" || !NAME_PATTERN.test(alias)) {
         issues.push({
           path,
-          message: `alias ${JSON.stringify(alias)} must be a lowercase name of 1-32 chars [a-z0-9_-]`,
+          message: `alias ${show(alias)} must be a lowercase name of 1-32 chars [a-z0-9_-]`,
         });
       }
     }
@@ -238,7 +256,7 @@ export function validateDefinition(definition: CommandDefinition, path: string):
         if (seenOptionNames.has(option.name)) {
           issues.push({
             path,
-            message: `option ${JSON.stringify(option.name)} name is duplicated; Discord requires option names to be unique within one command`,
+            message: `option ${show(option.name)} name is duplicated; Discord requires option names to be unique within one command`,
           });
         } else {
           seenOptionNames.add(option.name);
@@ -248,7 +266,7 @@ export function validateDefinition(definition: CommandDefinition, path: string):
         if (sawOptional) {
           issues.push({
             path,
-            message: `${path} option ${JSON.stringify(option.name ?? "")} is required but comes after an optional option; Discord requires required options first`,
+            message: `${path} option ${show(option.name ?? "")} is required but comes after an optional option; Discord requires required options first`,
           });
         }
       } else {
@@ -284,7 +302,16 @@ export async function validateCommands(
   }
   const issues: ValidationIssue[] = [];
   for (const command of loaded) {
-    issues.push(...validateDefinition(command.definition, command.path));
+    // One malformed module must never abort the whole run: report it against
+    // its file and keep validating the rest.
+    try {
+      issues.push(...validateDefinition(command.definition, command.path));
+    } catch (error) {
+      issues.push({
+        path: command.path,
+        message: `could not validate command: ${(error as Error)?.message ?? show(error)}`,
+      });
+    }
   }
   const registry = new CommandRegistry();
   for (const command of loaded) {
