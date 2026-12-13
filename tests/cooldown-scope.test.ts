@@ -144,4 +144,26 @@ describe("cooldownScope validation", () => {
     );
     expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user or guild/);
   });
+
+  it("reports an unprintable scope instead of throwing", () => {
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    const scopes: unknown[] = [
+      1n,
+      Symbol("scope"),
+      cyclic,
+      {
+        toJSON: () => {
+          throw new Error("boom");
+        },
+      },
+    ];
+    for (const cooldownScope of scopes) {
+      const issues = validateDefinition(
+        { ...base, cooldown: 5, cooldownScope } as unknown as CommandDefinition,
+        "ping.ts",
+      );
+      expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user or guild/);
+    }
+  });
 });

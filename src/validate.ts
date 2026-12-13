@@ -219,7 +219,7 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (definition.cooldownScope !== undefined && !["user", "guild"].includes(definition.cooldownScope)) {
     issues.push({
       path,
-      message: `cooldownScope must be user or guild (got ${JSON.stringify(definition.cooldownScope)})`,
+      message: `cooldownScope must be user or guild (got ${show(definition.cooldownScope)})`,
     });
   }
   if (definition.guildOnly !== undefined && typeof definition.guildOnly !== "boolean") {
