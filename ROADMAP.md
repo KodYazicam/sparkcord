@@ -11,7 +11,7 @@
 
 ## Next
 
-- [ ] Publish `@kodyazicam/sparkcord` to npm
+- [ ] Publish `sparkcord` to npm
 - [ ] End-to-end test against a mocked gateway
 - [ ] More permission helpers
 - [ ] Documentation site
