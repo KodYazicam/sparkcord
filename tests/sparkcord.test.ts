@@ -1,9 +1,9 @@
-import { existsSync, mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { describe, expect, it } from "vitest";
-import { SparkBot } from "../src/client.js";
+import { SparkBot, createSparkBot } from "../src/client.js";
 import { CommandRegistry } from "../src/handlers/registry.js";
 import { checkCommandAccess, isAdministrator } from "../src/utils/permissions.js";
 import { CooldownStore } from "../src/utils/cooldown.js";
@@ -680,6 +680,51 @@ describe("loader test/spec exclusion", () => {
     const { issues, commands } = await validateCommands(dir);
     expect(issues).toEqual([]);
     expect(commands).toBe(1);
+  });
+});
+
+describe("loader robustness", () => {
+  it("skips a broken symlink instead of aborting the walk", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-broken-link-"));
+    writeFileSync(join(dir, "ping.js"), "export default {}");
+    symlinkSync(join(dir, "missing.js"), join(dir, "broken.js"));
+
+    expect(listModules(dir).some((p) => p.endsWith("ping.js"))).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("terminates on a symlink cycle", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-loop-"));
+    writeFileSync(join(dir, "ping.js"), "export default {}");
+    symlinkSync(dir, join(dir, "loop"), "dir");
+
+    expect(listModules(dir).some((p) => p.endsWith("ping.js"))).toBe(true);
+  });
+});
+
+describe("factory loading", () => {
+  it("createSparkBot loads commands and events from disk", async () => {
+    const commandsDir = mkdtempSync(join(tmpdir(), "sparkcord-factory-cmd-"));
+    const eventsDir = mkdtempSync(join(tmpdir(), "sparkcord-factory-evt-"));
+    writeFileSync(
+      join(commandsDir, "ping.js"),
+      'export default { name: "ping", description: "pong", run: () => "pong" };\n',
+    );
+    writeFileSync(
+      join(eventsDir, "ready.js"),
+      "export default { name: 'ready', once: true, run: () => undefined };\n",
+    );
+
+    const bot = await createSparkBot({ commandsDir, eventsDir });
+    expect(bot.commands.resolve("ping")?.definition.name).toBe("ping");
+    expect(bot.events.map((event) => event.definition.name)).toEqual(["ready"]);
+    expect(bot.ready).toBe(false);
+  });
+
+  it("createSparkBot rejects an invalid command module", async () => {
+    const commandsDir = mkdtempSync(join(tmpdir(), "sparkcord-factory-bad-"));
+    writeFileSync(join(commandsDir, "bad.js"), 'export default { name: "bad" };\n');
+
+    await expect(createSparkBot({ commandsDir })).rejects.toThrow(/Invalid command module/);
   });
 });
 
