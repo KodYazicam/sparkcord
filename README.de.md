@@ -90,6 +90,7 @@ const ping: CommandDefinition = {
   description: "Pong with latency.",
   kind: "both",          // "slash" | "prefix" | "both" (default both)
   cooldown: 3,           // seconds per user
+  cooldownScope: "user", // "guild" shares one window per server
   guildOnly: false,
   ownerOnly: false,
   permissions: [],       // Discord permission names, e.g. "BanMembers"
@@ -118,9 +119,11 @@ Prüfreihenfolge:
 1. `ownerOnly` gegen `options.owners`
 2. `guildOnly`
 3. `permissions` (nur in Guilds; Namen wie `BanMembers`, `ManageMessages`)
-4. Cooldown (`command:userId`)
+4. Cooldown (`command:userId`, mit `cooldownScope: "guild"` als `command:guild:guildId`)
 
 `Administrator` erfüllt jeden Eintrag in `permissions` — das ist Discords eigene Regel. discord.js meldet für den Serverinhaber genau dieses Flag, daher werden Inhaber und vollberechtigte Rollen bei Moderationsbefehlen nicht abgelehnt. `Administrator` erfüllt `ownerOnly` **nicht** und macht einen Guild-only-Befehl nicht in DMs nutzbar; importiere `isAdministrator` aus `sparkcord`, wenn du dieselbe Prüfung in eigenem Code brauchst.
+
+Für eigene Button-, Select-, Modal- und Autocomplete-Handler sind `hasPermission` und `isOwner` exportiert; sie folgen denselben Administrator- und Groß-/Kleinschreibungsregeln wie die Befehlsprüfung. Baue den Kontext im Handler aus der rohen Interaktion: `hasPermission({ inGuild: Boolean(raw.guildId), memberPermissions: new Set(raw.member?.permissions?.toArray?.() ?? []) }, "BanMembers")`.
 
 Bei Commands mit `permissions` setzt `toSlashPayload` zusätzlich `default_member_permissions` auf die OR-Verknüpfung dieser Discord-Flags. Discord blendet den Befehl dann für Mitglieder ohne die Berechtigung aus; `Administrator` sieht ihn weiterhin. Ein unbekannter Berechtigungsname löst beim Erzeugen des Payloads einen Fehler aus und wird von `sparkcord validate` gemeldet.
 
