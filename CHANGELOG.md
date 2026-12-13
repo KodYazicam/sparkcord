@@ -34,6 +34,17 @@ All notable changes to this project are documented here. The format follows
   is skipped and `commands/` is still tried. `sparkcord init <path>` now refuses
   a file target with a one-line error instead of an unhandled `EEXIST` stack
   trace, and leaves the file untouched.
+- Select menus, modal submits, autocomplete and context menus now route with
+  real discord.js interactions. `interactionKind()` collected discord.js'
+  select-menu predicates (`isStringSelectMenu()` and friends) and called them
+  unbound, so `this` was `undefined` and the first predicate threw a
+  `TypeError` before the interaction could be dispatched or acknowledged. Each
+  predicate is now called with the interaction as its receiver; mocks that use
+  arrow functions behave as before.
+- `new SparkBot({ prefix: undefined })` now keeps the `"!"` default instead of
+  silently disabling every prefix command. The `options` spread overwrote the
+  default with `undefined` (common with `prefix: process.env.PREFIX`), and
+  `startsWith(undefined)` only matched the literal string `"undefined"`.
 - The README invite links now use the permission bitfield they describe
   (`2147568640`: View Channel, Send Messages, Embed Links, Read Message
   History, Use Application Commands). The previous value also granted Send

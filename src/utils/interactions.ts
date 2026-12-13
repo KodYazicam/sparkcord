@@ -46,7 +46,7 @@ function isAnySelectMenu(ix: {
     ix.isMentionableSelectMenu,
     ix.isChannelSelectMenu,
   ];
-  if (predicates.some((predicate) => typeof predicate === "function" && predicate())) return true;
+  if (predicates.some((predicate) => typeof predicate === "function" && predicate.call(ix))) return true;
   return typeof ix.isAnySelectMenu === "function" && ix.isAnySelectMenu();
 }
 
