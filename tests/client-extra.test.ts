@@ -52,6 +52,8 @@ describe("SparkBot lifecycle", () => {
     bot.commands.register({ definition: ping, path: "ping.ts" });
     const calls: Array<{ payload: unknown; guildId?: string }> = [];
     const client = {
+      on: () => client,
+      once: () => client,
       application: {
         commands: {
           set: async (payload: unknown, guildId?: string) => {
