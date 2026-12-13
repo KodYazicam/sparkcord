@@ -1,0 +1,214 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { SparkBot, createSparkBot } from "../src/client.js";
+import type { CommandDefinition } from "../src/types.js";
+
+const commandsDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-client-"));
+
+const ping: CommandDefinition = {
+  name: "ping",
+  description: "pong",
+  run: () => "pong",
+};
+
+const slashOnly: CommandDefinition = {
+  name: "slashonly",
+  description: "slash only",
+  kind: "slash",
+  run: () => "slash",
+};
+
+describe("SparkBot lifecycle", () => {
+  it("loads command and event modules from disk", async () => {
+    const dir = commandsDir();
+    mkdirSync(join(dir, "commands"));
+    mkdirSync(join(dir, "events"));
+    writeFileSync(
+      join(dir, "commands", "ping.js"),
+      'export default { name: "ping", description: "pong", run: () => "pong" };\n',
+    );
+    writeFileSync(
+      join(dir, "events", "ready.js"),
+      'export default { name: "ready", once: true, run: () => undefined };\n',
+    );
+
+    const bot = await createSparkBot({
+      commandsDir: join(dir, "commands"),
+      eventsDir: join(dir, "events"),
+    });
+    expect(bot.commands.all().map((entry) => entry.definition.name)).toEqual(["ping"]);
+    expect(bot.events.map((entry) => entry.definition.name)).toEqual(["ready"]);
+  });
+
+  it("refuses to register slash commands before the client application exists", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    await expect(bot.registerSlash()).rejects.toThrow(/application/);
+  });
+
+  it("registers slash commands in the dev guild when one is configured", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), devGuildId: "g1" });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const calls: Array<{ payload: unknown; guildId?: string }> = [];
+    const client = {
+      application: {
+        commands: {
+          set: async (payload: unknown, guildId?: string) => {
+            calls.push({ payload, guildId });
+            return [];
+          },
+        },
+      },
+    };
+
+    await bot.registerSlash(client);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].guildId).toBe("g1");
+    expect(calls[0].payload).toEqual([expect.objectContaining({ name: "ping" })]);
+  });
+
+  it("rejects attaching without a client and attaches the same client only once", () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    expect(() => bot.attach()).toThrow(/No Discord client/);
+
+    let registrations = 0;
+    const client = {
+      user: null,
+      on: () => {
+        registrations += 1;
+        return client;
+      },
+      once: () => {
+        registrations += 1;
+        return client;
+      },
+    };
+    bot.attach(client);
+    bot.attach(client);
+    // ready + interactionCreate + messageCreate, registered once.
+    expect(registrations).toBe(3);
+  });
+});
+
+describe("SparkBot interaction and message routing", () => {
+  it("rejects non-chat-input interactions and payloads without a command name", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    expect(await bot.handleInteraction({ isChatInputCommand: () => false })).toEqual({
+      ok: false,
+      reason: "not-slash",
+    });
+    expect(await bot.handleInteraction({})).toEqual({ ok: false, reason: "not-slash" });
+  });
+
+  it("dispatches a chat-input interaction to the registered command", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const result = await bot.handleInteraction({
+      isChatInputCommand: () => true,
+      commandName: "ping",
+      user: { id: "u1" },
+      guildId: "g1",
+      member: { permissions: { toArray: () => [] } },
+      options: { data: [] },
+    });
+    expect(result).toEqual({ ok: true, value: "pong" });
+  });
+
+  it("ignores bot authors, non-command messages and unknown commands", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), prefix: "!" });
+    expect(await bot.handleMessage({ author: { bot: true, id: "b" }, content: "!ping" })).toEqual({
+      ok: false,
+      reason: "bot",
+    });
+    expect(await bot.handleMessage({ author: { bot: false, id: "u" }, content: "hello" })).toEqual({
+      ok: false,
+      reason: "not-command",
+    });
+    expect(await bot.handleMessage({ author: { bot: false, id: "u" }, content: "!nope" })).toEqual({
+      ok: false,
+      reason: "unknown",
+    });
+  });
+
+  it("runs prefix commands but refuses slash-only ones", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), prefix: "!" });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    bot.commands.register({ definition: slashOnly, path: "slashonly.ts" });
+
+    expect(
+      await bot.handleMessage({ author: { bot: false, id: "u" }, content: "!ping", guildId: "g" }),
+    ).toEqual({ ok: true, value: "pong" });
+    expect(
+      await bot.handleMessage({ author: { bot: false, id: "u" }, content: "!slashonly", guildId: "g" }),
+    ).toEqual({ ok: false, reason: "unknown" });
+  });
+});
+
+describe("SparkBot invoke denials", () => {
+  it("replies ephemerally with the denial and cooldown reasons", async () => {
+    const replies: unknown[] = [];
+    const bot = new SparkBot({ commandsDir: commandsDir(), owners: [] });
+    bot.commands.register({
+      definition: { name: "secret", description: "owner", ownerOnly: true, run: () => "ok" },
+      path: "secret.ts",
+    });
+    bot.commands.register({
+      definition: { name: "slow", description: "slow", cooldown: 5, run: () => "ok" },
+      path: "slow.ts",
+    });
+    const ctx = {
+      userId: "u1",
+      inGuild: true,
+      memberPermissions: new Set<string>(),
+      raw: { reply: async (payload: unknown) => replies.push(payload) },
+      kind: "slash" as const,
+    };
+
+    expect(await bot.invoke("secret", ctx)).toEqual({
+      ok: false,
+      reason: "This command is owner-only.",
+    });
+    expect(await bot.invoke("slow", ctx)).toMatchObject({ ok: true });
+    const cooling = await bot.invoke("slow", ctx);
+    expect(cooling.ok).toBe(false);
+    expect(cooling.reason).toBe("cooldown");
+
+    expect(replies).toEqual([
+      { content: "This command is owner-only.", ephemeral: true },
+      { content: "Please wait 5s before using /slow again.", ephemeral: true },
+    ]);
+  });
+
+  it("stays silent when denyReplies is false", async () => {
+    const replies: unknown[] = [];
+    const bot = new SparkBot({ commandsDir: commandsDir(), denyReplies: false });
+    bot.commands.register({
+      definition: { name: "secret", description: "owner", ownerOnly: true, run: () => "ok" },
+      path: "secret.ts",
+    });
+
+    const result = await bot.invoke("secret", {
+      userId: "u1",
+      inGuild: true,
+      memberPermissions: new Set(),
+      raw: { reply: async (payload: unknown) => replies.push(payload) },
+      kind: "slash",
+    });
+    expect(result.ok).toBe(false);
+    expect(replies).toEqual([]);
+  });
+
+  it("reports an unknown command without running anything", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    expect(
+      await bot.invoke("nope", {
+        userId: "u1",
+        inGuild: true,
+        memberPermissions: new Set(),
+        raw: {},
+        kind: "slash",
+      }),
+    ).toEqual({ ok: false, reason: "unknown" });
+  });
+});
