@@ -42,6 +42,20 @@ function show(value: unknown): string {
   }
 }
 
+/**
+ * Formats a thrown value for an issue message without ever throwing itself.
+ * Command modules are untyped .js: they can throw null, undefined, a symbol,
+ * or an object with a hostile toString, and the catch block must still report.
+ */
+function describeError(error: unknown): string {
+  try {
+    if (error instanceof Error) return error.message || error.name || "unknown error";
+    return String(error) || "unknown error";
+  } catch {
+    return "unknown error";
+  }
+}
+
 function choiceValueProblem(
   type: "string" | "integer" | "number",
   value: string | number | undefined,
@@ -298,7 +312,7 @@ export async function validateCommands(
   try {
     loaded = await loadCommands(dir, importer);
   } catch (error) {
-    return { issues: [{ path: dir, message: (error as Error).message }], commands: 0 };
+    return { issues: [{ path: dir, message: describeError(error) }], commands: 0 };
   }
   const issues: ValidationIssue[] = [];
   for (const command of loaded) {
@@ -318,7 +332,7 @@ export async function validateCommands(
     try {
       registry.register(command);
     } catch (error) {
-      issues.push({ path: command.path, message: (error as Error).message });
+      issues.push({ path: command.path, message: describeError(error) });
     }
   }
   return { issues, commands: loaded.length };
