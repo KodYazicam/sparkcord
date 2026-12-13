@@ -53,8 +53,18 @@ All notable changes to this project are documented here. The format follows
 - A `guildOnly` command is no longer registered in DMs. `toSlashPayload()` now
   sends `dm_permission: false`, so Discord hides the command from the DM
   command picker instead of showing it and rejecting every use with "This
-  command can only be used in a server." Commands without `guildOnly` keep
+  command can only be used in a server." Permission-gated commands are hidden
+  too: guild permissions do not exist in DMs, so the runtime check always
+  denies them there. Commands with neither `guildOnly` nor `permissions` keep
   Discord's default and stay available in DMs.
+- A malformed command module now produces one issue instead of aborting the
+  whole run. `sparkcord validate` formats unprintable values (BigInt, cyclic
+  objects, a throwing `toJSON`) without letting `JSON.stringify` throw, and
+  contains any per-command validation crash against that file. The command
+  registry rejects a non-string command name with `Invalid command name`
+  instead of a bare `name.toLowerCase is not a function`, and the command
+  loader skips entries it cannot stat instead of crashing on a broken symlink
+  and stops at a symlink cycle instead of recursing forever.
 - `sparkcord init` now rewrites the generated `sparkcord` dependency to a
   relative `file:` path from the new project to the package that produced the
   scaffold. `node dist/cli.js init ../my-bot` therefore creates a project whose
