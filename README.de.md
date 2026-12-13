@@ -53,6 +53,8 @@ npm start
 
 `init` überschreibt eine vorhandene `package.json` nur mit `--force`. Die erzeugte `package.json` verweist mit einem relativen `file:`-Pfad auf dieses Checkout, sodass `npm install` ohne manuelle Anpassung funktioniert. Der erzeugte Bot verbindet in `src/index.ts` `Client` + `createSparkBot` + `attach` + `login`; `.env` lädt `src/load-env.ts`, unter Node 22.6+ sind `dotenv` und `tsx` nicht nötig.
 
+Lieber pures JavaScript? [`examples/basic-bot`](./examples/basic-bot) ist ein lauffähiger Node-20+-Bot mit einem Slash- und einem Prefix-Befehl und ohne Build-Schritt.
+
 Einladungslink (`CLIENT_ID` durch Ihre Anwendungs-ID ersetzen). **Verwenden Sie nicht Administrator (`permissions=8`).**
 
 ```text
