@@ -38,6 +38,9 @@ describe("package contract", () => {
     expect(paths).toContain("dist/index.js");
     expect(paths).toContain("dist/index.d.ts");
     expect(paths).toContain("dist/cli.js");
+    // `.gitignore` never survives npm's packlist; the starter ships it as
+    // `gitignore` and `init` restores the dot name.
+    expect(paths).toContain("templates/basic/gitignore");
     expect(paths.some((path) => path.startsWith("templates/"))).toBe(true);
   }, 30_000);
 });

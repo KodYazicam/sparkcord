@@ -42,6 +42,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init` now writes the starter `.gitignore` even when sparkcord was
+  installed from a packed tarball. npm's packlist always drops `.gitignore`
+  files from packages, so the template ships it as `gitignore` and `init`
+  restores the dot name. Previously a freshly scaffolded project had nothing
+  ignoring `.env`, so `git add .` staged the bot token.
 - `sparkcord init --help` (and `-h`) now prints the usage text instead of
   scaffolding a starter bot into the current directory, and
   `sparkcord validate --help` no longer lints that directory. Both used to
