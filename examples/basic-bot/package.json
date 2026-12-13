@@ -1,0 +1,17 @@
+{
+  "name": "sparkcord-basic-bot",
+  "private": true,
+  "type": "module",
+  "description": "Minimal sparkcord bot: one slash + prefix command, plain JavaScript.",
+  "scripts": {
+    "start": "node index.js",
+    "validate": "sparkcord validate commands"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "sparkcord": "file:../.."
+  }
+}
