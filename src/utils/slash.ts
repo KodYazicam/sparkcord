@@ -29,9 +29,11 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
       return entry;
     }),
   };
-  // Discord defaults dm_permission to true. A guild-only command must opt out
-  // or it stays visible in the DM picker and is only rejected at runtime.
-  if (command.guildOnly === true) {
+  // Discord defaults dm_permission to true. A command that can only run in a
+  // guild must opt out or it stays visible in the DM picker and is only
+  // rejected at runtime. A permissions gate is guild-only too: guild
+  // permissions do not exist in DMs, so checkCommandAccess always denies it.
+  if (command.guildOnly === true || (command.permissions?.length ?? 0) > 0) {
     payload.dm_permission = false;
   }
   const gated = defaultMemberPermissions(command);
