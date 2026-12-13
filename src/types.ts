@@ -1,5 +1,8 @@
 export type CommandKind = "slash" | "prefix" | "both";
 
+/** Bucket a command cooldown by member (default) or by whole guild. */
+export type CooldownScope = "user" | "guild";
+
 export interface CommandOption {
   name: string;
   description: string;
@@ -14,6 +17,8 @@ export interface CommandContext {
   bot: unknown;
   command: CommandDefinition<CommandContext>;
   userId: string;
+  /** Guild the interaction/message came from, or null in DMs. */
+  guildId: string | null;
   inGuild: boolean;
   memberPermissions: Set<string>;
   raw: unknown;
@@ -29,6 +34,8 @@ export interface CommandDefinition<Ctx = CommandContext> {
   kind?: CommandKind;
   category?: string;
   cooldown?: number;
+  /** Share one cooldown across the guild instead of one per member. */
+  cooldownScope?: CooldownScope;
   guildOnly?: boolean;
   ownerOnly?: boolean;
   permissions?: string[];

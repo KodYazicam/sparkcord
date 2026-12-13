@@ -157,6 +157,7 @@ export class SparkBot {
     if (!ix.commandName) return { ok: false, reason: "not-slash" };
     return this.invoke(ix.commandName, {
       userId: ix.user?.id ?? "",
+      guildId: ix.guildId ?? null,
       inGuild: Boolean(ix.guildId),
       memberPermissions: new Set(ix.member?.permissions?.toArray?.() ?? []),
       raw: interaction,
@@ -179,6 +180,7 @@ export class SparkBot {
     if (!loaded) return { ok: false, reason: "unknown" };
     return this.invoke(loaded.definition.name, {
       userId: msg.author?.id ?? "",
+      guildId: msg.guildId ?? null,
       inGuild: Boolean(msg.guildId),
       memberPermissions: new Set(msg.member?.permissions?.toArray?.() ?? []),
       raw: message,
@@ -192,6 +194,7 @@ export class SparkBot {
     name: string,
     ctx: {
       userId: string;
+      guildId?: string | null;
       inGuild: boolean;
       memberPermissions: Set<string>;
       raw: unknown;
@@ -210,7 +213,7 @@ export class SparkBot {
     }
     if (loaded.definition.cooldown && loaded.definition.cooldown > 0) {
       const left = this.cooldowns.remaining(
-        cooldownKey(loaded.definition.name, ctx.userId),
+        cooldownKey(loaded.definition.name, ctx.userId, loaded.definition.cooldownScope, ctx.guildId),
         loaded.definition.cooldown,
       );
       if (left > 0) {
@@ -226,6 +229,7 @@ export class SparkBot {
     try {
       const value = await loaded.definition.run({
         ...ctx,
+        guildId: ctx.guildId ?? null,
         bot: this,
         command: loaded.definition,
         options: ctx.options ?? {},
