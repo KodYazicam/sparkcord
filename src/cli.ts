@@ -63,6 +63,39 @@ function discordPeerRange(packageRoot: string): string {
   }
 }
 
+/**
+ * Copies template entries into `target` without overwriting anything already
+ * there. Existing directories are merged into instead of skipped: re-running
+ * `init --force` on a project that already has `src/` must still scaffold the
+ * missing starter files inside it. Returns a conflict description, or null.
+ */
+function scaffoldTemplate(sourceDir: string, targetDir: string, prefix = ""): string | null {
+  for (const name of readdirSync(sourceDir)) {
+    // npm's packlist always drops a template `.gitignore` from the tarball, so
+    // it ships as `gitignore` and is restored here. Without it, a project
+    // scaffolded from a packed install has nothing ignoring `.env` and a plain
+    // `git add .` stages the bot token.
+    const destName = name === "gitignore" ? ".gitignore" : name;
+    const source = join(sourceDir, name);
+    const dest = join(targetDir, destName);
+    if (existsSync(dest)) {
+      // --force only bypasses the package.json refusal. It must not replace
+      // files the user already has: the CLI promises existing files are kept.
+      const sourceIsDir = isDirectory(source);
+      if (sourceIsDir !== isDirectory(dest)) {
+        return `${prefix}${destName} exists and is not a ${sourceIsDir ? "directory" : "file"}`;
+      }
+      if (sourceIsDir) {
+        const conflict = scaffoldTemplate(source, dest, `${prefix}${destName}/`);
+        if (conflict) return conflict;
+      }
+      continue;
+    }
+    cpSync(source, dest, { recursive: true });
+  }
+  return null;
+}
+
 function pointAtPackage(packagePath: string, target: string, packageRoot: string): void {
   const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as {
     dependencies?: Record<string, string>;
@@ -161,25 +194,10 @@ export function run(argv: string[], cwd = process.cwd()): number {
     return 1;
   }
   try {
-    for (const name of readdirSync(template)) {
-      // npm's packlist always drops a template `.gitignore` from the tarball, so
-      // it ships as `gitignore` and is restored here. Without it, a project
-      // scaffolded from a packed install has nothing ignoring `.env` and a plain
-      // `git add .` stages the bot token.
-      const destName = name === "gitignore" ? ".gitignore" : name;
-      const dest = join(target, destName);
-      const source = join(template, name);
-      if (existsSync(dest)) {
-        // --force only bypasses the package.json refusal. It must not replace
-        // files the user already has: the CLI promises existing files are kept.
-        if (isDirectory(source) !== isDirectory(dest)) {
-          const expected = isDirectory(source) ? "directory" : "file";
-          console.error(`refusing to initialise ${target}: ${destName} exists and is not a ${expected}`);
-          return 1;
-        }
-        continue;
-      }
-      cpSync(source, dest, { recursive: true });
+    const conflict = scaffoldTemplate(template, target);
+    if (conflict) {
+      console.error(`refusing to initialise ${target}: ${conflict}`);
+      return 1;
     }
   } catch (error) {
     console.error(`could not initialise ${target}: ${(error as Error).message}`);
