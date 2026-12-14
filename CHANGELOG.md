@@ -59,6 +59,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `hasAllPermissions()` no longer answers `true` for a malformed permission
+  list. A non-array argument (a bare string, `null`, a `Set`) was normalised to
+  an empty list, and `Array.prototype.every` made that vacuously true, so a gate
+  written as `if (!hasAllPermissions(ctx, perms)) return;` passed without
+  checking anything. Both `hasAnyPermission()` and `hasAllPermissions()` now
+  reject a non-array with `false`. `isOwner()` likewise rejects a non-array
+  `owners` value: `includes()` on a string substring-matched, so the user id
+  `"4"` counted as an owner when `owners` was `"42"`.
 - `groupCommandsByCategory()` and `renderHelp()` now normalise a malformed
   `HelpOptions` object instead of throwing: a null options object, a string
   `categoryOrder`, or a numeric `fallbackCategory` fall back to the documented
