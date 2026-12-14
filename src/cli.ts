@@ -139,7 +139,14 @@ export function run(argv: string[], cwd = process.cwd()): number {
     console.error(`refusing to initialise ${target}: it exists and is not a directory`);
     return 1;
   }
-  mkdirSync(target, { recursive: true });
+  try {
+    mkdirSync(target, { recursive: true });
+  } catch (error) {
+    // An ancestor that is a regular file raises ENOTDIR here; report it as a
+    // CLI error instead of escaping as an unhandled stack trace.
+    console.error(`could not create ${target}: ${(error as Error).message}`);
+    return 1;
+  }
   const packagePath = join(target, "package.json");
   const hadPackageJson = existsSync(packagePath);
   if (hadPackageJson && !force) {
@@ -153,18 +160,30 @@ export function run(argv: string[], cwd = process.cwd()): number {
     console.error("sparkcord template is missing from the package (templates/basic). Reinstall sparkcord.");
     return 1;
   }
-  for (const name of readdirSync(template)) {
-    // npm's packlist always drops a template `.gitignore` from the tarball, so
-    // it ships as `gitignore` and is restored here. Without it, a project
-    // scaffolded from a packed install has nothing ignoring `.env` and a plain
-    // `git add .` stages the bot token.
-    const destName = name === "gitignore" ? ".gitignore" : name;
-    const dest = join(target, destName);
-    if (existsSync(dest) && !force) continue;
-    cpSync(join(template, name), dest, {
-      recursive: true,
-      force,
-    });
+  try {
+    for (const name of readdirSync(template)) {
+      // npm's packlist always drops a template `.gitignore` from the tarball, so
+      // it ships as `gitignore` and is restored here. Without it, a project
+      // scaffolded from a packed install has nothing ignoring `.env` and a plain
+      // `git add .` stages the bot token.
+      const destName = name === "gitignore" ? ".gitignore" : name;
+      const dest = join(target, destName);
+      const source = join(template, name);
+      if (existsSync(dest)) {
+        // --force only bypasses the package.json refusal. It must not replace
+        // files the user already has: the CLI promises existing files are kept.
+        if (isDirectory(source) !== isDirectory(dest)) {
+          const expected = isDirectory(source) ? "directory" : "file";
+          console.error(`refusing to initialise ${target}: ${destName} exists and is not a ${expected}`);
+          return 1;
+        }
+        continue;
+      }
+      cpSync(source, dest, { recursive: true });
+    }
+  } catch (error) {
+    console.error(`could not initialise ${target}: ${(error as Error).message}`);
+    return 1;
   }
   if (!existsSync(packagePath)) {
     writeFileSync(
@@ -188,7 +207,14 @@ export function run(argv: string[], cwd = process.cwd()): number {
   }
   const templatePackage = existsSync(join(template, "package.json"));
   if (!hadPackageJson || (force && templatePackage)) {
-    pointAtPackage(packagePath, target, packageRoot);
+    try {
+      pointAtPackage(packagePath, target, packageRoot);
+    } catch (error) {
+      // A hand-edited package.json can be invalid JSON; keep the CLI's
+      // one-line error contract instead of throwing out of run().
+      console.error(`could not update ${packagePath}: ${(error as Error).message}`);
+      return 1;
+    }
   }
   console.log(`sparkcord project ready in ${target}`);
   console.log("Next: cp .env.example .env  &&  npm install  &&  npm start");
