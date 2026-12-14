@@ -43,7 +43,7 @@
     "discord.js": "^14.28.1"
   },
   "devDependencies": {
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "discord.js": "^14.28.1",
     "typescript": "^7.0.2",
