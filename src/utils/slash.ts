@@ -54,6 +54,9 @@ export function parsePrefixArgs(content: string, prefix: string): { name: string
 }
 
 export function optionsFromSlash(raw: unknown): Record<string, unknown> {
+  // Nothing to read from a nullish payload; return the same empty map as an
+  // interaction without options instead of throwing on a property access.
+  if (raw === null || typeof raw !== "object") return {};
   const ix = raw as {
     options?: { data?: Array<{ name: string; value?: unknown }>; get?: (name: string) => { value?: unknown } | null };
   };
