@@ -1,7 +1,15 @@
 export { SparkBot, createSparkBot, type InvokeResult } from "./client.js";
 export { CommandRegistry } from "./handlers/registry.js";
 export { loadCommands, loadEvents, listModules } from "./loaders/files.js";
-export { checkCommandAccess, hasPermission, isAdministrator, isOwner, type PermissionContext } from "./utils/permissions.js";
+export {
+  checkCommandAccess,
+  hasAllPermissions,
+  hasAnyPermission,
+  hasPermission,
+  isAdministrator,
+  isOwner,
+  type PermissionContext,
+} from "./utils/permissions.js";
 export { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 export {
   groupCommandsByCategory,

@@ -70,6 +70,41 @@ export function hasPermission(
   return grants(permission, ctx.memberPermissions, memberBits(ctx.memberPermissions));
 }
 
+/** Permission list from an untyped JS caller; non-string entries are ignored. */
+function permissionNames(permissions: readonly string[]): string[] {
+  return Array.isArray(permissions)
+    ? permissions.filter((permission): permission is string => typeof permission === "string")
+    : [];
+}
+
+/**
+ * True when the member holds at least one of `permissions`.
+ *
+ * `Administrator` satisfies every named permission, and an empty list is
+ * `false` (there is nothing to hold). Follows the same guild and
+ * case-insensitive rules as `hasPermission`.
+ */
+export function hasAnyPermission(
+  ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
+  permissions: readonly string[],
+): boolean {
+  return permissionNames(permissions).some((permission) => hasPermission(ctx, permission));
+}
+
+/**
+ * True when the member holds every one of `permissions`.
+ *
+ * `Administrator` satisfies every named permission, and an empty list is
+ * `true` (vacuously, like `Array.prototype.every`). Follows the same guild and
+ * case-insensitive rules as `hasPermission`.
+ */
+export function hasAllPermissions(
+  ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
+  permissions: readonly string[],
+): boolean {
+  return permissionNames(permissions).every((permission) => hasPermission(ctx, permission));
+}
+
 export function checkCommandAccess(
   command: CommandDefinition,
   ctx: PermissionContext,
