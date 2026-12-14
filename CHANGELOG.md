@@ -71,6 +71,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `renderHelp()` no longer throws when `prefix` is not a string: a Symbol or an
+  object with a throwing `toString` used to abort the whole render inside the
+  header template literal. Only a real string is interpolated now, matching how
+  the other `HelpOptions` fields are normalised.
 - `hasAllPermissions()` no longer answers `true` for a malformed permission
   list. A non-array argument (a bare string, `null`, a `Set`) was normalised to
   an empty list, and `Array.prototype.every` made that vacuously true, so a gate
