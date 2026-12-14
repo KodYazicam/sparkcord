@@ -33,6 +33,10 @@ All notable changes to this project are documented here. The format follows
 - API reference in `docs/API.md`, kept in sync with the package root exports by
   `tests/api-docs.test.ts`, and a rewritten `CONTRIBUTING.md` with the Node
   versions, repository layout, testing and release rules.
+- `docs/MIGRATION.md`: a step-by-step guide for moving a raw discord.js bot to
+  sparkcord (command modules, options, prefix commands, permissions, cooldowns,
+  components, autocomplete, events, slash registration, error handling), linked
+  from every README.
 
 ### Security
 
