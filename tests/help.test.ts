@@ -63,6 +63,19 @@ describe("help category grouping", () => {
     });
   });
 
+  it("skips nullish and primitive entries instead of throwing", () => {
+    const sections = groupCommandsByCategory([
+      null,
+      undefined,
+      42,
+      "not a command",
+      command({ name: "ping" }),
+    ] as unknown as CommandDefinition[]);
+
+    expect(sections).toHaveLength(1);
+    expect(sections[0].commands.map((entry) => entry.name)).toEqual(["ping"]);
+  });
+
   it("skips entries without a usable name and filters malformed aliases", () => {
     const malformed = {
       ...command({ name: "oops" }),
