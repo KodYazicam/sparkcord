@@ -19,7 +19,8 @@ All notable changes to this project are documented here. The format follows
 - Turkish (`README.tr.md`) and German (`README.de.md`) READMEs with a language
   switcher on every page.
 - Issue templates, pull request template, roadmap, and code of conduct.
-- Coverage gate (55% statements) and coverage artifact in CI.
+- Coverage gate (90/85/90/90 statements/branches/functions/lines), with the
+  coverage report uploaded as a CI artifact.
 - A Node 20 smoke job in CI that builds the package and imports the shipped
   entry points on the minimum runtime the library declares (`engines >=20`).
   The full test matrix stays on Node 22/24 because vitest 5 requires 22.12+.
