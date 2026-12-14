@@ -20,6 +20,14 @@ jobs:
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
       - run: npm test
+      - name: Upload coverage
+        if: always() && matrix.node == 22
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: coverage/
+          if-no-files-found: ignore
+          retention-days: 7
       - run: npm run build
       - run: npm run typecheck
 
