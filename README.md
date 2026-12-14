@@ -285,9 +285,9 @@ match `ManageGuildExpressions`. `Administrator` does **not** satisfy `ownerOnly`
 and does **not** make a guild-only command usable in DMs; import
 `isAdministrator` from `sparkcord` when you need the same test in your own code.
 
-For your own button, select, modal, and autocomplete handlers, `hasPermission`
-and `isOwner` are exported and follow the same Administrator and
-case-insensitive rules as command access checks. In a handler, build the context
+For your own button, select, modal, and autocomplete handlers, `hasPermission`,
+`hasAnyPermission`, `hasAllPermissions`, and `isOwner` are exported and follow
+the same Administrator and case-insensitive rules as command access checks. In a handler, build the context
 from the raw interaction:
 `hasPermission({ inGuild: Boolean(raw.guildId), memberPermissions: new Set(raw.member?.permissions?.toArray?.() ?? []) }, "BanMembers")`.
 
