@@ -12,22 +12,27 @@ const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
 };
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
+  // Public helper: a hand-built definition can bypass CommandRegistry, so a
+  // malformed options field must not turn into `map is not a function`.
+  const options = Array.isArray(command.options) ? command.options : [];
   const payload: Record<string, unknown> = {
     name: command.name,
     description: command.description,
-    options: (command.options ?? []).map((option) => {
-      const entry: Record<string, unknown> = {
-        name: option.name,
-        description: option.description,
-        type: TYPE_MAP[option.type ?? "string"],
-        required: option.required ?? false,
-        choices: option.choices,
-      };
-      // Discord only sends autocomplete interactions for options registered
-      // with this flag, so it must reach the payload.
-      if (option.autocomplete === true) entry.autocomplete = true;
-      return entry;
-    }),
+    options: options
+      .filter((option) => option && typeof option === "object")
+      .map((option) => {
+        const entry: Record<string, unknown> = {
+          name: option.name,
+          description: option.description,
+          type: TYPE_MAP[option.type ?? "string"],
+          required: option.required ?? false,
+          choices: option.choices,
+        };
+        // Discord only sends autocomplete interactions for options registered
+        // with this flag, so it must reach the payload.
+        if (option.autocomplete === true) entry.autocomplete = true;
+        return entry;
+      }),
   };
   // Discord defaults dm_permission to true. A command that can only run in a
   // guild must opt out or it stays visible in the DM picker and is only
@@ -73,7 +78,11 @@ export function optionsFromSlash(raw: unknown): Record<string, unknown> {
 
 export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  // Same reasoning as toSlashPayload: keep the helper total for callers that
+  // pass an untyped .js definition instead of a validated one.
+  if (!Array.isArray(spec)) return out;
   spec.forEach((option, index) => {
+    if (!option || typeof option !== "object") return;
     const raw = args[index];
     if (raw === undefined) return;
     if (option.type === "integer" || option.type === "number") {
