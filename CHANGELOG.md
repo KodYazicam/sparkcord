@@ -54,6 +54,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init --force` now keeps every existing file instead of
+  overwriting it with the template. `--force` only bypasses the refusal on an
+  existing `package.json` (which is updated in place with the `sparkcord`
+  dependency), matching the CLI promise that existing files are never
+  overwritten. Filesystem failures (a file ancestor, a template directory
+  colliding with a file, an unreadable `package.json`) now return exit code `1`
+  with a one-line error instead of escaping as a stack trace.
 - A command with a malformed `options` field is now rejected at registration
   (`Invalid options for <name>: expected an array of option objects`) instead of
   loading and then breaking every slash registration (`map is not a function`)
