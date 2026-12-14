@@ -48,7 +48,15 @@ my-bot/
 import { Client, GatewayIntentBits } from "discord.js";
 import { createSparkBot } from "sparkcord";
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds] });
+const client = new Client({
+  // Guilds covers slash commands; GuildMessages + MessageContent are needed
+  // for the prefix (`!`) commands shown below. MessageContent is privileged.
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.MessageContent,
+  ],
+});
 
 const bot = await createSparkBot({
   client,
@@ -85,10 +93,11 @@ export default {
     { name: "reason", description: "Why", type: "string" },
   ],
   async run(ctx) {
-    const user = ctx.options.user;
+    // ctx.options.user is the user's snowflake ID (a string), not a User object.
+    const userId = ctx.options.user;
     const reason = ctx.options.reason ?? "no reason";
-    await ctx.raw.guild.bans.create(user, { reason });
-    return ctx.reply(`Banned ${user.tag}: ${reason}`);
+    await ctx.raw.guild.bans.create(userId, { reason });
+    return ctx.reply(`Banned <@${userId}>: ${reason}`);
   },
 };
 ```
@@ -118,7 +127,11 @@ Then `ctx.options.user` and `ctx.options.reason` are filled for both slash and
 prefix invocations. Supported types: `string` (default), `integer`, `boolean`,
 `user`, `channel`, `role`, `number`. Slash values come from Discord; prefix
 arguments are mapped onto the options **in order** and coerced for
-`integer`/`boolean`, with the raw words kept in `ctx.args`.
+`integer`/`number`/`boolean`, with the raw words kept in `ctx.args`.
+`user`, `channel` and `role` options carry the resolved **ID** (a snowflake
+string), not the discord.js object: use `ctx.raw.options.getUser("user")` (or the
+matching `getMember`/`getChannel`/`getRole`) when you need the full object on
+slash commands.
 
 ## 2. Prefix commands
 
@@ -186,7 +199,7 @@ cooldownScope: "user", // or "guild" to share one window per server
 ```
 
 The store keys entries as `command:userId` (or `command:guild:guildId`) and
-garbage-collects expired entries once it grows past 500 keys. `CooldownStore`
+garbage-collects expired entries once it reaches 500 keys. `CooldownStore`
 and `cooldownKey` are exported if you need the same behaviour in custom code.
 
 ## 5. Buttons, selects, and modals
@@ -311,7 +324,7 @@ npx sparkcord validate src/commands
 It lints names, descriptions, kinds, option shapes, choices, permissions,
 duplicates, and Discord's own limits (25 options, 25 choices, 100-character
 descriptions, required-before-optional). Exit code `0` means ready to run,
-`1` means issues, each printed as `error <file>: <message>`.
+`1` means issues, each printed with `error`, the file path and the message.
 
 ## What stays raw discord.js
 
@@ -334,7 +347,7 @@ can always drop back to the discord.js API inside a handler.
 | Raw discord.js | sparkcord |
 | --- | --- |
 | `interaction.commandName` switch | one file per command in `commandsDir` |
-| `interaction.options.getUser("user")` | `options: [{ name: "user", type: "user" }]` → `ctx.options.user` |
+| `interaction.options.getUser("user")` | `options: [{ name: "user", type: "user" }]` → `ctx.options.user` (the ID; use `ctx.raw.options.getUser("user")` for the `User`) |
 | `message.content.startsWith(prefix)` | `prefix` option + `kind: "both"` |
 | `memberPermissions.has("BanMembers")` | `permissions: ["BanMembers"]` |
 | Owner ID checks | `owners` + `ownerOnly: true` |
