@@ -55,6 +55,14 @@ All notable changes to this project are documented here. The format follows
   match (a second `_` segment, or a value outside the `[a-zA-Z0-9-]`
   allowlist). Registering `"ticket_close"` used to store a handler that no
   interaction could ever reach, because dispatch only matched `"ticket"`.
+- A malformed `permissions` field on a command is now rejected at registration
+  (`Invalid permissions for <name>: expected an array of permission names`) and
+  denied fail-closed by `checkCommandAccess()`. An untyped `.js` command with
+  `permissions: "BanMembers"` used to throw from the access check outside the
+  caller's error handling, while a `Set` or bitfield has no `length` and
+  silently disabled the gate, registering the command as public.
+  `toSlashPayload()` now refuses to build a payload for such a command instead
+  of dropping its `default_member_permissions`.
 - `npm run typecheck` now checks the tests as well. `tsconfig.json` no longer
   sets `rootDir: src` while including `tests`, which made a plain
   `tsc -p tsconfig.json` fail with `TS6059` and left test type errors invisible
