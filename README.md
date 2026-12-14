@@ -183,7 +183,7 @@ const ping: CommandDefinition = {
 export default ping;
 ```
 
-Option `type` values: `string` (default), `integer`, `boolean`, `user`, `channel`, `role`, `number`.
+Option `type` values: `string` (default), `integer`, `boolean`, `user`, `channel`, `role`, `mentionable`, `number`, `attachment`.
 
 Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Discord's autocomplete picker; the registered `onAutocomplete` handler receives the focused option. Discord rejects the flag together with `choices`.
 
