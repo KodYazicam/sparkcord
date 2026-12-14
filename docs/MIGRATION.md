@@ -52,7 +52,7 @@ const client = new Client({ intents: [GatewayIntentBits.Guilds] });
 
 const bot = await createSparkBot({
   client,
-  commandsDir: new URL("./commands", import.meta.url).pathname,
+  commandsDir: "./commands",
   prefix: "!",
   owners: ["YOUR_USER_ID"],
   devGuildId: process.env.DEV_GUILD_ID || undefined,
@@ -118,7 +118,7 @@ Then `ctx.options.user` and `ctx.options.reason` are filled for both slash and
 prefix invocations. Supported types: `string` (default), `integer`, `boolean`,
 `user`, `channel`, `role`, `number`. Slash values come from Discord; prefix
 arguments are mapped onto the options **in order** and coerced for
-`integer`/`boolean`, with leftover words kept in `ctx.args`.
+`integer`/`boolean`, with the raw words kept in `ctx.args`.
 
 ## 2. Prefix commands
 
@@ -305,7 +305,7 @@ You can still use `ctx.raw` for anything the framework does not cover.
 There is no gateway in the validation path, so it runs in CI without a token:
 
 ```bash
-node dist/cli.js validate src/commands
+npx sparkcord validate src/commands
 ```
 
 It lints names, descriptions, kinds, option shapes, choices, permissions,
