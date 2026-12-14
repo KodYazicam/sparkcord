@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `mentionable` and `attachment` command-option types, mapped to Discord's
+  application-command types and accepted by `validate` (they are slash-only
+  value types, so choices and autocomplete stay rejected).
 - `renderHelp()` and `groupCommandsByCategory()` group commands by their
   existing `category` field, sort sections and names deterministically, and
   return either a Discord-ready text block or structured sections for embeds.
