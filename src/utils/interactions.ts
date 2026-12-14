@@ -112,7 +112,19 @@ export class InteractionRouter {
   readonly autocomplete = new Map<string, AutocompleteHandler>();
 
   onComponent(handler: ComponentHandler): this {
-    this.components.set(handler.customId.toLowerCase(), handler);
+    const head = customIdHead({ customId: handler.customId });
+    if (!head) {
+      throw new Error(`Invalid component customId: ${JSON.stringify(handler.customId)}`);
+    }
+    if (head !== handler.customId.toLowerCase()) {
+      // dispatch() looks handlers up by the first `_` segment, so an id with
+      // more segments can never fire. Reject it instead of registering a
+      // handler that silently shadows the head or never matches.
+      throw new Error(
+        `Component customId must be a single segment: registered ${JSON.stringify(handler.customId)}, matched as ${JSON.stringify(head)}`,
+      );
+    }
+    this.components.set(head, handler);
     return this;
   }
 
