@@ -7,7 +7,7 @@
 - [x] Slash + prefix commands, cooldowns, permissions, and interaction routing
 - [x] `sparkcord validate` for token-free command linting
 - [x] A working example bot in `examples/`
-- [ ] A migration guide from raw `discord.js`
+- [x] A migration guide from raw `discord.js`
 
 ## Next
 

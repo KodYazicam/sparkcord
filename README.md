@@ -38,6 +38,7 @@ node dist/cli.js init my-bot
 - [Requirements](#requirements)
 - [Scaffold a bot (recommended)](#scaffold-a-bot-recommended)
 - [Install as a library](#install-as-a-library)
+- [Migrating from raw discord.js](./docs/MIGRATION.md)
 - [Command modules](#command-modules)
 - [Slash and prefix options](#slash-and-prefix-options)
 - [Denied commands and cooldowns](#denied-commands-and-cooldowns)
