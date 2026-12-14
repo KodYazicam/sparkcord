@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SparkBot } from "../src/client.js";
 import { cooldownKey } from "../src/utils/cooldown.js";
-import { hasPermission, isOwner } from "../src/utils/permissions.js";
+import { hasPermission, isAdministrator, isOwner } from "../src/utils/permissions.js";
 import { validateDefinition } from "../src/validate.js";
 import type { CommandDefinition } from "../src/types.js";
 
@@ -128,6 +128,17 @@ describe("permission helpers", () => {
     const ctx = { userId: "1", inGuild: true, memberPermissions: new Set(["FuturePermission"]) };
     expect(hasPermission(ctx, "futurepermission")).toBe(true);
     expect(hasPermission(ctx, "OtherPermission")).toBe(false);
+  });
+
+  it("ignores non-string permission entries instead of throwing", () => {
+    const mixed = new Set([null, 42, "KickMembers"]) as unknown as Set<string>;
+    const ctx = { userId: "1", inGuild: true, memberPermissions: mixed };
+
+    expect(isAdministrator(mixed)).toBe(false);
+    expect(hasPermission(ctx, "KickMembers")).toBe(true);
+    expect(hasPermission(ctx, "BanMembers")).toBe(false);
+    expect(hasPermission({ ...ctx, memberPermissions: new Set([null as unknown as string]) }, "BanMembers")).toBe(false);
+    expect(hasPermission(ctx, null as unknown as string)).toBe(false);
   });
 });
 
