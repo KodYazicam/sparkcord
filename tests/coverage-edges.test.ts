@@ -9,7 +9,7 @@ import { loadCommands, loadEvents, listModules, unwrapModule } from "../src/load
 import { invokedDirectly } from "../src/main.js";
 import { CooldownStore } from "../src/utils/cooldown.js";
 import { InteractionRouter, interactionKind } from "../src/utils/interactions.js";
-import { optionsFromPrefix, optionsFromSlash, replyTo } from "../src/utils/slash.js";
+import { optionsFromPrefix, optionsFromSlash, replyTo, toSlashPayload } from "../src/utils/slash.js";
 import { validateCommands, validateDefinition } from "../src/validate.js";
 import { packageVersion } from "../src/version.js";
 import type { CommandDefinition } from "../src/types.js";
@@ -101,6 +101,11 @@ describe("reply and option helpers", () => {
   it("keeps raw values for unparsable prefix numbers and nameless slash options", () => {
     expect(optionsFromPrefix(["abc"], [{ name: "n", description: "n", type: "number" }])).toEqual({ n: "abc" });
     expect(optionsFromPrefix(["FALSE"], [{ name: "f", description: "f", type: "boolean" }])).toEqual({ f: false });
+    expect(optionsFromPrefix(["abc"], {} as never)).toEqual({});
+    expect(optionsFromPrefix(["abc"], [null] as never)).toEqual({});
+    expect(toSlashPayload({ name: "x", description: "x", options: {} as never, run: () => "ok" }).options).toEqual(
+      [],
+    );
     expect(optionsFromSlash({ options: { data: [{ value: 1 }] } })).toEqual({});
     expect(optionsFromSlash(null)).toEqual({});
     expect(optionsFromSlash(undefined)).toEqual({});
