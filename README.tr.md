@@ -55,6 +55,8 @@ npm start
 
 Düz JavaScript mi tercih edersiniz? [`examples/basic-bot`](./examples/basic-bot), tek bir slash + prefix komutu içeren ve derleme adımı gerektirmeyen, Node 20+ ile çalışan bir bottur.
 
+Halihazırda discord.js ile yazılmış bir botunuz mu var? [discord.js'ten geçiş rehberi](./docs/MIGRATION.md) (İngilizce) komut yönlendirme, izinler, bekleme süreleri ve etkileşimleri adım adım taşımanızı anlatır.
+
 Davet bağlantısı (`CLIENT_ID` yerine uygulama kimliğinizi yazın). **Administrator (`permissions=8`) kullanmayın.**
 
 ```text
