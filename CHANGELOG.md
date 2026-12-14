@@ -54,6 +54,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A command with a malformed `options` field is now rejected at registration
+  (`Invalid options for <name>: expected an array of option objects`) instead of
+  loading and then breaking every slash registration (`map is not a function`)
+  or prefix invocation (`forEach is not a function`). Non-object option entries
+  are rejected too, and `toSlashPayload()` / `optionsFromPrefix()` stay total
+  when called directly with an unvalidated definition.
 - The public helpers that accept `unknown` now return their documented empty
   result for a nullish or primitive payload instead of throwing a `TypeError`:
   `interactionKind()` returns `"unknown"`, `customIdHead()` returns `null`,

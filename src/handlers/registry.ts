@@ -33,6 +33,20 @@ export class CommandRegistry {
     ) {
       throw new Error(`Invalid permissions for ${name}: expected an array of permission names`);
     }
+    // `options` is read by both the slash payload builder and the prefix parser.
+    // A non-array value (an object, a string) used to register fine and then
+    // crash every slash registration or prefix invocation for that command.
+    const options: unknown = command.definition.options;
+    if (options !== undefined) {
+      if (!Array.isArray(options)) {
+        throw new Error(`Invalid options for ${name}: expected an array of option objects`);
+      }
+      for (const option of options) {
+        if (!option || typeof option !== "object" || Array.isArray(option)) {
+          throw new Error(`Invalid option for ${name}: expected an object with name and description`);
+        }
+      }
+    }
     // Collect and validate every alias before writing anything, so a rejected
     // registration leaves neither the command nor a partial alias set behind.
     const keys: string[] = [];
