@@ -25,6 +25,8 @@ All notable changes to this project are documented here. The format follows
   entry points on the minimum runtime the library declares (`engines >=20`).
   The full test matrix stays on Node 22/24 because vitest 5 requires 22.12+.
 - Tests for slash/prefix option mapping and package version fallback.
+- Tests for the `--version`/`-v` flag and for the `validate` exit-code wiring
+  in `run()` (success and failure).
 - `isAdministrator` exported from the package root for downstream permission checks.
 - `hasAnyPermission()` and `hasAllPermissions()` helpers for component,
   autocomplete, and user code that needs an any-of or all-of check. Both keep
@@ -43,6 +45,12 @@ All notable changes to this project are documented here. The format follows
   sparkcord (command modules, options, prefix commands, permissions, cooldowns,
   components, autocomplete, events, slash registration, error handling), linked
   from every README.
+
+### Changed
+
+- CI now requests a read-only workflow token (`permissions: contents: read`),
+  cancels superseded runs on the same ref, and bounds each job with a timeout,
+  so an obsolete run or a stuck install cannot hold a runner indefinitely.
 
 ### Security
 
