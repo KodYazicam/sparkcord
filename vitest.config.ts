@@ -7,11 +7,14 @@ export default defineConfig({
       provider: "v8",
       reporter: ["text", "lcov"],
       include: ["src/**/*.ts"],
+      // The suite currently sits around 95/90/95/96. Keep a few points of
+      // headroom for refactors, but fail a change that drops a whole area
+      // instead of letting coverage slide back towards the old 55% floor.
       thresholds: {
-        statements: 55,
-        branches: 55,
-        functions: 70,
-        lines: 55,
+        statements: 90,
+        branches: 85,
+        functions: 90,
+        lines: 90,
       },
     },
   },
