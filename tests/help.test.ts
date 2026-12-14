@@ -160,5 +160,19 @@ describe("renderHelp", () => {
     expect(text).toContain("**Commands**");
     expect(text).toContain("`ping`");
     expect(renderHelp([], null as unknown as object)).toBe("No commands loaded.");
+
+    // A Symbol or a throwing toString used to abort the header template literal.
+    const symbolPrefix = renderHelp([command({ name: "ping" })], {
+      prefix: Symbol("!") as unknown as string,
+    });
+    expect(symbolPrefix).toContain("**Commands**");
+    expect(symbolPrefix).not.toContain("prefix:");
+
+    const hostilePrefix = {
+      toString() {
+        throw new Error("hostile prefix");
+      },
+    } as unknown as string;
+    expect(renderHelp([command({ name: "ping" })], { prefix: hostilePrefix })).toContain("`ping`");
   });
 });
