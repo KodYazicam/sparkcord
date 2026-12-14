@@ -147,7 +147,16 @@ What `run(ctx)` receives. `raw` is the discord.js `Message` or
 interface CommandOption {
   name: string;
   description: string;
-  type?: "string" | "integer" | "boolean" | "user" | "channel" | "role" | "number";
+  type?:
+    | "string"
+    | "integer"
+    | "boolean"
+    | "user"
+    | "channel"
+    | "role"
+    | "mentionable"
+    | "number"
+    | "attachment";
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
   autocomplete?: boolean;
