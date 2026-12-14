@@ -252,6 +252,17 @@ All notable changes to this project are documented here. The format follows
   instead of aborting with a `TypeError` from `JSON.stringify`. The message
   now uses the same non-throwing formatter as the other untyped command
   fields, so the remaining checks for that command still run.
+- `sparkcord init` now merges the template into existing directories instead
+  of skipping them wholesale. Re-running `init --force` on a project that
+  already had `src/` used to leave the starter without `src/index.ts`,
+  `src/load-env.ts`, or its command and event modules while still printing
+  that the project was ready. Existing files are still never overwritten, and
+  a template directory that collides with an existing file is still refused.
+- TypeScript command loading now detects the real Node flags: a negated
+  `--no-experimental-strip-types` no longer counts as support (it matched the
+  old substring check), `--experimental-transform-types` and a loader flag in
+  `NODE_OPTIONS` are honoured, and `process.features.typescript` is still
+  trusted when Node reports native support.
 
 ## [1.0.0] - 2026-09-26
 
