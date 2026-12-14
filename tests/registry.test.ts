@@ -95,6 +95,35 @@ describe("registry name/alias collisions", () => {
     expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid option/);
     expect(reg.resolve("oops")).toBeUndefined();
   });
+
+  it("rejects a cooldown that is not a positive finite number", () => {
+    const reg = new CommandRegistry();
+    for (const cooldown of ["5", 0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const malformed = { ...command({ name: "oops" }), cooldown } as unknown as CommandDefinition;
+      expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid cooldown/);
+      expect(reg.resolve("oops")).toBeUndefined();
+    }
+  });
+
+  it("rejects an unknown cooldown scope", () => {
+    const reg = new CommandRegistry();
+    const malformed = {
+      ...command({ name: "oops" }),
+      cooldown: 5,
+      cooldownScope: "server",
+    } as unknown as CommandDefinition;
+
+    expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid cooldownScope/);
+    expect(reg.resolve("oops")).toBeUndefined();
+  });
+
+  it("keeps a valid cooldown and scope registered", () => {
+    const reg = new CommandRegistry();
+    reg.register({ definition: command({ name: "slow", cooldown: 5, cooldownScope: "guild" }), path: "slow.ts" });
+
+    expect(reg.resolve("slow")?.definition.cooldown).toBe(5);
+    expect(reg.resolve("slow")?.definition.cooldownScope).toBe("guild");
+  });
 });
 
 describe("validate name/alias collisions", () => {
