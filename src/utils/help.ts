@@ -140,7 +140,10 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
   }
 
   const title = typeof opts.title === "string" ? opts.title : "Commands";
-  const prefix = opts.prefix ? ` (prefix: \`${opts.prefix}\`)` : "";
+  // HelpOptions arrives from untyped JavaScript: only a real string can be
+  // interpolated here, or a Symbol (or an object with a throwing toString)
+  // aborts the whole render instead of being ignored like the other fields.
+  const prefix = typeof opts.prefix === "string" && opts.prefix ? ` (prefix: \`${opts.prefix}\`)` : "";
   const lines = [`**${title}**${prefix}`];
 
   for (const section of sections) {
