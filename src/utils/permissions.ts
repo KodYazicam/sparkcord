@@ -53,6 +53,10 @@ function grants(permission: string, permissions: Set<string> | undefined, bits: 
 
 /** True when `userId` is listed in the bot's owner ids. */
 export function isOwner(userId: string, owners: string[] = []): boolean {
+  // A bare string from an untyped JS caller would be substring-matched by
+  // includes(), so "4" would count as an owner when owners is "42". Only a
+  // real list can grant owner access.
+  if (!Array.isArray(owners)) return false;
   return owners.includes(userId);
 }
 
@@ -70,11 +74,15 @@ export function hasPermission(
   return grants(permission, ctx.memberPermissions, memberBits(ctx.memberPermissions));
 }
 
-/** Permission list from an untyped JS caller; non-string entries are ignored. */
-function permissionNames(permissions: readonly string[]): string[] {
-  return Array.isArray(permissions)
-    ? permissions.filter((permission): permission is string => typeof permission === "string")
-    : [];
+/**
+ * Permission list from an untyped JS caller; non-string entries are ignored.
+ * Returns null for a non-array so the callers can fail closed: a bare string
+ * used to normalise to an empty list, which made hasAllPermissions() answer
+ * true without checking anything.
+ */
+function permissionNames(permissions: readonly string[]): string[] | null {
+  if (!Array.isArray(permissions)) return null;
+  return permissions.filter((permission): permission is string => typeof permission === "string");
 }
 
 /**
@@ -88,21 +96,25 @@ export function hasAnyPermission(
   ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
   permissions: readonly string[],
 ): boolean {
-  return permissionNames(permissions).some((permission) => hasPermission(ctx, permission));
+  const names = permissionNames(permissions);
+  return names !== null && names.some((permission) => hasPermission(ctx, permission));
 }
 
 /**
  * True when the member holds every one of `permissions`.
  *
  * `Administrator` satisfies every named permission, and an empty list is
- * `true` (vacuously, like `Array.prototype.every`). Follows the same guild and
- * case-insensitive rules as `hasPermission`.
+ * `true` (vacuously, like `Array.prototype.every`). A non-array value is
+ * rejected (`false`) rather than treated as an empty list, so a malformed gate
+ * never passes. Follows the same guild and case-insensitive rules as
+ * `hasPermission`.
  */
 export function hasAllPermissions(
   ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
   permissions: readonly string[],
 ): boolean {
-  return permissionNames(permissions).every((permission) => hasPermission(ctx, permission));
+  const names = permissionNames(permissions);
+  return names !== null && names.every((permission) => hasPermission(ctx, permission));
 }
 
 export function checkCommandAccess(

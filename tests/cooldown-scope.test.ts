@@ -138,6 +138,12 @@ describe("permission helpers", () => {
     expect(isOwner("42")).toBe(false);
   });
 
+  it("rejects a non-array owners value instead of substring matching", () => {
+    // includes() on the string "42" would answer true for the user id "4".
+    expect(isOwner("4", "42" as unknown as string[])).toBe(false);
+    expect(isOwner("42", "42" as unknown as string[])).toBe(false);
+  });
+
   it("grants held, aliased, and administrator permissions only in a guild", () => {
     const ctx = { userId: "1", inGuild: true, memberPermissions: new Set(["BanMembers"]) };
     expect(hasPermission(ctx, "banmembers")).toBe(true);
