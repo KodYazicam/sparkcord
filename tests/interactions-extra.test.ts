@@ -18,6 +18,12 @@ describe("interactionKind fallbacks", () => {
     expect(interactionKind({})).toBe("unknown");
   });
 
+  it("returns unknown for a nullish or primitive payload", () => {
+    expect(interactionKind(null)).toBe("unknown");
+    expect(interactionKind(undefined)).toBe("unknown");
+    expect(interactionKind(42)).toBe("unknown");
+  });
+
   it("prefers the discord.js predicate over the numeric type", () => {
     expect(
       interactionKind({ type: 3, isChatInputCommand: () => true }),
@@ -30,6 +36,9 @@ describe("interactionKind fallbacks", () => {
 
 describe("customIdHead", () => {
   it("rejects ids that are missing, non-string, empty or unsafe", () => {
+    expect(customIdHead(null)).toBeNull();
+    expect(customIdHead(undefined)).toBeNull();
+    expect(customIdHead(42)).toBeNull();
     expect(customIdHead({})).toBeNull();
     expect(customIdHead({ customId: 42 })).toBeNull();
     expect(customIdHead({ customId: "" })).toBeNull();
