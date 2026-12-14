@@ -31,7 +31,13 @@ export interface HelpOptions {
 }
 
 function definitionOf(entry: HelpInput): CommandDefinition {
-  return "definition" in entry ? entry.definition : entry;
+  // Command modules are untyped .js at runtime, so the iterable can hold null,
+  // undefined, or a primitive. The `in` operator throws on all of those; the
+  // caller already skips entries without a usable name, so return them as-is.
+  if (entry && typeof entry === "object" && "definition" in entry) {
+    return (entry as { definition: CommandDefinition }).definition;
+  }
+  return entry as CommandDefinition;
 }
 
 function categoryOf(

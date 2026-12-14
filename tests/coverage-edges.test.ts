@@ -102,6 +102,8 @@ describe("reply and option helpers", () => {
     expect(optionsFromPrefix(["abc"], [{ name: "n", description: "n", type: "number" }])).toEqual({ n: "abc" });
     expect(optionsFromPrefix(["FALSE"], [{ name: "f", description: "f", type: "boolean" }])).toEqual({ f: false });
     expect(optionsFromSlash({ options: { data: [{ value: 1 }] } })).toEqual({});
+    expect(optionsFromSlash(null)).toEqual({});
+    expect(optionsFromSlash(undefined)).toEqual({});
   });
 });
 

@@ -54,6 +54,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The public helpers that accept `unknown` now return their documented empty
+  result for a nullish or primitive payload instead of throwing a `TypeError`:
+  `interactionKind()` returns `"unknown"`, `customIdHead()` returns `null`,
+  `optionsFromSlash()` returns `{}`, and `groupCommandsByCategory()` /
+  `renderHelp()` skip such entries. The help guard for entries without a usable
+  name was unreachable because reading `"definition" in entry` threw first.
 - `onComponent({ customId })` now registers under the first `customId`
   segment, the same key `dispatch()` looks up, and rejects an id that can never
   match (a second `_` segment, or a value outside the `[a-zA-Z0-9-]`
