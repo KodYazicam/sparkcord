@@ -33,10 +33,12 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   // guild must opt out or it stays visible in the DM picker and is only
   // rejected at runtime. A permissions gate is guild-only too: guild
   // permissions do not exist in DMs, so checkCommandAccess always denies it.
-  if (command.guildOnly === true || (command.permissions?.length ?? 0) > 0) {
+  // `defaultMemberPermissions` also normalises the field, so a malformed
+  // `permissions` value throws here instead of registering the command public.
+  const gated = defaultMemberPermissions(command);
+  if (command.guildOnly === true || gated !== undefined) {
     payload.dm_permission = false;
   }
-  const gated = defaultMemberPermissions(command);
   if (gated !== undefined) {
     payload.default_member_permissions = gated;
   }
