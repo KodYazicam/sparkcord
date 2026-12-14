@@ -54,6 +54,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `groupCommandsByCategory()` and `renderHelp()` now normalise a malformed
+  `HelpOptions` object instead of throwing: a null options object, a string
+  `categoryOrder`, or a numeric `fallbackCategory` fall back to the documented
+  defaults. `isAdministrator()` and `hasPermission()` likewise ignore
+  non-string entries in the member permission set and fail closed.
 - `sparkcord init --force` now keeps every existing file instead of
   overwriting it with the template. `--force` only bypasses the refusal on an
   existing `package.json` (which is updated in place with the `sparkcord`
