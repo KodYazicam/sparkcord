@@ -6,7 +6,16 @@ export type CooldownScope = "user" | "guild";
 export interface CommandOption {
   name: string;
   description: string;
-  type?: "string" | "integer" | "boolean" | "user" | "channel" | "role" | "number";
+  type?:
+    | "string"
+    | "integer"
+    | "boolean"
+    | "user"
+    | "channel"
+    | "role"
+    | "mentionable"
+    | "number"
+    | "attachment";
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
   /** Open Discord's autocomplete picker for this option; handled by `onAutocomplete`. */

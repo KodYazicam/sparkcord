@@ -8,7 +8,9 @@ const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
   user: 6,
   channel: 7,
   role: 8,
+  mentionable: 9,
   number: 10,
+  attachment: 11,
 };
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {

@@ -125,7 +125,8 @@ options: [
 
 Then `ctx.options.user` and `ctx.options.reason` are filled for both slash and
 prefix invocations. Supported types: `string` (default), `integer`, `boolean`,
-`user`, `channel`, `role`, `number`. Slash values come from Discord; prefix
+`user`, `channel`, `role`, `mentionable`, `number`, `attachment`. Slash values
+come from Discord; prefix
 arguments are mapped onto the options **in order** and coerced for
 `integer`/`number`/`boolean`, with the raw words kept in `ctx.args`.
 `user`, `channel` and `role` options carry the resolved **ID** (a snowflake

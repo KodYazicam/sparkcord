@@ -9,7 +9,17 @@ export interface ValidationIssue {
 }
 
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
-const OPTION_TYPES = new Set(["string", "integer", "boolean", "user", "channel", "role", "number"]);
+const OPTION_TYPES = new Set([
+  "string",
+  "integer",
+  "boolean",
+  "user",
+  "channel",
+  "role",
+  "mentionable",
+  "number",
+  "attachment",
+]);
 // Discord's application-command limits. Violating any of them makes
 // commands.set() fail with 50035 and silently drops every command, so
 // validate must catch them before the bot starts.
