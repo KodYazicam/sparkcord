@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   listModules,
   loadCommands,
@@ -119,5 +119,64 @@ describe("loadCommands and loadEvents", () => {
     const definition = loaded.definition as CommandDefinition;
     expect(definition.description).toBe("list things");
     expect(definition.options).toEqual([]);
+  });
+});
+
+describe("TypeScript command support detection", () => {
+  const originalExecArgv = process.execArgv;
+  const originalNodeOptions = process.env.NODE_OPTIONS;
+  const originalFeatures = Object.getOwnPropertyDescriptor(process.features, "typescript");
+
+  function stubSupport(mode: string | false, execArgv: string[], nodeOptions?: string): void {
+    Object.defineProperty(process.features, "typescript", { value: mode, configurable: true });
+    process.execArgv = execArgv;
+    if (nodeOptions === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = nodeOptions;
+  }
+
+  afterEach(() => {
+    if (originalFeatures) Object.defineProperty(process.features, "typescript", originalFeatures);
+    process.execArgv = originalExecArgv;
+    if (originalNodeOptions === undefined) delete process.env.NODE_OPTIONS;
+    else process.env.NODE_OPTIONS = originalNodeOptions;
+  });
+
+  const importer = async () => ({
+    default: { name: "ping", description: "pong", run: () => "pong" },
+  });
+
+  function tsCommandDir(): string {
+    const dir = moduleDir();
+    writeFileSync(join(dir, "ping.ts"), "");
+    return dir;
+  }
+
+  it("refuses a TypeScript command when node has no type support", async () => {
+    stubSupport(false, []);
+    await expect(loadCommands(tsCommandDir(), importer)).rejects.toThrow(
+      /Cannot import TypeScript/,
+    );
+  });
+
+  it("does not treat --no-experimental-strip-types as support", async () => {
+    stubSupport(false, ["--no-experimental-strip-types"]);
+    await expect(loadCommands(tsCommandDir(), importer)).rejects.toThrow(
+      /Cannot import TypeScript/,
+    );
+  });
+
+  it("accepts --experimental-transform-types, which also strips types", async () => {
+    stubSupport(false, ["--experimental-transform-types"]);
+    await expect(loadCommands(tsCommandDir(), importer)).resolves.toHaveLength(1);
+  });
+
+  it("honours a loader flag from NODE_OPTIONS", async () => {
+    stubSupport(false, [], "--experimental-strip-types");
+    await expect(loadCommands(tsCommandDir(), importer)).resolves.toHaveLength(1);
+  });
+
+  it("trusts native support reported by process.features", async () => {
+    stubSupport("strip", []);
+    await expect(loadCommands(tsCommandDir(), importer)).resolves.toHaveLength(1);
   });
 });
