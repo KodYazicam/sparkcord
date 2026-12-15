@@ -71,6 +71,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord validate` now reports every command module that fails to load
+  instead of stopping at the first one. `loadCommands()` and `loadEvents()`
+  accept an optional third `onError` callback for callers that want to keep
+  going; the runtime omits it and still fails fast on a broken module.
 - An autocomplete interaction with no registered handler, or one whose
   handler throws, is now acknowledged with an empty choice list. The access
   gate already answered denied members, but a miss or a failing handler left

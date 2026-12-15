@@ -95,32 +95,57 @@ function assertLoadable(file: string): void {
   );
 }
 
-export async function loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedCommand[]> {
+/**
+ * Receives a module that failed to load. Passing one to `loadCommands()` or
+ * `loadEvents()` keeps the loader going instead of rejecting on the first bad
+ * file; the runtime omits it and still fails fast.
+ */
+export type LoadErrorHandler = (file: string, error: unknown) => void;
+
+export async function loadCommands(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: LoadErrorHandler,
+): Promise<LoadedCommand[]> {
   const importFn = importer ?? ((url: string) => import(url));
   const loaded: LoadedCommand[] = [];
   for (const file of listModules(dir)) {
-    assertLoadable(file);
-    const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
-    const definition = unwrapModule<CommandDefinition>(mod);
-    if (!definition?.name || typeof definition.run !== "function") {
-      throw new Error(`Invalid command module: ${file} (need export default { name, description, run })`);
+    try {
+      assertLoadable(file);
+      const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
+      const definition = unwrapModule<CommandDefinition>(mod);
+      if (!definition?.name || typeof definition.run !== "function") {
+        throw new Error(`Invalid command module: ${file} (need export default { name, description, run })`);
+      }
+      loaded.push({ definition, path: file });
+    } catch (error) {
+      if (!onError) throw error;
+      onError(file, error);
     }
-    loaded.push({ definition, path: file });
   }
   return loaded;
 }
 
-export async function loadEvents(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedEvent[]> {
+export async function loadEvents(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: LoadErrorHandler,
+): Promise<LoadedEvent[]> {
   const importFn = importer ?? ((url: string) => import(url));
   const loaded: LoadedEvent[] = [];
   for (const file of listModules(dir)) {
-    assertLoadable(file);
-    const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
-    const definition = unwrapModule<EventDefinition>(mod);
-    if (!definition?.name || typeof definition.run !== "function") {
-      throw new Error(`Invalid event module: ${file} (need export default { name, run })`);
+    try {
+      assertLoadable(file);
+      const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
+      const definition = unwrapModule<EventDefinition>(mod);
+      if (!definition?.name || typeof definition.run !== "function") {
+        throw new Error(`Invalid event module: ${file} (need export default { name, run })`);
+      }
+      loaded.push({ definition, path: file });
+    } catch (error) {
+      if (!onError) throw error;
+      onError(file, error);
     }
-    loaded.push({ definition, path: file });
   }
   return loaded;
 }

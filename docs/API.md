@@ -173,7 +173,11 @@ cannot be combined with `choices`.
 ### `loadCommands`
 
 ```ts
-loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedCommand[]>
+loadCommands(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: (file: string, error: unknown) => void,
+): Promise<LoadedCommand[]>
 ```
 
 Walks `dir` recursively, imports every `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`
@@ -181,12 +185,18 @@ or `.cts` module (skipping `*.d.ts`, `*.d.mts`, `*.d.cts`, `*.test.*` and
 `*.spec.*`), unwraps `default`, `command` /
 `event`, or a module namespace with `name` and `run`, and rejects with a clear
 error when a module has no `name` or `run`. `importer` is
-the injection point for tests.
+the injection point for tests. Passing `onError` turns a failing module into a
+callback instead of a rejection, so the remaining files still load; the runtime
+omits it and fails fast.
 
 ### `loadEvents`
 
 ```ts
-loadEvents(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedEvent[]>
+loadEvents(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: (file: string, error: unknown) => void,
+): Promise<LoadedEvent[]>
 ```
 
 Same as [`loadCommands`](#loadcommands) for event modules: each file must
@@ -597,7 +607,8 @@ validateCommands(dir: string, importer?: (url: string) => Promise<unknown>): Pro
 
 Loads a commands directory exactly like `SparkBot.load()` would, validates every
 definition, and registers them to find duplicate names and aliases. A load
-failure becomes one issue instead of a rejection.
+failure becomes one issue instead of a rejection, and every remaining module is
+still checked.
 
 ### `ValidationIssue` **type**
 

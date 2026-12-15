@@ -37,4 +37,21 @@ describe("validate module errors", () => {
     writeFileSync(join(dir, "boom.js"), "throw null;\n");
     await expect(validateDir(dir, dir)).resolves.toBe(1);
   });
+
+  it("reports a load failure and still validates the other command modules", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-validate-continue-"));
+    writeFileSync(join(dir, "boom.js"), "throw null;\n");
+    writeFileSync(
+      join(dir, "bad-name.js"),
+      'export default { name: "Bad Name", description: "", run() {} };\n',
+    );
+
+    const { issues, commands } = await validateCommands(dir);
+
+    expect(commands).toBe(1);
+    expect(issues.some((issue) => issue.path.endsWith("boom.js") && issue.message === "null")).toBe(true);
+    expect(
+      issues.some((issue) => issue.path.endsWith("bad-name.js") && /name must be/.test(issue.message)),
+    ).toBe(true);
+  });
 });
