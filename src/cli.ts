@@ -19,6 +19,8 @@ Usage:
   node dist/cli.js --help
   node dist/cli.js --version
 
+-h/--help and -v/--version are also accepted after a subcommand.
+
 The library itself runs on Node 20+ with compiled .js command files.
 The starter uses --experimental-strip-types, so it needs Node 22.6+.
 
