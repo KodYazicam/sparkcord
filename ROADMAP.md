@@ -12,7 +12,7 @@
 ## Next
 
 - [ ] Publish `sparkcord` to npm
-- [ ] End-to-end test against a mocked gateway
+- [x] End-to-end test against a mocked gateway
 - [x] More permission helpers
 - [ ] Documentation site
 
