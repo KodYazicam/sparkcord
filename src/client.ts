@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { CommandRegistry } from "./handlers/registry.js";
 import { loadCommands, loadEvents } from "./loaders/files.js";
 import { checkCommandAccess } from "./utils/permissions.js";
@@ -38,6 +39,18 @@ export class SparkBot {
   }
 
   async load(): Promise<this> {
+    // A missing or non-directory commandsDir used to load zero commands and
+    // then bulk-overwrite Discord's command list with an empty payload on
+    // ready. `validate` already reports this as an error; the runtime must too.
+    let isDirectory = false;
+    try {
+      isDirectory = statSync(this.options.commandsDir).isDirectory();
+    } catch {
+      // Fall through to the same error as a path that exists but is a file.
+    }
+    if (!isDirectory) {
+      throw new Error(`commandsDir is not a directory: ${this.options.commandsDir}`);
+    }
     const cmds = await loadCommands(this.options.commandsDir);
     for (const cmd of cmds) this.commands.register(cmd);
     if (this.options.eventsDir) {
@@ -132,7 +145,10 @@ export class SparkBot {
     // Discord sends these interactions before any reply, so a denied member must
     // neither run the handler nor receive its suggestions.
     if (kind === "autocomplete") {
-      const loaded = ix.commandName ? this.commands.resolve(ix.commandName) : undefined;
+      // commandName comes from an untyped payload: only a string can be looked
+      // up, and a truthy number/object used to reach `name.toLowerCase()`.
+      const name = ix.commandName;
+      const loaded = typeof name === "string" && name ? this.commands.resolve(name) : undefined;
       if (loaded) {
         const denied = checkCommandAccess(
           loaded.definition,
@@ -171,8 +187,9 @@ export class SparkBot {
     if (typeof ix.isChatInputCommand === "function" && !ix.isChatInputCommand()) {
       return { ok: false, reason: "not-slash" };
     }
-    if (!ix.commandName) return { ok: false, reason: "not-slash" };
-    return this.invoke(ix.commandName, {
+    const commandName = typeof ix.commandName === "string" ? ix.commandName : "";
+    if (!commandName) return { ok: false, reason: "not-slash" };
+    return this.invoke(commandName, {
       userId: ix.user?.id ?? "",
       guildId: ix.guildId ?? null,
       inGuild: Boolean(ix.guildId),
