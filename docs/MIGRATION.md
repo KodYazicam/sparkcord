@@ -269,7 +269,8 @@ client.once(Events.ClientReady, (client) => console.log(`ready as ${client.user.
 
 ```js
 export default {
-  name: "ready",
+  // discord.js 14.16+ emits clientReady; `ready` is deprecated and removed in v15.
+  name: "clientReady",
   once: true,
   run({ client }) {
     console.log(`ready as ${client.user.tag}`);

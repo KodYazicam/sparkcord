@@ -69,6 +69,12 @@ export interface SparkOptions {
   autoRegister?: boolean;
   denyReplies?: boolean;
   componentsDir?: string;
+  /**
+   * Client event that signals readiness. Defaults to `"clientReady"`, the name
+   * discord.js 14.16+ emits; `"ready"` is the deprecated pre-14.16 event and was
+   * removed in discord.js 15.
+   */
+  readyEvent?: "clientReady" | "ready";
 }
 
 export interface SparkClientLike {
