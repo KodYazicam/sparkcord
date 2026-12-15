@@ -36,6 +36,9 @@ function walk(dir: string, out: string[], seen: Set<string>): void {
   }
   for (const name of entries) {
     if (name.startsWith(".")) continue;
+    // A commandsDir pointed at a project root (or a symlink into the install)
+    // would otherwise import every dependency as a command and fail to start.
+    if (name === "node_modules") continue;
     const abs = join(dir, name);
     // A broken symlink or an entry removed between readdir and stat must not
     // abort the whole command load.

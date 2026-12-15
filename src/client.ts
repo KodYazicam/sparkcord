@@ -5,6 +5,7 @@ import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import { parsePrefixArgs, toSlashPayload, optionsFromPrefix, optionsFromSlash, replyTo } from "./utils/slash.js";
 import { InteractionRouter, interactionKind } from "./utils/interactions.js";
+import { validateDefinition } from "./validate.js";
 import type {
   LoadedEvent,
   SparkClientLike,
@@ -54,13 +55,47 @@ export class SparkBot {
     const cmds = await loadCommands(this.options.commandsDir);
     for (const cmd of cmds) this.commands.register(cmd);
     if (this.options.eventsDir) {
+      // Same reasoning as commandsDir: a typo'd path used to load zero events
+      // and leave the bot silently without its event handlers.
+      let eventsIsDirectory = false;
+      try {
+        eventsIsDirectory = statSync(this.options.eventsDir).isDirectory();
+      } catch {
+        // Fall through to the same error as a path that exists but is a file.
+      }
+      if (!eventsIsDirectory) {
+        throw new Error(`eventsDir is not a directory: ${this.options.eventsDir}`);
+      }
       this.events = await loadEvents(this.options.eventsDir);
     }
     return this;
   }
 
   slashPayload(): Record<string, unknown>[] {
-    return this.commands.slashable().map(toSlashPayload);
+    const payload: Record<string, unknown>[] = [];
+    for (const loaded of this.commands.all()) {
+      if ((loaded.definition.kind ?? "both") === "prefix") continue;
+      // Discord validates the bulk payload as a whole: one malformed command
+      // (an uppercase name, an unknown option type, a typo'd permission) makes
+      // commands.set() fail with 50035 and leaves the bot with zero slash
+      // commands. Report the bad file and keep the valid ones.
+      try {
+        const issues = validateDefinition(loaded.definition, loaded.path);
+        if (issues.length) {
+          console.error(
+            `[sparkcord] skipping slash command ${loaded.path}: ${issues.map((issue) => issue.message).join("; ")}`,
+          );
+          continue;
+        }
+        payload.push(toSlashPayload(loaded.definition));
+      } catch (error) {
+        console.error(
+          `[sparkcord] skipping slash command ${loaded.path}:`,
+          (error as Error | null | undefined)?.message ?? error,
+        );
+      }
+    }
+    return payload;
   }
 
   async registerSlash(client: SparkClientLike = this.options.client as SparkClientLike): Promise<void> {
@@ -269,6 +304,12 @@ export class SparkBot {
     const loaded =
       ctx.kind === "prefix" ? this.commands.prefixable(name) : this.commands.resolve(name);
     if (!loaded) return { ok: false, reason: "unknown" };
+    // Mirror prefixable(): a prefix-only command must not run from a slash
+    // interaction (for example a stale command still registered in Discord
+    // while autoRegister is off).
+    if (ctx.kind === "slash" && (loaded.definition.kind ?? "both") === "prefix") {
+      return { ok: false, reason: "unknown" };
+    }
     const denied = checkCommandAccess(loaded.definition, ctx, this.options.owners ?? []);
     if (denied) {
       if (this.options.denyReplies !== false) await replyTo(ctx.raw, denied, { ephemeral: true });
