@@ -31,6 +31,7 @@ function autocompleteInteraction(options: {
   userId?: string;
   guildId?: string | null;
   permissions?: string[];
+  respond?: (choices: unknown[]) => unknown;
 }): unknown {
   return {
     isAutocomplete: () => true,
@@ -39,6 +40,7 @@ function autocompleteInteraction(options: {
     guildId: options.guildId === undefined ? "333333333333333333" : options.guildId,
     member: { permissions: { toArray: () => options.permissions ?? [] } },
     options: { getFocused: () => "le" },
+    respond: options.respond,
   };
 }
 
@@ -123,6 +125,48 @@ describe("autocomplete access checks", () => {
 
     expect(result.ok).toBe(true);
     expect(calls()).toBe(1);
+  });
+
+  it("acknowledges a denied autocomplete with an empty choice list", async () => {
+    const { bot, calls } = makeBot({
+      name: "secret",
+      description: "owner only",
+      ownerOnly: true,
+      run: () => "ok",
+    });
+    const responses: unknown[][] = [];
+
+    const result = await bot.handleInteraction(
+      autocompleteInteraction({
+        commandName: "secret",
+        respond: (choices) => responses.push(choices),
+      }),
+    );
+
+    expect(result.ok).toBe(false);
+    expect(calls()).toBe(0);
+    expect(responses).toEqual([[]]);
+  });
+
+  it("keeps a denial result when acknowledging the autocomplete fails", async () => {
+    const { bot, calls } = makeBot({
+      name: "secret",
+      description: "owner only",
+      ownerOnly: true,
+      run: () => "ok",
+    });
+
+    const result = await bot.handleInteraction(
+      autocompleteInteraction({
+        commandName: "secret",
+        respond: () => {
+          throw new Error("interaction expired");
+        },
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "This command is owner-only." });
+    expect(calls()).toBe(0);
   });
 
   it("runs an autocomplete handler for a command with no restrictions", async () => {
