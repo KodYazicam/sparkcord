@@ -75,11 +75,17 @@ export interface SparkClientLike {
   user?: { id: string; tag: string } | null;
   on: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
   once: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
+  // discord.js types Client#application as ClientApplication | null until the
+  // client is ready, so a real Client only satisfies this shape when the
+  // nullish case is accepted too. registerSlash() guards it at runtime.
   application?: {
     commands: {
-      set: (data: unknown, guildId?: string) => Promise<unknown>;
+      // Method syntax keeps the parameter check bivariant: discord.js overloads
+      // set() with ApplicationCommandDataResolvable[], which is narrower than
+      // `unknown` under strictFunctionTypes on a function-valued property.
+      set(data: unknown, guildId?: string): Promise<unknown>;
     };
-  };
+  } | null;
 }
 
 export interface CooldownRecord {
