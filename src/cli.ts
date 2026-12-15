@@ -154,6 +154,13 @@ export function run(argv: string[], cwd = process.cwd()): number {
     console.log(help());
     return 0;
   }
+  // Version is documented next to --help as accepted after a subcommand, but
+  // only argv[0] was checked: `init -v` fell through and scaffolded into the
+  // current directory, and `validate -v` ran the linter instead.
+  if (argv.includes("--version") || argv.includes("-v")) {
+    console.log(packageVersion());
+    return 0;
+  }
   if (cmd === "validate") {
     const requested = argv.find((a, i) => i >= 1 && !a.startsWith("-"));
     void validateDir(requested, cwd).then((code) => {
