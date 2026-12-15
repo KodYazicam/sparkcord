@@ -29,7 +29,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Rejects when `commandsDir` is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet. |
-| `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `ready`. Returns `this`. Attaching the same client twice is a no-op. |
+| `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `ready`. Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
 | `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
