@@ -71,6 +71,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `SparkBot.load()` now fails with `commandsDir is not a directory: <path>`
+  when the commands path is missing or is a file. It used to load zero
+  commands, and the `ready` handler then bulk-overwrote Discord's command list
+  with an empty payload, deleting every registered command. `validate` already
+  reported this error.
+- `handleInteraction()` no longer throws from `name.toLowerCase()` when the
+  interaction's `commandName` is a truthy non-string (a number or an object).
+  The autocomplete gate only looks up a string name, and the slash path returns
+  `{ ok: false, reason: "not-slash" }` like any other payload without a name.
 - A denied autocomplete interaction is now acknowledged with an empty choice
   list. The access gate already kept the handler from running, but Discord kept
   waiting for a response until the interaction timed out. A failing
