@@ -6,7 +6,7 @@ import { SparkBot, createSparkBot } from "../src/client.js";
 import { loadCommands } from "../src/loaders/files.js";
 import { validateCommands } from "../src/validate.js";
 import { InteractionRouter } from "../src/utils/interactions.js";
-import type { CommandDefinition } from "../src/types.js";
+import type { CommandDefinition, SparkClientLike } from "../src/types.js";
 
 const commandsDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-hardening-"));
 
@@ -130,6 +130,63 @@ describe("validate directory hardening", () => {
     expect(commands).toBe(0);
     expect(issues).toHaveLength(1);
     expect(issues[0].message).toMatch(/commandsDir is not a directory/);
+  });
+});
+
+describe("client attach bookkeeping", () => {
+  function readyClient() {
+    const listeners: Record<string, Array<(...args: unknown[]) => unknown>> = {};
+    const sets: unknown[] = [];
+    const client: SparkClientLike = {
+      user: { id: "1", tag: "bot#0000" },
+      on: (event, listener) => {
+        (listeners[event] ??= []).push(listener);
+        return client;
+      },
+      once: (event, listener) => {
+        (listeners[event] ??= []).push(listener);
+        return client;
+      },
+      application: {
+        commands: {
+          set: async () => {
+            sets.push("set");
+            return [];
+          },
+        },
+      },
+    };
+    return { client, listeners, sets };
+  }
+
+  it("registers each attached client exactly once", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const first = readyClient();
+    const second = readyClient();
+
+    bot.attach(first.client);
+    bot.attach(second.client);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(first.sets).toHaveLength(1);
+    expect(second.sets).toHaveLength(1);
+  });
+
+  it("does not register again when the ready event follows an immediate registration", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const { client, listeners, sets } = readyClient();
+
+    bot.attach(client);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(sets).toHaveLength(1);
+
+    // discord.js may emit ready after client.user was already set.
+    for (const listener of listeners.ready ?? []) await listener();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sets).toHaveLength(1);
   });
 });
 

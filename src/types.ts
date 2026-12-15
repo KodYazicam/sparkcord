@@ -73,6 +73,8 @@ export interface SparkOptions {
 
 export interface SparkClientLike {
   user?: { id: string; tag: string } | null;
+  /** discord.js exposes this; when present it is a better readiness test than `user`. */
+  isReady?: () => boolean;
   on: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
   once: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
   // discord.js types Client#application as ClientApplication | null until the
