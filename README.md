@@ -151,11 +151,11 @@ await client.login(process.env.DISCORD_TOKEN);
 
 If the client is already `ready` when you call `attach`, slash commands register immediately (no missed `ready` event). A second `attach` on the same client is a no-op. `application.commands.set()` **replaces** the command list for that scope — if you mix sparkcord with another framework, set `autoRegister: false` and merge payloads yourself.
 
-On Node 20, command files must be `.js` (or you must run with a TypeScript loader). Pointing `commandsDir` at `.ts` files throws a clear error instead of `ERR_UNKNOWN_FILE_EXTENSION`.
+On Node 20, command files must be `.js` (or you must run with a TypeScript loader). Pointing `commandsDir` at TypeScript files (`.ts`, `.mts`, `.cts`) throws a clear error instead of `ERR_UNKNOWN_FILE_EXTENSION`.
 
 ## Command modules
 
-One command per file: a default export, a `command` named export, or a module namespace with `name` and `run`. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, the matching `*.spec.*` forms, and `*.d.ts`. A command named `latest.js` or `contest.js` still loads.
+One command per file: a default export, a `command` named export, or a module namespace with `name` and `run`. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, `*.test.mts`, `*.test.cts`, the matching `*.spec.*` forms, and `*.d.ts` / `*.d.mts` / `*.d.cts`. A command named `latest.js` or `contest.js` still loads.
 
 ```ts
 import type { CommandDefinition } from "sparkcord";
@@ -349,7 +349,7 @@ If prefix commands silently do nothing, Message Content is off in the portal.
 | `Duplicate command` | Two files export the same `name`. |
 | Starter fails on Node 20 | Use Node 22.6+ or add `tsx` yourself. Library still supports 20 with `.js` files. |
 | `Cannot import TypeScript command` | Compile, or run with `--experimental-strip-types`. |
-| `commandsDir` empty | Path must exist and contain `.ts`/`.js`/`.mjs`/`.cjs` files with `name` + `run`; a missing directory fails `load()` instead of registering an empty command list. |
+| `commandsDir` empty | Path must exist and contain `.ts`/`.mts`/`.cts`/`.js`/`.mjs`/`.cjs` files with `name` + `run`; a missing directory fails `load()` instead of registering an empty command list. |
 | `refusing to overwrite` | Directory already has `package.json`. Pass `--force` or pick another dir. |
 | Command fails, logs empty | Failed commands log `[sparkcord] command <name> failed (<kind>):`; update sparkcord if that line is missing. |
 
