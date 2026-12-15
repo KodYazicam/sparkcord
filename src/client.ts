@@ -243,7 +243,11 @@ export class SparkBot {
       };
       try {
         const result = await this.interactions.dispatch(interaction, this);
-        if (!result.ok) await acknowledgeAutocomplete();
+        // A handler may also succeed without answering (it returned suggestions
+        // instead of calling respond()); the picker must still be closed. When
+        // the handler already answered, the second acknowledgement throws and
+        // the helper ignores it, so the result is unchanged either way.
+        await acknowledgeAutocomplete();
         return result;
       } catch (error) {
         const message = (error as Error)?.message || "interaction-error";
