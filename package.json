@@ -32,6 +32,7 @@
   },
   "files": [
     "dist",
+    "scripts",
     "templates",
     "LICENSE",
     "README.md"
@@ -51,7 +52,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
-    "prepare": "npm run build",
+    "prepare": "node ./scripts/prepare.mjs",
     "test": "npm run typecheck && vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck:src",
     "typecheck:src": "tsc -p tsconfig.strict.json --noEmit",
