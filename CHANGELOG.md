@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `attach()` keeps per-client state instead of two global flags: re-attaching
+  the same client no longer duplicates its gateway listeners, every attached
+  client runs its ready handler exactly once, and readiness uses
+  `client.isReady()` when the client exposes it (`client.user` is set slightly
+  before discord.js emits `ready`).
 - A single malformed command no longer disables every slash command.
   `slashPayload()` validates each command, logs the offending file, and keeps
   the valid ones instead of letting Discord reject the whole bulk payload

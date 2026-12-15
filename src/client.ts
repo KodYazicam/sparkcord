@@ -26,8 +26,10 @@ export class SparkBot {
   readonly interactions = new InteractionRouter();
   events: LoadedEvent[] = [];
   ready = false;
-  private attached = false;
-  private registering = false;
+  // Per-client bookkeeping: a WeakSet keeps a client attached exactly once
+  // and lets each client run its ready handler exactly once.
+  private readonly attachedClients = new WeakSet<SparkClientLike>();
+  private readonly readyHandled = new WeakSet<SparkClientLike>();
 
   constructor(options: SparkOptions) {
     this.options = {
@@ -112,14 +114,21 @@ export class SparkBot {
 
   attach(client: SparkClientLike = this.options.client as SparkClientLike): this {
     if (!client) throw new Error("No Discord client provided.");
-    if (this.attached && this.options.client === client) return this;
+    // Re-attaching the same client must not duplicate every gateway listener;
+    // a different client keeps its own state instead of sharing one flag.
+    if (this.attachedClients.has(client)) {
+      this.options.client = client;
+      return this;
+    }
+    this.attachedClients.add(client);
     this.options.client = client;
-    this.attached = true;
     const onReady = async () => {
       this.ready = true;
       if (this.options.autoRegister === false) return;
-      if (this.registering) return;
-      this.registering = true;
+      // discord.js sets client.user before it emits ready, so both this call
+      // and the ready event can reach here. Register once per client.
+      if (this.readyHandled.has(client)) return;
+      this.readyHandled.add(client);
       try {
         // Discord's bulk overwrite replaces the whole command list, so an
         // empty payload deletes every registered command. An empty commands
@@ -132,12 +141,14 @@ export class SparkBot {
         await this.registerSlash(client);
       } catch (error) {
         console.error("[sparkcord] slash registration failed:", (error as Error).message);
-      } finally {
-        this.registering = false;
       }
     };
     client.once("ready", onReady);
-    if (client.user) void onReady();
+    // Prefer discord.js's own readiness test: `user` is set slightly before
+    // the ready event, while isReady() is exact.
+    const alreadyReady =
+      typeof client.isReady === "function" ? client.isReady() : Boolean(client.user);
+    if (alreadyReady) void onReady();
     const reportFailure = (label: string) => (error: unknown) => {
       console.error(`[sparkcord] ${label} failed:`, error);
     };
