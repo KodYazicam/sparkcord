@@ -1,3 +1,4 @@
+import { statSync } from "node:fs";
 import { loadCommands } from "./loaders/files.js";
 import { CommandRegistry } from "./handlers/registry.js";
 import { isKnownPermission } from "./utils/discord-permissions.js";
@@ -325,6 +326,17 @@ export async function validateCommands(
   importer?: (url: string) => Promise<unknown>,
 ): Promise<ValidateResult> {
   const issues: ValidationIssue[] = [];
+  // A typo'd path used to walk nothing and report "0 command(s) OK", while
+  // SparkBot.load() rejects it. Match the runtime.
+  let isDirectory = false;
+  try {
+    isDirectory = statSync(dir).isDirectory();
+  } catch {
+    // Report the same message for a missing path and a path that is a file.
+  }
+  if (!isDirectory) {
+    return { issues: [{ path: dir, message: `commandsDir is not a directory: ${dir}` }], commands: 0 };
+  }
   let loaded;
   try {
     // Collect a failing module as one issue and keep loading the rest: a
