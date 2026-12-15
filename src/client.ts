@@ -86,6 +86,14 @@ export class SparkBot {
       if (this.registering) return;
       this.registering = true;
       try {
+        // Discord's bulk overwrite replaces the whole command list, so an
+        // empty payload deletes every registered command. An empty commands
+        // dir (or a bot with only prefix commands) must not wipe them on ready;
+        // registerSlash() stays available for a deliberate clear.
+        if (!this.slashPayload().length) {
+          console.warn("[sparkcord] no slashable commands loaded; skipping slash registration");
+          return;
+        }
         await this.registerSlash(client);
       } catch (error) {
         console.error("[sparkcord] slash registration failed:", (error as Error).message);

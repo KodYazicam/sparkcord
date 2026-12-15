@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Automatic slash registration is skipped (with a warning) when no command is
+  slashable. `commands.set([])` is a bulk overwrite that deletes every command
+  in the scope, so an existing-but-empty commands directory, an unreadable one,
+  or a bot with only prefix commands used to wipe the application's registered
+  commands on `ready`. `registerSlash()` is unchanged for a deliberate clear.
 - `sparkcord init --version` / `-v` (and the same flags after any subcommand)
   now print the package version instead of running the subcommand: `init -v`
   used to scaffold into the current directory even though the CLI help and
