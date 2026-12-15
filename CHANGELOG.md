@@ -51,6 +51,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `attach()` listens for `clientReady` by default. discord.js 14.16 renamed
+  `ready` to `clientReady`, and v15 removed the old name; the deprecated event
+  is still available through the new `readyEvent: "ready"` option. The starter
+  template and the migration guide now use `clientReady` too.
 - The source is now type-checked with the stricter compiler options in
   `tsconfig.strict.json` (`noUncheckedIndexedAccess`,
   `noPropertyAccessFromIndexSignature`, `exactOptionalPropertyTypes`,

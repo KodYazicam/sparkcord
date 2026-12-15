@@ -143,7 +143,11 @@ export class SparkBot {
         console.error("[sparkcord] slash registration failed:", (error as Error).message);
       }
     };
-    client.once("ready", onReady);
+    // discord.js 14.16 renamed `ready` to `clientReady` and discord.js 15
+    // removed the old name. Listening for `ready` still works on 14.x but
+    // triggers its deprecation warning, so default to the current event and
+    // keep `ready` available for older or custom clients.
+    client.once(this.options.readyEvent ?? "clientReady", onReady);
     // Prefer discord.js's own readiness test: `user` is set slightly before
     // the ready event, while isReady() is exact.
     const alreadyReady =

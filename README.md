@@ -141,6 +141,7 @@ const bot = await createSparkBot({
   devGuildId: process.env.DEV_GUILD_ID,
   autoRegister: true,   // set false if you register slash commands yourself
   denyReplies: true,    // ephemeral "owner only" / cooldown messages
+  readyEvent: "clientReady", // or "ready" for legacy clients
 });
 
 bot.attach(client);
@@ -149,7 +150,7 @@ await client.login(process.env.DISCORD_TOKEN);
 
 `commandsDir` / `eventsDir` should be **filesystem paths**, not `file://` URLs. Use `join(dirname(fileURLToPath(import.meta.url)), "commands")` from ESM.
 
-If the client is already `ready` when you call `attach`, slash commands register immediately (no missed `ready` event). A second `attach` on the same client is a no-op. `application.commands.set()` **replaces** the command list for that scope — if you mix sparkcord with another framework, set `autoRegister: false` and merge payloads yourself.
+If the client is already `clientReady` when you call `attach`, slash commands register immediately (no missed ready event). A second `attach` on the same client is a no-op. `application.commands.set()` **replaces** the command list for that scope — if you mix sparkcord with another framework, set `autoRegister: false` and merge payloads yourself.
 
 On Node 20, command files must be `.js` (or you must run with a TypeScript loader). Pointing `commandsDir` at TypeScript files (`.ts`, `.mts`, `.cts`) throws a clear error instead of `ERR_UNKNOWN_FILE_EXTENSION`.
 
@@ -207,7 +208,7 @@ Cooldown keys are `command:userId` by default, or `command:guild:guildId` when a
 
 ```ts
 export default {
-  name: "ready",
+  name: "clientReady",
   once: true,
   run(_ctx, client) {
     console.log(`ready as ${client.user.tag}`);
@@ -293,12 +294,12 @@ from the raw interaction:
 
 ## Slash registration
 
-On `ready` (or immediately if already ready), if `autoRegister` is not `false`, sparkcord calls `application.commands.set(payload, devGuildId?)`.
+On `clientReady` (or immediately if already ready), if `autoRegister` is not `false`, sparkcord calls `application.commands.set(payload, devGuildId?)`.
 
 - With `devGuildId`: guild commands (instant).
 - Without: global commands (can take up to an hour).
 
-Payload is built from `toSlashPayload`. You can also call `bot.registerSlash(client)` yourself after ready.
+Payload is built from `toSlashPayload`. You can also call `bot.registerSlash(client)` yourself after the client is ready.
 
 When a command declares `permissions`, the payload also sets `default_member_permissions` to the OR of those Discord flags. Discord then hides the command from members who cannot use it, while `Administrator` still sees it (matching the runtime check). Commands without `permissions` stay public. An unknown permission name throws during payload build and is reported by `sparkcord validate`, so a typo cannot silently register a gated command as public.
 
