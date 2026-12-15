@@ -46,6 +46,12 @@ const tick = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 1
 describe("attach error containment", () => {
   it("logs a failed slash registration instead of rejecting the ready handler", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir() });
+    // An empty payload is skipped on purpose; register one command so the
+    // failing set() call below is actually reached.
+    bot.commands.register({
+      definition: { name: "ping", description: "pong", run: () => undefined },
+      path: "ping.ts",
+    });
     const { client } = fakeClient({
       application: {
         commands: {

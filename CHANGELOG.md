@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Automatic slash registration is skipped (with a warning) when no command is
+  slashable. `commands.set([])` is a bulk overwrite that deletes every command
+  in the scope, so an existing-but-empty commands directory, an unreadable one,
+  or a bot with only prefix commands used to wipe the application's registered
+  commands on `ready`. `registerSlash()` is unchanged for a deliberate clear.
 - `SparkBot.load()` now fails with `commandsDir is not a directory: <path>`
   when the commands path is missing or is a file. It used to load zero
   commands, and the `ready` handler then bulk-overwrote Discord's command list

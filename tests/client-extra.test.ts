@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Client } from "discord.js";
 import { SparkBot, createSparkBot } from "../src/client.js";
 import type { CommandDefinition, SparkClientLike } from "../src/types.js";
@@ -89,6 +89,40 @@ describe("SparkBot lifecycle", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].guildId).toBe("g1");
     expect(calls[0].payload).toEqual([expect.objectContaining({ name: "ping" })]);
+  });
+
+  it("does not overwrite the command list when nothing is slashable", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({
+      definition: { ...ping, name: "pref", kind: "prefix" },
+      path: "pref.ts",
+    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    let sets = 0;
+    let ready: (() => unknown) | undefined;
+    const client = {
+      user: null,
+      on: () => client,
+      once: (event: string, listener: () => unknown) => {
+        if (event === "ready") ready = listener;
+        return client;
+      },
+      application: {
+        commands: {
+          set: async () => {
+            sets += 1;
+            return [];
+          },
+        },
+      },
+    };
+
+    bot.attach(client);
+    await ready?.();
+
+    // set([]) is a bulk overwrite: it would delete every command in the scope.
+    expect(sets).toBe(0);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("skipping slash registration"));
   });
 
   it("rejects attaching without a client and attaches the same client only once", () => {
