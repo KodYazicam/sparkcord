@@ -379,6 +379,13 @@ describe("prefix parser", () => {
     });
     expect(parsePrefixArgs("hello", "!")).toBeNull();
   });
+
+  it("returns null instead of throwing on non-string input", () => {
+    // Exported to plain JavaScript: startsWith() used to throw on these.
+    expect(parsePrefixArgs(null as never, "!")).toBeNull();
+    expect(parsePrefixArgs(5 as never, "!")).toBeNull();
+    expect(parsePrefixArgs("!ping", Symbol("prefix") as never)).toBeNull();
+  });
 });
 
 describe("reply helper", () => {

@@ -103,6 +103,13 @@ describe("reply and option helpers", () => {
     expect(optionsFromPrefix(["FALSE"], [{ name: "f", description: "f", type: "boolean" }])).toEqual({ f: false });
     expect(optionsFromPrefix(["abc"], {} as never)).toEqual({});
     expect(optionsFromPrefix(["abc"], [null] as never)).toEqual({});
+    // Untyped JS callers: a boolean option used to call toLowerCase() on the
+    // positional value and abort the whole invocation.
+    expect(optionsFromPrefix([5, true] as never, [
+      { name: "n", description: "n", type: "number" },
+      { name: "b", description: "b", type: "boolean" },
+    ])).toEqual({ n: 5, b: true });
+    expect(optionsFromPrefix("not-an-array" as never, [])).toEqual({});
     expect(toSlashPayload({ name: "x", description: "x", options: {} as never, run: () => "ok" }).options).toEqual(
       [],
     );
