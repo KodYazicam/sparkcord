@@ -71,6 +71,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A denied autocomplete interaction is now acknowledged with an empty choice
+  list. The access gate already kept the handler from running, but Discord kept
+  waiting for a response until the interaction timed out. A failing
+  acknowledgement (an expired interaction) still returns the denial result.
 - `parsePrefixArgs()` and `optionsFromPrefix()` now stay total on untyped
   input. A non-string message content or prefix (a malformed gateway payload,
   or a plain-JavaScript `SparkOptions`) returns `null` instead of throwing out
