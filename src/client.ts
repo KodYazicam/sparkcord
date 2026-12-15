@@ -5,7 +5,7 @@ import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import { parsePrefixArgs, toSlashPayload, optionsFromPrefix, optionsFromSlash, replyTo } from "./utils/slash.js";
 import { InteractionRouter, interactionKind } from "./utils/interactions.js";
-import { validateDefinition } from "./validate.js";
+import { MAX_SLASH_COMMANDS, validateDefinition } from "./validate.js";
 import type {
   LoadedEvent,
   SparkClientLike,
@@ -105,6 +105,13 @@ export class SparkBot {
       throw new Error("client.application.commands is not available yet. Wait for ready.");
     }
     const payload = this.slashPayload();
+    // Discord rejects the whole bulk overwrite past the cap, so fail with a
+    // message that names the limit instead of a generic 50035 from the API.
+    if (payload.length > MAX_SLASH_COMMANDS) {
+      throw new Error(
+        `Discord allows at most ${MAX_SLASH_COMMANDS} slash commands per scope, but ${payload.length} are registered; mark some commands kind: "prefix" or remove them`,
+      );
+    }
     if (this.options.devGuildId) {
       await client.application.commands.set(payload, this.options.devGuildId);
     } else {
@@ -140,7 +147,12 @@ export class SparkBot {
         }
         await this.registerSlash(client);
       } catch (error) {
-        console.error("[sparkcord] slash registration failed:", (error as Error).message);
+        // A nullish rejection must not turn this handler into an unhandled
+        // rejection: the async listener has no caller to catch a TypeError.
+        console.error(
+          "[sparkcord] slash registration failed:",
+          (error as Error | null | undefined)?.message ?? error,
+        );
       }
     };
     // discord.js 14.16 renamed `ready` to `clientReady` and discord.js 15
