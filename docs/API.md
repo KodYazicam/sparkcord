@@ -28,7 +28,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
 | `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Rejects when `commandsDir` is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
-| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet. |
+| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when more than 100 slash commands would be sent (Discord's per-scope cap rejects the whole payload). |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
@@ -608,7 +608,8 @@ validateCommands(dir: string, importer?: (url: string) => Promise<unknown>): Pro
 Loads a commands directory exactly like `SparkBot.load()` would, validates every
 definition, and registers them to find duplicate names and aliases. A load
 failure becomes one issue instead of a rejection, and every remaining module is
-still checked.
+still checked. It also reports a directory with more than 100 slashable
+commands, Discord's per-scope cap.
 
 ### `ValidationIssue` **type**
 

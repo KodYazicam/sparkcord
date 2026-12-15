@@ -82,6 +82,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Slash registration and `sparkcord validate` now enforce Discord's cap of 100
+  `CHAT_INPUT` commands per scope. A 101st command used to pass validation and
+  then make the whole bulk overwrite fail, leaving every slash command
+  unregistered; `registerSlash()` now rejects with a message naming the limit
+  and `validate` reports it as an issue.
+- A nullish slash-registration rejection is logged instead of throwing a
+  `TypeError` inside the async ready handler (which surfaced as an unhandled
+  rejection and could terminate the process).
 - `prepare` no longer fails with `tsc: not found` when sparkcord is installed
   from a tarball or another project's `node_modules`: it builds when
   TypeScript is available, keeps the shipped `dist/` when it is not, and only
