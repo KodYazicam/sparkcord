@@ -324,13 +324,17 @@ export async function validateCommands(
   dir: string,
   importer?: (url: string) => Promise<unknown>,
 ): Promise<ValidateResult> {
+  const issues: ValidationIssue[] = [];
   let loaded;
   try {
-    loaded = await loadCommands(dir, importer);
+    // Collect a failing module as one issue and keep loading the rest: a
+    // single syntax error must not hide every other problem in the directory.
+    loaded = await loadCommands(dir, importer, (file, error) => {
+      issues.push({ path: file, message: describeError(error) });
+    });
   } catch (error) {
     return { issues: [{ path: dir, message: describeError(error) }], commands: 0 };
   }
-  const issues: ValidationIssue[] = [];
   for (const command of loaded) {
     // One malformed module must never abort the whole run: report it against
     // its file and keep validating the rest.
