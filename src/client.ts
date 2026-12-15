@@ -125,6 +125,7 @@ export class SparkBot {
       user?: { id: string };
       guildId?: string | null;
       member?: { permissions?: { toArray?: () => string[] } };
+      respond?: (choices: unknown[]) => unknown;
     };
     const kind = interactionKind(interaction);
     // Autocomplete never reaches invoke(), so apply the same command gate here.
@@ -142,7 +143,18 @@ export class SparkBot {
           },
           this.options.owners ?? [],
         );
-        if (denied) return { ok: false, reason: denied };
+        if (denied) {
+          // Discord waits for a response to every autocomplete interaction.
+          // The handler must not run for a denied member, so close the picker
+          // with an empty list instead of leaving it pending until it times out.
+          try {
+            await ix.respond?.([]);
+          } catch {
+            // An expired or already-acknowledged interaction must not turn a
+            // permission denial into a thrown router error.
+          }
+          return { ok: false, reason: denied };
+        }
       }
     }
     if (kind === "button" || kind === "select" || kind === "modal" || kind === "autocomplete") {
