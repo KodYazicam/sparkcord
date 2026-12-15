@@ -71,6 +71,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init --version` / `-v` (and the same flags after any subcommand)
+  now print the package version instead of running the subcommand: `init -v`
+  used to scaffold into the current directory even though the CLI help and
+  README promise the flag is accepted after a subcommand like `--help`.
 - `SparkBot.load()` now fails with `commandsDir is not a directory: <path>`
   when the commands path is missing or is a file. It used to load zero
   commands, and the `ready` handler then bulk-overwrote Discord's command list
