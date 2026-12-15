@@ -71,6 +71,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A single malformed command no longer disables every slash command.
+  `slashPayload()` validates each command, logs the offending file, and keeps
+  the valid ones instead of letting Discord reject the whole bulk payload
+  (an uppercase name, an unknown option type, or a typo'd permission used to
+  leave the bot with zero slash commands).
+- A `kind: "prefix"` command can no longer run from a slash interaction
+  (for example a stale command still registered in Discord while
+  `autoRegister` is off); slash routing now mirrors `prefixable()`.
+- The command loader skips `node_modules`, so a `commandsDir` pointed at a
+  project root no longer imports every dependency as a command.
+- `SparkBot.load()` rejects an `eventsDir` that is missing or not a directory,
+  and `validateCommands()` reports a missing commands directory instead of
+  "0 command(s) OK" - both now match the runtime's `commandsDir` check.
+- `InteractionRouter.onAutocomplete()` rejects a non-string command with a
+  clear error instead of failing later with `toLowerCase is not a function`.
 - `sparkcord validate` now reports every command module that fails to load
   instead of stopping at the first one. `loadCommands()` and `loadEvents()`
   accept an optional third `onError` callback for callers that want to keep
