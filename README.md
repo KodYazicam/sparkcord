@@ -122,7 +122,7 @@ npm install ../sparkcord
 npm install github:KodYazicam/sparkcord
 ```
 
-`dist/` is git-ignored, so installs from a git ref or a local path run the package's `prepare` script: npm installs the devDependencies (`typescript`) and compiles `dist/` before your bot starts. That keeps build output out of git at the cost of a few seconds of build time per install. A published npm release will ship a prebuilt tarball instead.
+`dist/` is git-ignored, so installs from a git ref or a local path run the package's `prepare` script. Git installs also get the devDependencies (`typescript`), so `dist/` is compiled before your bot starts. A local `file:` install does not install the dependency's devDependencies: run `npm install` in the sparkcord checkout first. When sparkcord was itself installed from a tarball, its shipped `dist/` is kept instead of rebuilt. That keeps build output out of git at the cost of a few seconds of build time per install. A published npm release will ship a prebuilt tarball instead.
 
 ```ts
 import { Client, GatewayIntentBits } from "discord.js";

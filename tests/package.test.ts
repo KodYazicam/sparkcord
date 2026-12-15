@@ -15,8 +15,10 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
 
 describe("package contract", () => {
   it("declares a prepare build so git dependencies ship dist", () => {
-    expect(pkg.scripts.prepare).toBeDefined();
-    expect(pkg.scripts.prepare).toContain("build");
+    expect(pkg.scripts.prepare).toBe("node ./scripts/prepare.mjs");
+    // A tarball installed as another project's file: dependency runs prepare
+    // again, so the script itself must be part of the packed files.
+    expect(pkg.files).toContain("scripts");
     expect(pkg.files).toContain("dist");
     expect(pkg.main).toBe("./dist/index.js");
     expect(pkg.types).toBe("./dist/index.d.ts");
