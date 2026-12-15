@@ -44,6 +44,15 @@ describe("CLI entry detection", () => {
     }
   });
 
+  it("compares resolved paths when neither path exists yet", () => {
+    // canonicalPath() falls back to resolve() when realpath() cannot read the
+    // path (e.g. the entry was removed after startup); both sides must still
+    // compare equal for the same missing file.
+    const missing = join(tmpdir(), `sparkcord-missing-${process.pid}-${Date.now()}`, "cli.mjs");
+    process.argv[1] = missing;
+    expect(invokedDirectly(pathToFileURL(missing).href)).toBe(true);
+  });
+
   it("still rejects a different entry file", () => {
     const dir = tempDir();
     try {
