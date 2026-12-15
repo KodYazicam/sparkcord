@@ -71,6 +71,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `parsePrefixArgs()` and `optionsFromPrefix()` now stay total on untyped
+  input. A non-string message content or prefix (a malformed gateway payload,
+  or a plain-JavaScript `SparkOptions`) returns `null` instead of throwing out
+  of `handleMessage()`, and a non-string positional argument no longer breaks
+  boolean option coercion with `toLowerCase is not a function`.
 - `renderHelp()` no longer throws when `prefix` is not a string: a Symbol or an
   object with a throwing `toString` used to abort the whole render inside the
   header template literal. Only a real string is interpolated now, matching how

@@ -53,6 +53,11 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
 }
 
 export function parsePrefixArgs(content: string, prefix: string): { name: string; args: string[] } | null {
+  // Both arguments reach this helper from untyped callers: a raw gateway
+  // payload can carry non-string content, and SparkOptions is plain
+  // JavaScript. startsWith() throws on a number or a Symbol, which used to
+  // escape handleMessage() despite its `unknown` contract.
+  if (typeof content !== "string" || typeof prefix !== "string") return null;
   if (!content.startsWith(prefix)) return null;
   const body = content.slice(prefix.length).trim();
   if (!body) return null;
@@ -82,11 +87,15 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
   const out: Record<string, unknown> = {};
   // Same reasoning as toSlashPayload: keep the helper total for callers that
   // pass an untyped .js definition instead of a validated one.
-  if (!Array.isArray(spec)) return out;
+  if (!Array.isArray(args) || !Array.isArray(spec)) return out;
   spec.forEach((option, index) => {
     if (!option || typeof option !== "object") return;
-    const raw = args[index];
-    if (raw === undefined) return;
+    const value: unknown = args[index];
+    if (value === undefined) return;
+    // Positional args are typed string[], but the helper is exported to plain
+    // JavaScript: boolean coercion used to call toLowerCase() on a number and
+    // abort the whole invocation. String() covers every primitive.
+    const raw = typeof value === "string" ? value : String(value);
     if (option.type === "integer" || option.type === "number") {
       const n = Number(raw);
       out[option.name] = Number.isFinite(n) ? n : raw;
