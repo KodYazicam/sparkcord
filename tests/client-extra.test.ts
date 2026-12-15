@@ -2,8 +2,15 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import type { Client } from "discord.js";
 import { SparkBot, createSparkBot } from "../src/client.js";
-import type { CommandDefinition } from "../src/types.js";
+import type { CommandDefinition, SparkClientLike } from "../src/types.js";
+
+// Compile-time contract: a real discord.js Client types `application` as
+// `ClientApplication | null`, so SparkClientLike must accept the nullish case
+// or the documented TypeScript example stops compiling under strict mode.
+type AssertTrue<T extends true> = T;
+type _ClientSatisfiesSparkClient = AssertTrue<Client extends SparkClientLike ? true : false>;
 
 const commandsDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-client-"));
 
@@ -101,6 +108,10 @@ describe("SparkBot interaction and message routing", () => {
       reason: "not-slash",
     });
     expect(await bot.handleInteraction({})).toEqual({ ok: false, reason: "not-slash" });
+    // Both entry points are public and typed `unknown`: a nullish payload is
+    // not a command, and reading a predicate off it must not throw.
+    expect(await bot.handleInteraction(null)).toEqual({ ok: false, reason: "not-slash" });
+    expect(await bot.handleInteraction(undefined)).toEqual({ ok: false, reason: "not-slash" });
   });
 
   it("dispatches a chat-input interaction to the registered command", async () => {
@@ -131,6 +142,8 @@ describe("SparkBot interaction and message routing", () => {
       ok: false,
       reason: "unknown",
     });
+    expect(await bot.handleMessage(null)).toEqual({ ok: false, reason: "not-command" });
+    expect(await bot.handleMessage(undefined)).toEqual({ ok: false, reason: "not-command" });
   });
 
   it("runs prefix commands but refuses slash-only ones", async () => {

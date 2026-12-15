@@ -114,6 +114,11 @@ export class SparkBot {
   }
 
   async handleInteraction(interaction: unknown): Promise<InvokeResult> {
+    // Public method typed `unknown`: a nullish or primitive payload is simply
+    // not a slash command, not a reason to throw while reading its predicates.
+    if (interaction === null || typeof interaction !== "object") {
+      return { ok: false, reason: "not-slash" };
+    }
     const ix = interaction as {
       isChatInputCommand?: () => boolean;
       commandName?: string;
@@ -167,6 +172,11 @@ export class SparkBot {
   }
 
   async handleMessage(message: unknown): Promise<InvokeResult> {
+    // Same reasoning as handleInteraction(): only a real message object can be
+    // a prefix command, and a malformed payload must not throw here.
+    if (message === null || typeof message !== "object") {
+      return { ok: false, reason: "not-command" };
+    }
     const msg = message as {
       author?: { bot?: boolean; id: string };
       content?: string;
