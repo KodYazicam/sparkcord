@@ -176,8 +176,9 @@ cannot be combined with `choices`.
 loadCommands(dir: string, importer?: (url: string) => Promise<unknown>): Promise<LoadedCommand[]>
 ```
 
-Walks `dir` recursively, imports every `.js`, `.mjs`, `.cjs` or `.ts` module
-(skipping `*.d.ts`, `*.test.*` and `*.spec.*`), unwraps `default`, `command` /
+Walks `dir` recursively, imports every `.js`, `.mjs`, `.cjs`, `.ts`, `.mts`
+or `.cts` module (skipping `*.d.ts`, `*.d.mts`, `*.d.cts`, `*.test.*` and
+`*.spec.*`), unwraps `default`, `command` /
 `event`, or a module namespace with `name` and `run`, and rejects with a clear
 error when a module has no `name` or `run`. `importer` is
 the injection point for tests.
