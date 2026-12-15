@@ -104,7 +104,8 @@ describe("SparkBot lifecycle", () => {
       user: null,
       on: () => client,
       once: (event: string, listener: () => unknown) => {
-        if (event === "ready") ready = listener;
+        // discord.js 14.16+ emits clientReady; `ready` is deprecated.
+        if (event === "clientReady") ready = listener;
         return client;
       },
       application: {
@@ -123,6 +124,63 @@ describe("SparkBot lifecycle", () => {
     // set([]) is a bulk overwrite: it would delete every command in the scope.
     expect(sets).toBe(0);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("skipping slash registration"));
+  });
+
+  it("registers slash commands on clientReady by default", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const registrations: unknown[] = [];
+    let ready: (() => unknown) | undefined;
+    const client = {
+      user: null,
+      on: () => client,
+      once: (event: string, listener: () => unknown) => {
+        if (event === "clientReady") ready = listener;
+        return client;
+      },
+      application: {
+        commands: {
+          set: async (payload: unknown) => {
+            registrations.push(payload);
+            return [];
+          },
+        },
+      },
+    };
+
+    bot.attach(client);
+    expect(ready).toBeDefined();
+    await ready?.();
+
+    expect(registrations).toHaveLength(1);
+  });
+
+  it("can listen for the legacy ready event instead of clientReady", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), readyEvent: "ready" });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    const registrations: unknown[] = [];
+    let ready: (() => unknown) | undefined;
+    const client = {
+      user: null,
+      on: () => client,
+      once: (event: string, listener: () => unknown) => {
+        if (event === "ready") ready = listener;
+        return client;
+      },
+      application: {
+        commands: {
+          set: async (payload: unknown) => {
+            registrations.push(payload);
+            return [];
+          },
+        },
+      },
+    };
+
+    bot.attach(client);
+    await ready?.();
+
+    expect(registrations).toHaveLength(1);
   });
 
   it("rejects attaching without a client and attaches the same client only once", () => {
