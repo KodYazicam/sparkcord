@@ -47,7 +47,8 @@ There is no linter configured, so match the surrounding style.
 - `discord.js` stays a required **peer** dependency. The library must not import
   it at runtime; only types and tests may.
 - Denied commands should reply unless `denyReplies: false`.
-- `init` must not overwrite existing files without `--force`.
+- `init` must not overwrite existing files; `--force` only bypasses the
+  refusal on an existing `package.json`.
 - Command modules are trusted code: never add a path that makes the loader
   import something outside `commandsDir`.
 - Keep the Apache-2.0 license notice intact, and never commit `.env` files,
@@ -72,7 +73,7 @@ For CLI or packaging changes, also run the built entry point:
 
 ```bash
 node dist/cli.js --help
-node dist/cli.js validate src/commands
+node dist/cli.js validate examples/basic-bot/commands
 ```
 
 ## Documentation
