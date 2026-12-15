@@ -182,3 +182,69 @@ describe("autocomplete access checks", () => {
     expect(calls()).toBe(1);
   });
 });
+
+describe("autocomplete acknowledgement", () => {
+  function bareBot(): SparkBot {
+    return new SparkBot({ commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")), autoRegister: false });
+  }
+
+  it("acknowledges a miss with an empty list when no handler is registered", async () => {
+    const responses: unknown[][] = [];
+
+    const result = await bareBot().handleInteraction(
+      autocompleteInteraction({
+        commandName: "unknown",
+        respond: (choices) => responses.push(choices),
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "no-autocomplete" });
+    expect(responses).toEqual([[]]);
+  });
+
+  it("acknowledges with an empty list when the handler throws", async () => {
+    const bot = bareBot();
+    bot.interactions.onAutocomplete({
+      command: "boom",
+      run: () => {
+        throw new Error("boom");
+      },
+    });
+    const responses: unknown[][] = [];
+
+    const result = await bot.handleInteraction(
+      autocompleteInteraction({
+        commandName: "boom",
+        respond: (choices) => responses.push(choices),
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "boom" });
+    expect(responses).toEqual([[]]);
+  });
+
+  it("keeps the failure result when the interaction was already acknowledged", async () => {
+    const bot = bareBot();
+    let calls = 0;
+    bot.interactions.onAutocomplete({
+      command: "late",
+      run: ({ raw }) => {
+        void (raw as { respond: (choices: unknown[]) => unknown }).respond([]);
+        throw new Error("late");
+      },
+    });
+
+    const result = await bot.handleInteraction(
+      autocompleteInteraction({
+        commandName: "late",
+        respond: () => {
+          calls += 1;
+          if (calls > 1) throw new Error("already acknowledged");
+        },
+      }),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "late" });
+    expect(calls).toBe(2);
+  });
+});
