@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CommandRegistry } from "../src/handlers/registry.js";
 import { defaultMemberPermissions } from "../src/utils/discord-permissions.js";
-import { checkCommandAccess, hasAllPermissions, hasAnyPermission } from "../src/utils/permissions.js";
+import { checkCommandAccess, hasAllPermissions, hasAnyPermission, hasPermission, isAdministrator } from "../src/utils/permissions.js";
 import { toSlashPayload } from "../src/utils/slash.js";
 import type { CommandDefinition } from "../src/types.js";
 
@@ -58,6 +58,34 @@ describe("hasAnyPermission / hasAllPermissions", () => {
       expect(hasAnyPermission(context(member), value)).toBe(false);
       expect(hasAllPermissions(context(member), value)).toBe(false);
     }
+  });
+});
+
+describe("malformed member permission set", () => {
+  it("fails closed instead of throwing when the set is not iterable", () => {
+    // Downstream code builds these sets by hand: a raw number, a plain object
+    // or a boolean used to crash isAdministrator()/hasPermission() with
+    // "permissions is not iterable" instead of denying the check.
+    for (const malformed of [5, {}, true]) {
+      const value = malformed as unknown as Set<string>;
+      expect(isAdministrator(value)).toBe(false);
+      expect(hasPermission({ inGuild: true, memberPermissions: value }, "BanMembers")).toBe(false);
+      expect(hasAnyPermission({ inGuild: true, memberPermissions: value }, ["BanMembers"])).toBe(false);
+      expect(hasAllPermissions({ inGuild: true, memberPermissions: value }, ["BanMembers"])).toBe(false);
+    }
+    // A bare string is not a set of names: iterating it would compare single
+    // characters, so "Administrator" must not grant anything either.
+    const text = "Administrator" as unknown as Set<string>;
+    expect(isAdministrator(text)).toBe(false);
+    expect(hasPermission({ inGuild: true, memberPermissions: text }, "BanMembers")).toBe(false);
+  });
+
+  it("still accepts arrays and other iterables of names", () => {
+    const asArray = ["Administrator"] as unknown as Set<string>;
+    expect(isAdministrator(asArray)).toBe(true);
+    expect(
+      hasPermission({ inGuild: true, memberPermissions: new Set(["BanMembers"]) }, "BanMembers"),
+    ).toBe(true);
   });
 });
 

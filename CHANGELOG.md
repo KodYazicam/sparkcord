@@ -4,6 +4,20 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- The permission helpers (`isAdministrator`, `hasPermission`,
+  `hasAnyPermission`, `hasAllPermissions`) fail closed for a malformed member
+  permission set (a number, a plain object, a bare string) instead of throwing
+  `permissions is not iterable`.
+- `optionsFromPrefix()` keeps positional mapping aligned when a command
+  declares an option entry without a usable name: the entry is skipped without
+  consuming an argument, so the options after it receive the words the member
+  actually typed and a required option is no longer reported missing when it
+  was provided.
+
 ## [1.2.2] - 2026-12-16
 
 A hardening release for the definition pipeline and startup. `validate` now
@@ -32,11 +46,6 @@ Related: [#169 - fix(validate): guard cyclic and deeply nested option trees](htt
 
 ### Fixed
 
-- `optionsFromPrefix()` keeps positional mapping aligned when a command
-  declares an option entry without a usable name: the entry is skipped without
-  consuming an argument, so the options after it receive the words the member
-  actually typed and a required option is no longer reported missing when it
-  was provided.
 - A cyclic or absurdly deep `options` tree in a command definition is now
   reported by `validate` (and rejected by `toSlashPayload` with a clear
   `TypeError`) instead of overflowing the stack and aborting the run.
