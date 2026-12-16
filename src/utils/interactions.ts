@@ -111,6 +111,8 @@ export interface HandlerContextBase {
   /** Guild the interaction came from, or null in DMs. */
   guildId: string | null;
   inGuild: boolean;
+  /** Channel the interaction happened in, or null when the payload has none. */
+  channelId: string | null;
   /** Permission names of the member, already including channel overwrites. */
   memberPermissions: Set<string>;
   /** Id of the member who triggered the interaction, or null when absent. */
@@ -120,10 +122,17 @@ export interface HandlerContextBase {
 /** Fields read off an interaction payload, tolerating mocks and malformed data. */
 function handlerContextOf(raw: unknown): HandlerContextBase {
   if (raw === null || typeof raw !== "object") {
-    return { guildId: null, inGuild: false, memberPermissions: new Set(), userId: null };
+    return {
+      guildId: null,
+      inGuild: false,
+      channelId: null,
+      memberPermissions: new Set(),
+      userId: null,
+    };
   }
   const ix = raw as {
     guildId?: unknown;
+    channelId?: unknown;
     user?: { id?: unknown } | null;
     memberPermissions?: { toArray?: () => string[] } | null;
     member?: { permissions?: { toArray?: () => string[] } };
@@ -135,6 +144,7 @@ function handlerContextOf(raw: unknown): HandlerContextBase {
   return {
     guildId,
     inGuild: guildId !== null,
+    channelId: typeof ix.channelId === "string" && ix.channelId ? ix.channelId : null,
     memberPermissions: memberPermissionsOf(ix),
     userId: typeof ix.user?.id === "string" && ix.user.id ? ix.user.id : null,
   };

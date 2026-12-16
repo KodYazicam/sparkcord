@@ -81,8 +81,8 @@ export class CommandRegistry {
       throw new Error(`Invalid cooldown for ${name}: expected a positive number of seconds`);
     }
     const cooldownScope: unknown = command.definition.cooldownScope;
-    if (cooldownScope !== undefined && cooldownScope !== "user" && cooldownScope !== "guild") {
-      throw new Error(`Invalid cooldownScope for ${name}: expected "user" or "guild"`);
+    if (cooldownScope !== undefined && cooldownScope !== "user" && cooldownScope !== "guild" && cooldownScope !== "channel") {
+      throw new Error(`Invalid cooldownScope for ${name}: expected "user", "guild", or "channel"`);
     }
     // Collect and validate every alias before writing anything, so a rejected
     // registration leaves neither the command nor a partial alias set behind.

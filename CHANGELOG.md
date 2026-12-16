@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Channel-scoped command cooldowns: `cooldownScope: "channel"` shares one
+  window between everyone using a channel (`command:channel:channelId`, type
+  prefixed for context menu commands), falling back to the user bucket when
+  the channel id is missing. `cooldownKey()` takes the channel id as a
+  trailing argument, and `CommandContext.channelId` / the handler contexts'
+  `channelId` expose the channel of the invocation (from a message or an
+  interaction, `null` when absent).
 - Option value/length bounds: `CommandOption` gains `minValue`, `maxValue`
   (for `integer`/`number`), `minLength` and `maxLength` (for `string`).
   `toSlashPayload()` sends them as Discord's `min_value`, `max_value`,
