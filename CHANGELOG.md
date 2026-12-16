@@ -11,6 +11,10 @@ All notable changes to this project are documented here. The format follows
 - A cyclic or absurdly deep `options` tree in a command definition is now
   reported by `validate` (and rejected by `toSlashPayload` with a clear
   `TypeError`) instead of overflowing the stack and aborting the run.
+- A nullish entry passed to `CommandRegistry#register()` now fails with the
+  documented "Invalid command name" error instead of a bare `TypeError`.
+- `optionsFromPrefix()` ignores option entries without a usable name instead
+  of storing the argument under the literal key `undefined`.
 
 ## [1.2.1] - 2026-12-16
 
