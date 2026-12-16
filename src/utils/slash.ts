@@ -68,6 +68,55 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   return payload;
 }
 
+/**
+ * Splits a command body into words, honouring quotes.
+ *
+ * `!say "hello world"` yields `["hello", "world"]`, `'single quoted'` works
+ * too, and a backslash escapes the next character inside double quotes.
+ * Unquoted input splits on whitespace exactly as `split(/\s+/)` did, so
+ * existing commands keep their arguments. An unterminated quote keeps what was
+ * read instead of dropping the argument.
+ */
+function splitArgs(body: string): string[] {
+  const out: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | null = null;
+  // An empty quoted argument (`!cmd ""`) must survive as "".
+  let started = false;
+  for (let index = 0; index < body.length; index += 1) {
+    const char = body[index] as string;
+    if (quote) {
+      if (char === "\\" && quote === '"' && index + 1 < body.length) {
+        index += 1;
+        current += body[index];
+        continue;
+      }
+      if (char === quote) {
+        quote = null;
+        continue;
+      }
+      current += char;
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      started = true;
+      continue;
+    }
+    if (/\s/.test(char)) {
+      if (started || current) {
+        out.push(current);
+        current = "";
+        started = false;
+      }
+      continue;
+    }
+    current += char;
+  }
+  if (started || current) out.push(current);
+  return out;
+}
+
 export function parsePrefixArgs(content: string, prefix: string): { name: string; args: string[] } | null {
   // Both arguments reach this helper from untyped callers: a raw gateway
   // payload can carry non-string content, and SparkOptions is plain
@@ -77,7 +126,7 @@ export function parsePrefixArgs(content: string, prefix: string): { name: string
   if (!content.startsWith(prefix)) return null;
   const body = content.slice(prefix.length).trim();
   if (!body) return null;
-  const [name = "", ...args] = body.split(/\s+/);
+  const [name = "", ...args] = splitArgs(body);
   if (!name) return null;
   return { name: name.toLowerCase(), args };
 }
