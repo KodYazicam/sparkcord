@@ -34,6 +34,11 @@
     "dist",
     "scripts",
     "templates",
+    "docs",
+    "assets",
+    "examples",
+    "CONTRIBUTING.md",
+    "SECURITY.md",
     "LICENSE",
     "README.md"
   ],

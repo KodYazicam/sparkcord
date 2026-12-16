@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The packed npm tarball now ships `docs/`, `assets/`, `examples/`,
+  `CONTRIBUTING.md` and `SECURITY.md` next to the existing files, so the
+  relative links in the shipped README resolve from the installed package.
+
 ## [1.2.0] - 2026-12-16
 
 A broad correctness release across options, handlers, localization, help, and
