@@ -114,6 +114,8 @@ Werte für den Options-`type`: `string` (Standard), `integer`, `boolean`, `user`
 
 Prefix-Argumente werden **der Reihe nach** auf `command.options` abgebildet (`!ban 123 spam` → `{ user: "123", reason: "spam" }`). Integer und Booleans werden umgewandelt; überschüssige Wörter bleiben in `ctx.args`. Bei Slash wird `ctx.options` aus `interaction.options.data` gefüllt.
 
+Pflichtoptionen, `choices`-Listen und Zahlen-/Boolean-Typen werden auch bei Prefix-Aufrufen geprüft: eine fehlende Pflichtoption, ein Wert außerhalb der erlaubten Auswahl, eine nicht-numerische Zahl oder ein falsch geschriebenes Subcommand wird mit einer gesammelten Nutzungsmeldung beantwortet und startet **keinen** Cooldown. Mit `denyReplies: false` unterdrückst du die Antwort; der Aufruf liefert trotzdem `{ ok: false, reason: "usage" }`.
+
 ## Kontextmenü-Befehle
 
 Discord kennt außerdem Rechtsklick-Befehle auf einem Mitglied oder einer Nachricht. Setzen Sie `type`, um statt eines Chat-Input-Befehls einen solchen zu registrieren:
