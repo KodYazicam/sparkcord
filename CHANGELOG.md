@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-16
+
+A broad correctness release across options, handlers, localization, help, and
+validation, with no breaking API changes.
+
 ### Added
 
 - Channel option types: `CommandOption.channelTypes` on a `channel` option
@@ -14,10 +19,22 @@ All notable changes to this project are documented here. The format follows
   channel option with a non-empty list, and `validate` rejects it on other
   option types, non-array values, empty lists, unknown or non-integer entries,
   and subcommands. Prefix invocations are unchanged (the word stays a string).
+  ([#160](https://github.com/KodYazicam/sparkcord/pull/160))
 - Autocomplete handler contexts expose `commandName`, `subcommand` and
   `subcommandGroup`, parsed from the interaction's nested options like the
   command context already does, so one handler registered for `/admin` can
   branch between `/admin ban` and `/admin kick`.
+  ([#154](https://github.com/KodYazicam/sparkcord/pull/154))
+- Localized choice names: each `CommandOption` choice accepts
+  `nameLocalizations` keyed by Discord locale code, sent as
+  `name_localizations` so Discord translates the picker label while matching
+  keeps using `value`. `validate` rejects unknown locale codes, non-object maps,
+  and non-string or oversized values, and prefix parsing is unchanged.
+  ([#149](https://github.com/KodYazicam/sparkcord/pull/149))
+- `renderHelp()` now tags chat-input commands declared `kind: "slash"` /
+  `"prefix"` as `(slash only)` / `(prefix only)` instead of listing them as if
+  the prefix could run them (and vice versa). `"both"` stays unmarked.
+  ([#151](https://github.com/KodYazicam/sparkcord/pull/151))
 
 ### Changed
 
@@ -25,6 +42,7 @@ All notable changes to this project are documented here. The format follows
   for the same id or command (case-insensitively) instead of silently
   replacing the first, matching `CommandRegistry`. Plugins and direct
   registrations now fail at startup rather than shadowing a handler.
+  ([#155](https://github.com/KodYazicam/sparkcord/pull/155))
 
 ### Fixed
 
@@ -33,10 +51,31 @@ All notable changes to this project are documented here. The format follows
   honoured exactly like they already are for slash commands (which read
   `interaction.memberPermissions`). `member.permissions` stays the fallback for
   mocks, DMs and partial messages.
+  ([#152](https://github.com/KodYazicam/sparkcord/pull/152))
 - Option maps keep every Discord option name as an own property: a legal
   option named `__proto__` used to vanish from `ctx.options` (or rewrite the
   map's prototype when its value was an object), and `checkPrefixInvocation`
   read `Object.prototype` instead of "not provided" for it.
+  ([#153](https://github.com/KodYazicam/sparkcord/pull/153))
+- `sparkcord validate` now rejects option values Discord refuses but used to
+  pass: `minLength` above 6000 (it shares `maxLength`'s range), `maxLength: 0`
+  (Discord requires 1-6000) and an empty string choice value (Discord requires
+  1-100 characters). Any of them made `commands.set()` fail with
+  `50035 Invalid Form Body` and dropped the whole bulk overwrite.
+  ([#147](https://github.com/KodYazicam/sparkcord/pull/147))
+
+### Pull requests
+
+- [#147 - fix(validate): reject option bounds and choice values Discord refuses](https://github.com/KodYazicam/sparkcord/pull/147)
+- [#149 - feat(i18n): localize choice names](https://github.com/KodYazicam/sparkcord/pull/149)
+- [#151 - feat(help): mark slash-only and prefix-only commands](https://github.com/KodYazicam/sparkcord/pull/151)
+- [#152 - fix(prefix): honour channel-scoped permissions](https://github.com/KodYazicam/sparkcord/pull/152)
+- [#153 - fix(slash): keep __proto__ option names as own properties](https://github.com/KodYazicam/sparkcord/pull/153)
+- [#154 - feat(handlers): expose subcommand info to autocomplete contexts](https://github.com/KodYazicam/sparkcord/pull/154)
+- [#155 - feat(handlers): reject duplicate component and autocomplete registrations](https://github.com/KodYazicam/sparkcord/pull/155)
+- [#160 - feat(options): support channelTypes on channel options](https://github.com/KodYazicam/sparkcord/pull/160)
+
+**Full changelog:** [v1.1.0...v1.2.0](https://github.com/KodYazicam/sparkcord/compare/v1.1.0...v1.2.0)
 
 ## [1.1.0] - 2026-12-16
 
@@ -174,14 +213,6 @@ All notable changes to this project are documented here. The format follows
   sparkcord (command modules, options, prefix commands, permissions, cooldowns,
   components, autocomplete, events, slash registration, error handling), linked
   from every README.
-- Localized choice names: each `CommandOption` choice accepts
-  `nameLocalizations` keyed by Discord locale code, sent as
-  `name_localizations` so Discord translates the picker label while matching
-  keeps using `value`. `validate` rejects unknown locale codes, non-object maps,
-  and non-string or oversized values, and prefix parsing is unchanged.
-- `renderHelp()` now tags chat-input commands declared `kind: "slash"` /
-  `"prefix"` as `(slash only)` / `(prefix only)` instead of listing them as if
-  the prefix could run them (and vice versa). `"both"` stays unmarked.
 
 ### Changed
 
@@ -550,12 +581,6 @@ All notable changes to this project are documented here. The format follows
   old substring check), `--experimental-transform-types` and a loader flag in
   `NODE_OPTIONS` are honoured, and `process.features.typescript` is still
   trusted when Node reports native support.
-- `sparkcord validate` now rejects option values Discord refuses but used to
-  pass: `minLength` above 6000 (it shares `maxLength`'s range), `maxLength: 0`
-  (Discord requires 1-6000) and an empty string choice value (Discord requires
-  1-100 characters). Any of them made `commands.set()` fail with
-  `50035 Invalid Form Body` and dropped the whole bulk overwrite.
-
 ## [1.0.0] - 2026-09-26
 
 ### Added
