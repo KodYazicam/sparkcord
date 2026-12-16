@@ -232,8 +232,8 @@ Discord's `name_localizations` so the picker label is translated while
 `max_length` for `string` options (`minLength` / `maxLength` at most 6000,
 `maxLength` at least 1). They are sent in the slash payload only when set,
 enforced by `validate` (right option type, whole numbers where Discord
-requires them, safe-integer range, `min <= max`, not on subcommands), and
-applied to prefix arguments by
+requires them, safe-integer range for `integer` and ±2^53 for `number`,
+`min <= max`, not on subcommands), and applied to prefix arguments by
 [`checkPrefixInvocation`](#checkprefixinvocation).
 
 `channelTypes` restricts a `channel` option's picker to Discord's numeric
@@ -992,11 +992,14 @@ validateDefinition(definition: CommandDefinition, path: string): ValidationIssue
 Static checks on one command definition: name, description, `type`, `kind`,
 `cooldown`, booleans, permission names, aliases, option shapes (recursively
 through subcommands), Discord's 25-option / 25-choice / 100-char limits,
-required-before-optional ordering, duplicate option names, choice value types,
-and subcommand rules (nesting depth, group contents, no mixing with regular
-options). Context menu commands get their own rules: a 1-32 character name with
-spaces/capitals, no options, no aliases, and no `kind: "prefix"`. No Discord
-token and no `run()` call.
+required-before-optional ordering, duplicate option names, choice value types
+(`integer` within the safe-integer range, `number` within ±2^53), the
+8000-character combined budget of one chat-input command's names, descriptions
+and choice values (longest localization per field), Discord's lowercase name
+rule for option and localized names, and subcommand rules (nesting depth, group
+contents, no mixing with regular options). Context menu commands get their own
+rules: a 1-32 character name with spaces/capitals, no options, no aliases, and
+no `kind: "prefix"`. No Discord token and no `run()` call.
 
 ### `validateCommands`
 
