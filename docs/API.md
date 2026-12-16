@@ -129,7 +129,8 @@ as `"BanMembers"`. `kind` defaults to `"both"`.
 `nameLocalizations` / `descriptionLocalizations` map a
 [`DiscordLocale`](#discordlocale-type) to the text Discord shows for that
 language (sent as `name_localizations` / `description_localizations`).
-Localized names are 1-32 chars and localized descriptions 1-100;
+Localized names are 1-32 chars following Discord's name rule (lowercase where
+a lowercase variant exists) and localized descriptions 1-100;
 `descriptionLocalizations` exists for chat-input commands only, because
 Discord has no description for context menu commands. Prefix commands always
 use the canonical `name` - localizations are display-only in Discord's UI.
