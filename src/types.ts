@@ -15,11 +15,17 @@ export interface CommandOption {
     | "role"
     | "mentionable"
     | "number"
-    | "attachment";
+    | "attachment"
+    /** Groups options under `/command group sub`; only allowed at the top level. */
+    | "subcommandGroup"
+    /** Groups options under `/command sub` or inside a subcommand group. */
+    | "subcommand";
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
   /** Open Discord's autocomplete picker for this option; handled by `onAutocomplete`. */
   autocomplete?: boolean;
+  /** Options nested inside a subcommand or subcommand group. */
+  options?: CommandOption[];
 }
 
 export interface CommandContext {
@@ -34,6 +40,10 @@ export interface CommandContext {
   args?: string[];
   options: Record<string, unknown>;
   kind: "slash" | "prefix";
+  /** Subcommand that was invoked (`/admin ban` -> `"ban"`), or null. */
+  subcommand: string | null;
+  /** Subcommand group that was invoked (`/admin ban` -> `"admin"`), or null. */
+  subcommandGroup: string | null;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
 }
 

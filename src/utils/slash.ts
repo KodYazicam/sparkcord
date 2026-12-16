@@ -2,6 +2,8 @@ import type { CommandDefinition, CommandOption } from "../types.js";
 import { defaultMemberPermissions } from "./discord-permissions.js";
 
 const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
+  subcommand: 1,
+  subcommandGroup: 2,
   string: 3,
   integer: 4,
   boolean: 5,
@@ -13,28 +15,42 @@ const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
   attachment: 11,
 };
 
+const isSubcommandType = (type: CommandOption["type"] | undefined): boolean =>
+  type === "subcommand" || type === "subcommandGroup";
+
+function optionPayload(option: CommandOption): Record<string, unknown> {
+  const entry: Record<string, unknown> = {
+    name: option.name,
+    description: option.description,
+    type: TYPE_MAP[option.type ?? "string"],
+  };
+  if (isSubcommandType(option.type)) {
+    // Discord nests a subcommand's own options under it; required, choices and
+    // autocomplete are rejected on subcommands by validate.
+    entry["options"] = optionsPayload(option.options);
+    return entry;
+  }
+  entry["required"] = option.required ?? false;
+  entry["choices"] = option.choices;
+  // Discord only sends autocomplete interactions for options registered
+  // with this flag, so it must reach the payload.
+  if (option.autocomplete === true) entry["autocomplete"] = true;
+  return entry;
+}
+
+function optionsPayload(options: CommandOption[] | undefined): Record<string, unknown>[] {
+  // Public helper path: a hand-built definition can bypass CommandRegistry,
+  // so a malformed options field must not turn into `map is not a function`.
+  return (Array.isArray(options) ? options : [])
+    .filter((option) => option && typeof option === "object")
+    .map(optionPayload);
+}
+
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
-  // Public helper: a hand-built definition can bypass CommandRegistry, so a
-  // malformed options field must not turn into `map is not a function`.
-  const options = Array.isArray(command.options) ? command.options : [];
   const payload: Record<string, unknown> = {
     name: command.name,
     description: command.description,
-    options: options
-      .filter((option) => option && typeof option === "object")
-      .map((option) => {
-        const entry: Record<string, unknown> = {
-          name: option.name,
-          description: option.description,
-          type: TYPE_MAP[option.type ?? "string"],
-          required: option.required ?? false,
-          choices: option.choices,
-        };
-        // Discord only sends autocomplete interactions for options registered
-        // with this flag, so it must reach the payload.
-        if (option.autocomplete === true) entry["autocomplete"] = true;
-        return entry;
-      }),
+    options: optionsPayload(command.options),
   };
   // Discord defaults dm_permission to true. A command that can only run in a
   // guild must opt out or it stays visible in the DM picker and is only
@@ -66,20 +82,61 @@ export function parsePrefixArgs(content: string, prefix: string): { name: string
   return { name: name.toLowerCase(), args };
 }
 
-export function optionsFromSlash(raw: unknown): Record<string, unknown> {
-  // Nothing to read from a nullish payload; return the same empty map as an
-  // interaction without options instead of throwing on a property access.
-  if (raw === null || typeof raw !== "object") return {};
-  const ix = raw as {
-    options?: { data?: Array<{ name: string; value?: unknown }>; get?: (name: string) => { value?: unknown } | null };
-  };
-  const out: Record<string, unknown> = {};
-  const data = ix.options?.data;
-  if (Array.isArray(data)) {
-    for (const item of data) {
-      if (item?.name) out[item.name] = item.value;
+/** One entry of discord.js' `interaction.options.data`. */
+interface SlashOptionData {
+  name?: unknown;
+  type?: unknown;
+  value?: unknown;
+  options?: unknown;
+}
+
+function optionData(raw: unknown): SlashOptionData[] {
+  if (raw === null || typeof raw !== "object") return [];
+  const data = (raw as { options?: { data?: unknown } }).options?.data;
+  return Array.isArray(data) ? (data as SlashOptionData[]) : [];
+}
+
+function childData(entry: SlashOptionData): SlashOptionData[] {
+  return Array.isArray(entry.options) ? (entry.options as SlashOptionData[]) : [];
+}
+
+function isSubcommandEntry(entry: SlashOptionData | undefined): boolean {
+  return entry?.type === 1 || entry?.type === 2;
+}
+
+/**
+ * The subcommand group and subcommand an interaction invoked, walked from the
+ * nested `options.data` Discord sends (`/admin ban user:x` arrives as
+ * `admin -> ban -> user`).
+ */
+export function subcommandsFromSlash(raw: unknown): {
+  subcommand: string | null;
+  subcommandGroup: string | null;
+} {
+  let entries = optionData(raw);
+  let subcommand: string | null = null;
+  let subcommandGroup: string | null = null;
+  for (let entry = entries.find(isSubcommandEntry); entry; entry = entries.find(isSubcommandEntry)) {
+    if (typeof entry.name === "string" && entry.name) {
+      if (entry.type === 2) subcommandGroup = entry.name;
+      else subcommand = entry.name;
     }
-    return out;
+    entries = childData(entry);
+  }
+  return { subcommand, subcommandGroup };
+}
+
+export function optionsFromSlash(raw: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  let entries = optionData(raw);
+  // Descend into the invoked subcommand branch first: Discord nests the leaf
+  // options under it, and the flat map should hold those leaves, not the
+  // subcommand object itself.
+  for (let entry = entries.find(isSubcommandEntry); entry; entry = entries.find(isSubcommandEntry)) {
+    entries = childData(entry);
+  }
+  for (const item of entries) {
+    if (typeof item?.name === "string" && item.name) out[item.name] = item.value;
   }
   return out;
 }
@@ -109,6 +166,67 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
     out[option.name] = raw;
   });
   return out;
+}
+
+export interface PrefixInvocation {
+  subcommand: string | null;
+  subcommandGroup: string | null;
+  options: Record<string, unknown>;
+}
+
+/**
+ * Splits `!command` arguments into a subcommand (and group) plus the options of
+ * that subcommand. Commands without subcommands behave exactly like
+ * [`optionsFromPrefix`](#optionsfromprefix): every argument maps positionally.
+ */
+export function parsePrefixInvocation(
+  args: string[],
+  spec: CommandOption[] = [],
+): PrefixInvocation {
+  if (!Array.isArray(args) || !Array.isArray(spec)) {
+    return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
+  }
+  const groups = spec.filter(
+    (option) => option && typeof option === "object" && option.type === "subcommandGroup",
+  );
+  const subcommands = spec.filter(
+    (option) => option && typeof option === "object" && option.type === "subcommand",
+  );
+  if (!groups.length && !subcommands.length) {
+    return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
+  }
+  const [first = "", ...rest] = args;
+  const token = typeof first === "string" ? first.toLowerCase() : "";
+  const group = groups.find(
+    (option) => typeof option.name === "string" && option.name.toLowerCase() === token,
+  );
+  if (group) {
+    const [second = "", ...tail] = rest;
+    const wanted = second.toLowerCase();
+    const subcommand = (Array.isArray(group.options) ? group.options : []).find(
+      (option) =>
+        option &&
+        typeof option === "object" &&
+        option.type === "subcommand" &&
+        typeof option.name === "string" &&
+        option.name.toLowerCase() === wanted,
+    );
+    if (!subcommand) return { subcommand: null, subcommandGroup: group.name, options: {} };
+    return {
+      subcommand: subcommand.name,
+      subcommandGroup: group.name,
+      options: optionsFromPrefix(tail, subcommand.options),
+    };
+  }
+  const subcommand = subcommands.find(
+    (option) => typeof option.name === "string" && option.name.toLowerCase() === token,
+  );
+  if (!subcommand) return { subcommand: null, subcommandGroup: null, options: {} };
+  return {
+    subcommand: subcommand.name,
+    subcommandGroup: null,
+    options: optionsFromPrefix(rest, subcommand.options),
+  };
 }
 
 export async function replyTo(raw: unknown, content: string, extra?: { ephemeral?: boolean }): Promise<unknown> {

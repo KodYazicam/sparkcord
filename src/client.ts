@@ -3,7 +3,14 @@ import { CommandRegistry } from "./handlers/registry.js";
 import { loadCommands, loadEvents, loadInteractionHandlers } from "./loaders/files.js";
 import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
-import { parsePrefixArgs, toSlashPayload, optionsFromPrefix, optionsFromSlash, replyTo } from "./utils/slash.js";
+import {
+  parsePrefixArgs,
+  parsePrefixInvocation,
+  subcommandsFromSlash,
+  toSlashPayload,
+  optionsFromSlash,
+  replyTo,
+} from "./utils/slash.js";
 import { InteractionRouter, interactionKind } from "./utils/interactions.js";
 import { MAX_SLASH_COMMANDS, validateDefinition } from "./validate.js";
 import type {
@@ -344,6 +351,7 @@ export class SparkBot {
     }
     const commandName = typeof ix.commandName === "string" ? ix.commandName : "";
     if (!commandName) return { ok: false, reason: "not-slash" };
+    const { subcommand, subcommandGroup } = subcommandsFromSlash(interaction);
     return this.invoke(commandName, {
       userId: ix.user?.id ?? "",
       guildId: ix.guildId ?? null,
@@ -351,6 +359,8 @@ export class SparkBot {
       memberPermissions: memberPermissionsOf(ix),
       raw: interaction,
       kind: "slash",
+      subcommand,
+      subcommandGroup,
       options: optionsFromSlash(interaction),
     });
   }
@@ -372,6 +382,7 @@ export class SparkBot {
     if (!parsed) return { ok: false, reason: "not-command" };
     const loaded = this.commands.prefixable(parsed.name);
     if (!loaded) return { ok: false, reason: "unknown" };
+    const invocation = parsePrefixInvocation(parsed.args, loaded.definition.options);
     return this.invoke(loaded.definition.name, {
       userId: msg.author?.id ?? "",
       guildId: msg.guildId ?? null,
@@ -382,7 +393,9 @@ export class SparkBot {
       raw: message,
       args: parsed.args,
       kind: "prefix",
-      options: optionsFromPrefix(parsed.args, loaded.definition.options),
+      subcommand: invocation.subcommand,
+      subcommandGroup: invocation.subcommandGroup,
+      options: invocation.options,
     });
   }
 
@@ -396,6 +409,8 @@ export class SparkBot {
       raw: unknown;
       args?: string[];
       kind: "slash" | "prefix";
+      subcommand?: string | null;
+      subcommandGroup?: string | null;
       options?: Record<string, unknown>;
     },
   ): Promise<InvokeResult> {
@@ -438,6 +453,8 @@ export class SparkBot {
         guildId: ctx.guildId ?? null,
         bot: this,
         command: loaded.definition,
+        subcommand: ctx.subcommand ?? null,
+        subcommandGroup: ctx.subcommandGroup ?? null,
         options: ctx.options ?? {},
         reply: (content, extra) => replyTo(ctx.raw, content, extra),
       });
