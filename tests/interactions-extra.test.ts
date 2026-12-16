@@ -113,6 +113,28 @@ describe("InteractionRouter results", () => {
       value: "opened",
     });
   });
+
+  it("rejects a nullish component handler with a clear error", () => {
+    const router = new InteractionRouter();
+    for (const malformed of [null, undefined, 7]) {
+      expect(() => router.onComponent(malformed as never)).toThrow(/Invalid component handler/);
+    }
+  });
+
+  it("does not throw when an autocomplete payload has a non-string commandName", async () => {
+    const router = new InteractionRouter();
+    const hostile = {
+      toString() {
+        throw new Error("hostile command name");
+      },
+    };
+    for (const commandName of [hostile, 7, null]) {
+      expect(await router.dispatch({ isAutocomplete: () => true, commandName }, null)).toEqual({
+        ok: false,
+        reason: "no-autocomplete",
+      });
+    }
+  });
 });
 
 describe("focused autocomplete value", () => {

@@ -300,6 +300,12 @@ export class SparkBot {
 
   attach(client: SparkClientLike = this.options.client as SparkClientLike): this {
     if (!client) throw new Error("No Discord client provided.");
+    // SparkOptions is plain JavaScript: a string or number client used to be
+    // stored in the WeakSet bookkeeping (which throws for primitives) or fail
+    // later on `.once`. Require the two listener methods the attach needs.
+    if (typeof client.on !== "function" || typeof client.once !== "function") {
+      throw new Error("client must be a discord.js Client (an object with on() and once())");
+    }
     // Re-attaching the same client must not duplicate every gateway listener;
     // a different client keeps its own state instead of sharing one flag.
     if (this.attachedClients.has(client)) {

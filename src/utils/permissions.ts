@@ -84,6 +84,10 @@ export function hasPermission(
   ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
   permission: string,
 ): boolean {
+  // These helpers are exported to plain JavaScript and downstream code can
+  // hand them null or a primitive: fail closed instead of reading inGuild off
+  // it and throwing out of a boolean check.
+  if (!ctx || typeof ctx !== "object") return false;
   if (!ctx.inGuild) return false;
   if (isAdministrator(ctx.memberPermissions)) return true;
   return grants(permission, ctx.memberPermissions, memberBits(ctx.memberPermissions));
@@ -111,6 +115,7 @@ export function hasAnyPermission(
   ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
   permissions: readonly string[],
 ): boolean {
+  if (!ctx || typeof ctx !== "object") return false;
   const names = permissionNames(permissions);
   return names !== null && names.some((permission) => hasPermission(ctx, permission));
 }
@@ -128,6 +133,7 @@ export function hasAllPermissions(
   ctx: Pick<PermissionContext, "inGuild" | "memberPermissions">,
   permissions: readonly string[],
 ): boolean {
+  if (!ctx || typeof ctx !== "object") return false;
   const names = permissionNames(permissions);
   return names !== null && names.every((permission) => hasPermission(ctx, permission));
 }
@@ -137,10 +143,21 @@ export function checkCommandAccess(
   ctx: PermissionContext,
   owners: string[] = [],
 ): string | null {
-  if (command.ownerOnly && !isOwner(ctx.userId, owners)) {
+  // Both arguments reach this from untyped JavaScript and from hand-built
+  // registry entries: a nullish command used to throw on its first property
+  // read, and a nullish context made every gate below crash instead of
+  // denying. Fail closed with the documented denial string instead.
+  if (!command || typeof command !== "object") {
+    return "This command has an invalid permission configuration.";
+  }
+  const context: PermissionContext =
+    ctx && typeof ctx === "object"
+      ? ctx
+      : { userId: "", inGuild: false, memberPermissions: new Set<string>() };
+  if (command.ownerOnly && !isOwner(context.userId, owners)) {
     return "This command is owner-only.";
   }
-  if (command.guildOnly && !ctx.inGuild) {
+  if (command.guildOnly && !context.inGuild) {
     return "This command can only be used in a server.";
   }
   // Fail closed on a malformed field: an untyped .js command with
@@ -153,8 +170,8 @@ export function checkCommandAccess(
     return "This command has an invalid permission configuration.";
   }
   if (permissions.length) {
-    if (!ctx.inGuild) return "This command can only be used in a server.";
-    const missing = permissions.filter((p) => !hasPermission(ctx, p));
+    if (!context.inGuild) return "This command can only be used in a server.";
+    const missing = permissions.filter((p) => !hasPermission(context, p));
     if (missing.length) return `Missing permission: ${missing.join(", ")}`;
   }
   return null;

@@ -403,7 +403,9 @@ and does **not** make a guild-only command usable in DMs; import
 
 For your own button, select, modal, and autocomplete handlers, `hasPermission`,
 `hasAnyPermission`, `hasAllPermissions`, and `isOwner` are exported and follow
-the same Administrator and case-insensitive rules as command access checks. In a handler, build the context
+the same Administrator and case-insensitive rules as command access checks. A
+malformed context (`null`, a primitive) or permission list fails closed with
+`false` instead of throwing. In a handler, build the context
 from the raw interaction:
 `hasPermission({ inGuild: Boolean(raw.guildId), memberPermissions: new Set(raw.member?.permissions?.toArray?.() ?? []) }, "BanMembers")`.
 

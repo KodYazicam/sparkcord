@@ -204,6 +204,15 @@ describe("SparkBot lifecycle", () => {
     // ready + interactionCreate + messageCreate, registered once.
     expect(registrations).toBe(3);
   });
+
+  it("rejects a client that cannot listen instead of throwing a native error", () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    for (const malformed of [{}, { on: () => undefined }, { once: () => undefined }, 7]) {
+      expect(() => bot.attach(malformed as never)).toThrow(
+        /client must be a discord.js Client/,
+      );
+    }
+  });
 });
 
 describe("SparkBot interaction and message routing", () => {

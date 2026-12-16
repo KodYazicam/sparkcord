@@ -117,6 +117,14 @@ describe("reply and option helpers", () => {
     expect(optionsFromSlash(null)).toEqual({});
     expect(optionsFromSlash(undefined)).toEqual({});
   });
+
+  it("rejects a nullish command definition with a clear TypeError", () => {
+    for (const malformed of [null, undefined, "ping", 7]) {
+      expect(() => toSlashPayload(malformed as never)).toThrow(
+        /Invalid command definition: expected an object/,
+      );
+    }
+  });
 });
 
 describe("interaction fallbacks", () => {
