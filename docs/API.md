@@ -107,6 +107,7 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
   cooldownScope?: CooldownScope;
   guildOnly?: boolean;
   ownerOnly?: boolean;
+  nsfw?: boolean;
   permissions?: string[];
   options?: CommandOption[];
   aliases?: string[];
@@ -124,7 +125,9 @@ context menu commands may use spaces and capitals in `name`, and Discord never
 displays their `description`, so it is optional there. `type` defaults to
 `"chat"` - see [`CommandType`](#commandtype-type). `cooldown` is seconds,
 `aliases` are prefix-only, and `permissions` are Discord permission names such
-as `"BanMembers"`. `kind` defaults to `"both"`.
+as `"BanMembers"`. `kind` defaults to `"both"`. `nsfw: true` marks a chat-input
+command as age-restricted (Discord's `nsfw` field); context menu commands
+cannot set it.
 
 `nameLocalizations` / `descriptionLocalizations` map a
 [`DiscordLocale`](#discordlocale-type) to the text Discord shows for that

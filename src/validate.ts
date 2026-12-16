@@ -762,6 +762,17 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (definition.ownerOnly !== undefined && typeof definition.ownerOnly !== "boolean") {
     issues.push({ path, message: "ownerOnly must be a boolean" });
   }
+  // Discord only accepts nsfw on CHAT_INPUT commands. A false value on a
+  // context menu is harmless (the payload never sends it), but true would be
+  // silently dropped, so report it instead.
+  if (definition.nsfw !== undefined && typeof definition.nsfw !== "boolean") {
+    issues.push({ path, message: "nsfw must be a boolean" });
+  } else if (isContextMenu && definition.nsfw === true) {
+    issues.push({
+      path,
+      message: "nsfw is only available for chat-input commands; Discord ignores it on context menu commands",
+    });
+  }
   if (definition.permissions !== undefined && !Array.isArray(definition.permissions)) {
     issues.push({ path, message: "permissions must be an array of permission names" });
   } else if (Array.isArray(definition.permissions)) {
