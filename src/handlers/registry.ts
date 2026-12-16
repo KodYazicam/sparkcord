@@ -11,7 +11,9 @@ export class CommandRegistry {
   register(command: LoadedCommand): void {
     // Command modules are untyped .js at runtime: a non-string name must be a
     // clear registration error, not `name.toLowerCase is not a function`.
-    const rawName: unknown = command.definition?.name;
+    // `command` itself can be nullish from a hand-built registry entry, so the
+    // whole chain is optional instead of throwing on the first property.
+    const rawName: unknown = command?.definition?.name;
     if (typeof rawName !== "string" || !rawName) {
       throw new Error(`Invalid command name: expected a non-empty string (got ${typeof rawName})`);
     }
