@@ -44,6 +44,7 @@ node dist/cli.js init my-bot
 - [Slash and prefix options](#slash-and-prefix-options)
 - [Denied commands and cooldowns](#denied-commands-and-cooldowns)
 - [Event modules](#event-modules)
+- [Plugins](#plugins)
 - [Command context](#command-context)
 - [Categories and help](#categories-and-help)
 - [Permissions and cooldowns](#permissions-and-cooldowns)
@@ -299,6 +300,35 @@ A module that sets `customId` registers a component handler; one that sets `comm
 An autocomplete handler receives `{ raw, focused, bot }`. `focused` is the text currently typed into the focused option (`""` when Discord omits it), so a handler can filter `ctx.focused` directly. It runs only when the command's `ownerOnly`, `guildOnly`, and `permissions` checks pass, exactly like `run`. Answer the picker either by returning an array of `{ name, value }` choices or by calling `raw.respond(choices)` yourself: sparkcord sends a returned array, and still closes the picker with an empty list when the handler answers nothing.
 
 If a component or autocomplete handler throws, the error is contained: sparkcord logs `[sparkcord] <kind> <id> failed: …` and `bot.handleInteraction` returns `{ ok: false, reason }` instead of rejecting, so one broken button cannot crash the bot. The `interactionCreate` and `messageCreate` listeners log anything unexpected rather than letting it become an unhandled rejection.
+
+## Plugins
+
+A plugin extends a bot without forking the framework. Register plugin objects with `plugins`, or drop one module per file in a directory and pass `pluginsDir`:
+
+```ts
+// src/plugins/audit.ts
+import type { SparkPlugin } from "sparkcord";
+
+export default {
+  name: "audit",
+  setup(bot) {
+    bot.interactions.onComponent({ customId: "audit", run: () => "ok" });
+  },
+  onCommand(result, info) {
+    console.log(`[audit] ${info.kind} ${info.name}: ${result.ok}`);
+  },
+} satisfies SparkPlugin;
+```
+
+```ts
+const bot = await createSparkBot({
+  commandsDir: "./src/commands",
+  plugins: [metricsPlugin],
+  pluginsDir: "./src/plugins",
+});
+```
+
+Hooks run in registration order. `setup` runs once during `load()` and may register commands or interaction handlers on the bot; `onReady` runs once per client when it becomes ready; `onInteraction` and `onMessage` run before routing and may return `false` to veto the payload; `onCommand` observes every invocation result. A runtime hook error is logged and contained like an event error, while a failing `setup` rejects `load()`. Plugin names are unique case-insensitively, and `bot.use(plugin)` registers one after construction.
 
 ## Command context
 
