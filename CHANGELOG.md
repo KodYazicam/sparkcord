@@ -508,6 +508,11 @@ All notable changes to this project are documented here. The format follows
   old substring check), `--experimental-transform-types` and a loader flag in
   `NODE_OPTIONS` are honoured, and `process.features.typescript` is still
   trusted when Node reports native support.
+- `sparkcord validate` now rejects option values Discord refuses but used to
+  pass: `minLength` above 6000 (it shares `maxLength`'s range), `maxLength: 0`
+  (Discord requires 1-6000) and an empty string choice value (Discord requires
+  1-100 characters). Any of them made `commands.set()` fail with
+  `50035 Invalid Form Body` and dropped the whole bulk overwrite.
 
 ## [1.0.0] - 2026-09-26
 

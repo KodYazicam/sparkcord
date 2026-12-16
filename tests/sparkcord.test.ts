@@ -971,6 +971,19 @@ describe("validate Discord option limits", () => {
       "pick.js",
     ).map((i) => i.message);
     expect(longValue.some((m) => m.includes("100"))).toBe(true);
+
+    // Discord requires a string choice value to be 1-100 characters: an empty
+    // one is rejected by the API just like an overlong one.
+    const emptyValue = validateDefinition(
+      {
+        ...ping,
+        options: [
+          { name: "pick", description: "pick", type: "string", choices: [{ name: "empty", value: "" }] },
+        ],
+      },
+      "pick.js",
+    ).map((i) => i.message);
+    expect(emptyValue.some((m) => m.includes("1-100"))).toBe(true);
   });
 
   it("still accepts a well-formed command with choices", () => {
