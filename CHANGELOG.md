@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `CommandDefinition` supports Discord's `nsfw` flag: `toSlashPayload()` sends
+  it for chat-input commands, and `validate` rejects a non-boolean value or
+  `nsfw: true` on a context menu command (Discord only accepts it for
+  CHAT_INPUT).
 - Component handlers now receive `values` (a select menu's chosen values) and
   `fields` (a modal's submitted text inputs by customId), and autocomplete
   handlers receive `focusedOption` with the focused option's name, Discord type
