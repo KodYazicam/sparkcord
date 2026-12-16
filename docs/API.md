@@ -648,7 +648,9 @@ optionsFromSlash(raw: unknown): Record<string, unknown>
 
 Reads `interaction.options.data` into a plain name -> value object. For a
 subcommand invocation it descends into the invoked branch first, so the map
-holds the leaf options rather than the nested subcommand object.
+holds the leaf options rather than the nested subcommand object. Every option
+name becomes an own enumerable property, including `__proto__`, so a legal
+Discord option name never disappears or rewrites the map's prototype.
 
 ### `optionsFromPrefix`
 
@@ -661,7 +663,8 @@ are coerced when finite, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
 `false`, `no`, `off`), and everything else stays a string - an unrecognised
 boolean token is kept as written instead of silently becoming `false`, so
 [`checkPrefixInvocation`](#checkprefixinvocation) can report it. Missing
-arguments are omitted.
+arguments are omitted. Like [`optionsFromSlash`](#optionsfromslash), every
+option name (even `__proto__`) is stored as an own property of a normal object.
 
 ### `subcommandsFromSlash`
 

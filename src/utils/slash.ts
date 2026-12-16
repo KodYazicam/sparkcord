@@ -272,9 +272,22 @@ export function optionsFromSlash(raw: unknown): Record<string, unknown> {
   // under it, and the flat map should hold those leaves, not the subcommand
   // object itself.
   for (const item of descendSubcommands(raw).entries) {
-    if (typeof item?.name === "string" && item.name) out[item.name] = item.value;
+    if (typeof item?.name === "string" && item.name) setOption(out, item.name, item.value);
   }
   return out;
+}
+
+/**
+ * Stores one option value under its Discord name as an own enumerable
+ * property.
+ *
+ * `__proto__` is a legal Discord option name, but plain assignment runs
+ * `Object.prototype`'s setter instead of creating a property: a primitive
+ * value vanishes and an object value rewrites the map's prototype. Defining
+ * the property keeps every option name a normal key of a normal object.
+ */
+function setOption(out: Record<string, unknown>, name: string, value: unknown): void {
+  Object.defineProperty(out, name, { value, enumerable: true, writable: true, configurable: true });
 }
 
 export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): Record<string, unknown> {
@@ -292,7 +305,7 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
     const raw = typeof value === "string" ? value : String(value);
     if (option.type === "integer" || option.type === "number") {
       const n = Number(raw);
-      out[option.name] = Number.isFinite(n) ? n : raw;
+      setOption(out, option.name, Number.isFinite(n) ? n : raw);
       return;
     }
     if (option.type === "boolean") {
@@ -300,12 +313,12 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
       // `false`: checkPrefixInvocation() can then report it, and a handler that
       // receives "maybe" sees the member's typo rather than a wrong `false`.
       const lower = raw.toLowerCase();
-      if (["1", "true", "yes", "on"].includes(lower)) out[option.name] = true;
-      else if (["0", "false", "no", "off"].includes(lower)) out[option.name] = false;
-      else out[option.name] = raw;
+      if (["1", "true", "yes", "on"].includes(lower)) setOption(out, option.name, true);
+      else if (["0", "false", "no", "off"].includes(lower)) setOption(out, option.name, false);
+      else setOption(out, option.name, raw);
       return;
     }
-    out[option.name] = raw;
+    setOption(out, option.name, raw);
   });
   return out;
 }
@@ -465,7 +478,9 @@ export function checkPrefixInvocation(
     if (option.type === "subcommand" || option.type === "subcommandGroup") continue;
     const name = typeof option.name === "string" && option.name ? option.name : "";
     if (!name) continue;
-    const value = parsed.options[name];
+    // Read only own properties: `__proto__` is a legal option name, and a
+    // plain lookup would return Object.prototype instead of "not provided".
+    const value = Object.hasOwn(parsed.options, name) ? parsed.options[name] : undefined;
     if (value === undefined) {
       if (option.required) issues.push(`Missing required option: ${name}`);
       continue;
