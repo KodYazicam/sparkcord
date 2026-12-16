@@ -8,6 +8,7 @@
 - [x] `sparkcord validate` for token-free command linting
 - [x] A working example bot in `examples/`
 - [x] A migration guide from raw `discord.js`
+- [x] Plugin system (`plugins`, `pluginsDir`, `bot.use()`)
 
 ## Next
 
@@ -18,5 +19,4 @@
 
 ## Later
 
-- [ ] Plugin system
 - [ ] A hosted command builder

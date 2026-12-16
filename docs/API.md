@@ -24,9 +24,11 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `commands` | The [`CommandRegistry`](#commandregistry). |
 | `cooldowns` | The [`CooldownStore`](#cooldownstore). |
 | `interactions` | The [`InteractionRouter`](#interactionrouter). |
+| `plugins` | The [`PluginRegistry`](#pluginregistry). |
+| `use(plugin)` | Registers a [`SparkPlugin`](#sparkplugin-type). Call it before `load()` so the plugin's `setup` hook runs. Returns `this`. |
 | `events` | Loaded event modules (`LoadedEvent[]`). |
 | `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
-| `load()` | Loads command modules from `options.commandsDir`, events from `options.eventsDir`, and component/autocomplete handlers from `options.componentsDir` when set. Rejects when one of those paths is missing or not a directory. Resolves to `this`. |
+| `load()` | Loads command modules from `options.commandsDir`, events from `options.eventsDir`, component/autocomplete handlers from `options.componentsDir`, and plugins from `options.pluginsDir` when set, then runs every plugin's `setup` hook. Rejects when one of those paths is missing or not a directory, or a plugin fails to register or set up. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when a command type exceeds its per-scope cap (100 CHAT_INPUT, 15 USER, 15 MESSAGE) because Discord rejects the whole payload. |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
@@ -257,6 +259,21 @@ handler; a module that sets `command` is an autocomplete handler; setting both
 or neither is rejected with the file path, as is a missing `run` function.
 `component` and `autocomplete` named exports work like `command` does for
 command modules.
+
+### `loadPlugins`
+
+```ts
+loadPlugins(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: (file: string, error: unknown) => void,
+): Promise<LoadedPlugin[]>
+```
+
+Loads plugin modules from `dir`, one plugin per module, using the same walk,
+import and `onError` rules as [`loadCommands`](#loadcommands). `default` and
+`plugin` exports are accepted, and a module without a valid `name` or with a
+non-function hook is rejected with its file path.
 
 ### `listModules`
 
@@ -706,6 +723,96 @@ The lowercased first segment of `customId`, or `null` when it is missing or not
 
 `"slash" | "button" | "select" | "modal" | "autocomplete" | "unknown"`.
 
+## Plugins
+
+### `PluginRegistry`
+
+```ts
+new PluginRegistry()
+```
+
+The plugins registered on a bot, in hook order. `SparkBot` owns one as
+`bot.plugins`; the class is exported so a plugin host can be built or tested
+without a full bot.
+
+- `use(plugin: SparkPlugin): this` - validates and registers one plugin.
+  Throws on a non-object, a missing/empty/non-string `name`, a non-function
+  hook, or a name that is already taken (case-insensitively).
+- `has(name: string): boolean` - whether that name is registered.
+- `all(): SparkPlugin[]` - registered plugins in hook order.
+- `size: number` - how many are registered.
+- `setup(bot)`, `ready(bot, client)`, `interaction(raw, bot)`, `message(raw, bot)`,
+  `command(result, info, bot)` - run the matching hooks in order. `setup`
+  rejects on failure; the runtime hooks log and contain a failure.
+  `interaction` / `message` resolve to `false` when a plugin vetoed routing.
+
+### `SparkPlugin` **type**
+
+```ts
+interface SparkPlugin {
+  name: string;
+  setup?(bot: SparkBot): unknown;
+  onReady?(bot: SparkBot, client: SparkClientLike): unknown;
+  onInteraction?(interaction: unknown, bot: SparkBot): unknown;
+  onMessage?(message: unknown, bot: SparkBot): unknown;
+  onCommand?(result: InvokeResult, info: PluginCommandInfo, bot: SparkBot): unknown;
+}
+```
+
+Every hook is optional and runs in registration order. `setup` runs once during
+`SparkBot.load()` (after commands, events and components) and may register
+commands or interaction handlers on the bot; a failing setup rejects the load.
+`onReady` runs once per attached client when it becomes ready. `onInteraction`
+and `onMessage` run before any routing: returning `false` stops processing and
+`handleInteraction`/`handleMessage` resolve to `{ ok: false, reason: "plugin" }`.
+`onCommand` runs after every `invoke()` with its result and cannot change it.
+Errors in the runtime hooks are logged as `[sparkcord] plugin <name> <hook>
+failed:` and never crash the bot.
+
+```ts
+import type { SparkPlugin } from "sparkcord";
+
+export default {
+  name: "audit",
+  setup(bot) {
+    bot.commands.register({ definition: auditCommand, path: "audit" });
+  },
+  onInteraction(interaction) {
+    if (isDangerous(interaction)) return false; // stop routing
+  },
+  onCommand(result, info) {
+    console.log(info.name, result.ok);
+  },
+} satisfies SparkPlugin;
+```
+
+### `PluginCommandInfo` **type**
+
+```ts
+interface PluginCommandInfo {
+  name: string;
+  kind: "slash" | "prefix";
+  userId: string;
+  guildId: string | null;
+  raw: unknown;
+}
+```
+
+The invocation an `onCommand` hook observes: the requested command name, the
+entry point, the invoking user and guild, and the raw interaction or message.
+
+### `LoadedPlugin` **type**
+
+```ts
+interface LoadedPlugin {
+  plugin: SparkPlugin;
+  path: string;
+}
+```
+
+One plugin returned by [`loadPlugins`](#loadplugins), with the file that
+produced it.
+
 ## Validation
 
 ### `validateDefinition`
@@ -801,17 +908,21 @@ interface SparkOptions {
   autoRegister?: boolean;
   denyReplies?: boolean;
   componentsDir?: string;
+  plugins?: SparkPlugin[];
+  pluginsDir?: string;
   readyEvent?: "clientReady" | "ready";
 }
 ```
 
 Constructor options. `prefix` defaults to `"!"`, `autoRegister` and
-`denyReplies` default to `true`. `commandsDir`, `eventsDir` and
-`componentsDir` must be filesystem paths, not `file://` URLs. `componentsDir`
+`denyReplies` default to `true`. `commandsDir`, `eventsDir`, `componentsDir`
+and `pluginsDir` must be filesystem paths, not `file://` URLs. `componentsDir`
 loads component and autocomplete handler modules (see
 [`loadInteractionHandlers`](#loadinteractionhandlers)) into the interaction
-router. `readyEvent` defaults to `"clientReady"`; set it to `"ready"` for
-clients that only emit the deprecated pre-14.16 event.
+router. `plugins` registers plugin objects and `pluginsDir` loads plugin
+modules (see [`loadPlugins`](#loadplugins)); both run their `setup` hooks
+during `load()`. `readyEvent` defaults to `"clientReady"`; set it to `"ready"`
+for clients that only emit the deprecated pre-14.16 event.
 
 ### `SparkClientLike` **type**
 

@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Plugin system: `plugins` / `pluginsDir` options, `bot.use(plugin)`, and a
+  `bot.plugins` registry. A plugin is
+  `{ name, setup?, onReady?, onInteraction?, onMessage?, onCommand? }`:
+  `setup` runs once during `load()` and can register commands or interaction
+  handlers, `onReady` runs once per ready client, `onInteraction` / `onMessage`
+  run before routing and may return `false` to veto (the entry point then
+  resolves to `{ ok: false, reason: "plugin" }`), and `onCommand` observes
+  every `invoke()` result. Hooks run in registration order; a setup failure
+  rejects the load, while runtime hook failures are logged and contained like
+  event errors. `loadPlugins()` loads one plugin per module from a directory
+  (default or `plugin` export) and duplicate names are rejected
+  case-insensitively.
 - User and message context menu commands: `type: "user"` / `"message"` on a
   command definition registers a right-click command instead of a chat-input
   one. `toSlashPayload()` emits Discord's types 2/3 without description or

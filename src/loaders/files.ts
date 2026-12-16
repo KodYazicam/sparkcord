@@ -3,6 +3,8 @@ import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
 import type { AutocompleteHandler, ComponentHandler } from "../utils/interactions.js";
+import type { LoadedPlugin, SparkPlugin } from "../plugins.js";
+import { assertPlugin } from "../plugins.js";
 
 // ESM and CommonJS TypeScript variants are code modules too: Node's type
 // stripping handles .mts and .cts exactly like .ts.
@@ -242,6 +244,44 @@ export async function loadInteractionHandlers(
           path: file,
         });
       }
+    } catch (error) {
+      if (!onError) throw error;
+      onError(file, error);
+    }
+  }
+  return loaded;
+}
+
+/**
+ * Loads plugin modules from a directory.
+ *
+ * One plugin per module, mirroring one command per file:
+ *
+ * ```ts
+ * export default { name: "audit", setup(bot) {}, onCommand(result) {} };
+ * ```
+ *
+ * The `plugin` named export works like `command` does for command modules. A
+ * module without a valid `name` or with a non-function hook is rejected with
+ * its file path.
+ */
+export async function loadPlugins(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: LoadErrorHandler,
+): Promise<LoadedPlugin[]> {
+  const importFn = importer ?? ((url: string) => import(url));
+  const loaded: LoadedPlugin[] = [];
+  for (const file of listModules(dir)) {
+    try {
+      assertLoadable(file);
+      const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
+      const definition = unwrapModule<SparkPlugin>(mod, ["default", "plugin"]);
+      if (!definition || typeof definition !== "object") {
+        throw new Error(`Invalid plugin module: ${file} (need export default { name, ...hooks })`);
+      }
+      assertPlugin(definition);
+      loaded.push({ plugin: definition, path: file });
     } catch (error) {
       if (!onError) throw error;
       onError(file, error);
