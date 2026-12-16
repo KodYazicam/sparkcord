@@ -2,6 +2,7 @@ import { statSync } from "node:fs";
 import { loadCommands } from "./loaders/files.js";
 import { CommandRegistry } from "./handlers/registry.js";
 import { isKnownPermission } from "./utils/discord-permissions.js";
+import { isDiscordLocale } from "./utils/locales.js";
 import type { CommandDefinition, CommandOption } from "./types.js";
 
 export interface ValidationIssue {
@@ -52,6 +53,11 @@ export function commandLimitIssues(counts: CommandTypeCounts): string[] {
 }
 
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
+// Discord's own name rule for localized names and option names is Unicode
+// aware: Latin, Devanagari and Thai scripts plus letters/numbers everywhere.
+// The canonical NAME_PATTERN above is deliberately stricter for the ASCII
+// command name, but a translation like "kullanıcı" or "ユーザー" must pass.
+const LOCALIZED_NAME_PATTERN = /^[-_\p{L}\p{N}\p{sc=Deva}\p{sc=Thai}]{1,32}$/u;
 const OPTION_TYPES = new Set([
   "string",
   "integer",
@@ -113,6 +119,59 @@ function describeError(error: unknown): string {
   }
 }
 
+/**
+ * Checks one `nameLocalizations` / `descriptionLocalizations` map.
+ *
+ * Discord accepts only its fixed locale codes, each mapped to a non-empty
+ * string no longer than the field it localizes (32 for a name, 100 for a
+ * description). An unknown code or a non-string value would make the bulk
+ * registration fail with 50035, so it is reported per command file.
+ */
+function checkLocalizations(
+  value: unknown,
+  path: string,
+  where: string,
+  field: "nameLocalizations" | "descriptionLocalizations",
+  maxLength: number,
+  issues: ValidationIssue[],
+  requireNameShape = false,
+): void {
+  if (value === undefined) return;
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    issues.push({
+      path,
+      message: `${where} ${field} must be an object mapping Discord locale codes to strings`,
+    });
+    return;
+  }
+  for (const [locale, text] of Object.entries(value)) {
+    if (!isDiscordLocale(locale)) {
+      issues.push({ path, message: `${where} ${field} has unknown Discord locale ${show(locale)}` });
+      continue;
+    }
+    if (typeof text !== "string") {
+      issues.push({
+        path,
+        message: `${where} ${field}[${locale}] must be a string (got ${show(text)})`,
+      });
+      continue;
+    }
+    if (!text || text.length > maxLength) {
+      issues.push({
+        path,
+        message: `${where} ${field}[${locale}] must be 1-${maxLength} characters (got ${text.length})`,
+      });
+      continue;
+    }
+    if (requireNameShape && !LOCALIZED_NAME_PATTERN.test(text)) {
+      issues.push({
+        path,
+        message: `${where} ${field}[${locale}] must be a Discord name: 1-32 letters, numbers, "-" or "_"`,
+      });
+    }
+  }
+}
+
 function choiceValueProblem(
   type: "string" | "integer" | "number",
   value: string | number | undefined,
@@ -168,6 +227,15 @@ function checkOption(
       message: `${where} description is ${option.description.length} chars; Discord allows at most ${MAX_TEXT}`,
     });
   }
+  checkLocalizations(option.nameLocalizations, path, where, "nameLocalizations", 32, issues, true);
+  checkLocalizations(
+    option.descriptionLocalizations,
+    path,
+    where,
+    "descriptionLocalizations",
+    MAX_TEXT,
+    issues,
+  );
   if (option.type !== undefined && !OPTION_TYPES.has(option.type)) {
     issues.push({
       path,
@@ -491,6 +559,47 @@ export function validateDefinition(definition: CommandDefinition, path: string):
     } else if (!definition.description || definition.description.length > 100) {
       issues.push({ path, message: descriptionMessage });
     }
+  }
+  const commandWhere = `command ${show(definition.name ?? "")}`;
+  // Context menu names are free-form titles, so only chat-input names follow
+  // Discord's command-name shape.
+  checkLocalizations(
+    definition.nameLocalizations,
+    path,
+    commandWhere,
+    "nameLocalizations",
+    32,
+    issues,
+    !isContextMenu,
+  );
+  if (isContextMenu) {
+    // Discord has no description for USER/MESSAGE commands, so localized
+    // descriptions would be rejected by the API. An empty map is harmless:
+    // the payload builder never sends one.
+    const localizations: unknown = definition.descriptionLocalizations;
+    if (localizations !== undefined) {
+      if (!localizations || typeof localizations !== "object" || Array.isArray(localizations)) {
+        issues.push({
+          path,
+          message: "descriptionLocalizations must be an object mapping Discord locale codes to strings",
+        });
+      } else if (Object.keys(localizations).length) {
+        issues.push({
+          path,
+          message:
+            "context menu commands cannot have descriptionLocalizations: Discord never shows a description for them",
+        });
+      }
+    }
+  } else {
+    checkLocalizations(
+      definition.descriptionLocalizations,
+      path,
+      commandWhere,
+      "descriptionLocalizations",
+      MAX_TEXT,
+      issues,
+    );
   }
   if (definition.kind !== undefined && !["slash", "prefix", "both"].includes(definition.kind)) {
     issues.push({ path, message: `kind must be slash, prefix, or both (got ${show(definition.kind)})` });

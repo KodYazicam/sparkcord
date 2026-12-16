@@ -99,6 +99,8 @@ Maps command names and aliases to loaded commands.
 ```ts
 interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
+  nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
   kind?: "slash" | "prefix" | "both";
   category?: string;
   cooldown?: number;
@@ -123,6 +125,14 @@ displays their `description`, so it is optional there. `type` defaults to
 `"chat"` - see [`CommandType`](#commandtype-type). `cooldown` is seconds,
 `aliases` are prefix-only, and `permissions` are Discord permission names such
 as `"BanMembers"`. `kind` defaults to `"both"`.
+
+`nameLocalizations` / `descriptionLocalizations` map a
+[`DiscordLocale`](#discordlocale-type) to the text Discord shows for that
+language (sent as `name_localizations` / `description_localizations`).
+Localized names are 1-32 chars and localized descriptions 1-100;
+`descriptionLocalizations` exists for chat-input commands only, because
+Discord has no description for context menu commands. Prefix commands always
+use the canonical `name` - localizations are display-only in Discord's UI.
 
 ### `CommandContext` **type**
 
@@ -192,6 +202,8 @@ interface CommandOption {
     | "subcommandGroup"
     | "subcommand";
   required?: boolean;
+  nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
   choices?: Array<{ name: string; value: string | number }>;
   autocomplete?: boolean;
   minValue?: number;
@@ -481,6 +493,32 @@ or `command:channel:channelId` when `scope` is `"channel"` and a channel id is
 available. Chat-input commands keep that exact shape; a USER/MESSAGE command
 prefixes the key with its type (`user:report:123`), because it is a different
 Discord command even when the name matches.
+
+## Locales
+
+### `DISCORD_LOCALES`
+
+```ts
+const DISCORD_LOCALES: readonly string[]
+```
+
+Every locale code Discord accepts in command localizations, exactly as the API
+spells them (`"de"`, `"es-ES"`, `"tr"`, ...). Iterate it to build a settings
+picker or to check a hand-written config.
+
+### `isDiscordLocale`
+
+```ts
+isDiscordLocale(value: unknown): value is DiscordLocale
+```
+
+True for an exact locale code. The API is case-sensitive, so `"DE"` and
+`"de-DE"` are rejected.
+
+### `DiscordLocale` **type**
+
+The union of [`DISCORD_LOCALES`](#discord_locales) entries - the key type of
+`nameLocalizations` / `descriptionLocalizations` on commands and options.
 
 ## Help
 
