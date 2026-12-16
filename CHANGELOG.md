@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- CommonJS command, event, plugin and interaction-handler modules that assign
+  a named export (`exports.command = ...`, `exports.event = ...`) now load:
+  Node exposes them both as a named export and inside the synthetic `default`
+  (`module.exports`), and the default-first unwrapping returned that wrapper
+  instead. A `default` export still wins when it is a real definition.
+
 ## [1.2.0] - 2026-12-16
 
 A broad correctness release across options, handlers, localization, help, and
