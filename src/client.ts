@@ -6,6 +6,7 @@ import type { SparkPlugin } from "./plugins.js";
 import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import {
+  checkPrefixInvocation,
   parsePrefixArgs,
   parsePrefixInvocation,
   subcommandsFromSlash,
@@ -599,6 +600,23 @@ export class SparkBot {
     if (denied) {
       if (this.options.denyReplies !== false) await replyTo(ctx.raw, denied, { ephemeral: true });
       return { ok: false, reason: denied };
+    }
+    // Discord validates slash options before they reach the bot. Prefix
+    // arguments are mapped from raw text, so the same rules (required options,
+    // choices, value types, a real subcommand) are enforced here, before the
+    // cooldown starts: a typo must not lock the command for everyone.
+    if (ctx.kind === "prefix" && Array.isArray(ctx.args)) {
+      const { issues } = checkPrefixInvocation(ctx.args, loaded.definition.options ?? []);
+      if (issues.length) {
+        if (this.options.denyReplies !== false) {
+          await replyTo(
+            ctx.raw,
+            `Invalid usage for ${this.options.prefix}${loaded.definition.name}: ${issues.join("; ")}`,
+            { ephemeral: true },
+          );
+        }
+        return { ok: false, reason: "usage" };
+      }
     }
     const cooldown = loaded.definition.cooldown;
     if (typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown > 0) {

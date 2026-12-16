@@ -30,11 +30,13 @@ export {
   toSlashPayload,
   parsePrefixArgs,
   parsePrefixInvocation,
+  checkPrefixInvocation,
   subcommandsFromSlash,
   optionsFromSlash,
   optionsFromPrefix,
   replyTo,
   type PrefixInvocation,
+  type PrefixInvocationCheck,
 } from "./utils/slash.js";
 export {
   InteractionRouter,
