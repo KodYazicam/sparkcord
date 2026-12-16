@@ -20,10 +20,17 @@ function botWith(command: CommandDefinition): SparkBot {
   return bot;
 }
 
-const call = (bot: SparkBot, name: string, userId: string, guildId: string | null) =>
+const call = (
+  bot: SparkBot,
+  name: string,
+  userId: string,
+  guildId: string | null,
+  channelId: string | null = null,
+) =>
   bot.invoke(name, {
     userId,
     guildId,
+    channelId,
     inGuild: Boolean(guildId),
     memberPermissions: new Set(),
     raw: {},
@@ -47,6 +54,51 @@ describe("cooldown scopes", () => {
     expect((await call(bot, "ping", "u1", "g1")).ok).toBe(true);
     expect((await call(bot, "ping", "u2", "g1")).reason).toBe("cooldown");
     expect((await call(bot, "ping", "u2", "g2")).ok).toBe(true);
+  });
+
+  it("buckets channel cooldowns by channel and falls back to the user", () => {
+    expect(cooldownKey("ping", "u1", "channel", "g1", "chat", "c1")).toBe("ping:channel:c1");
+    expect(cooldownKey("ping", "u1", "channel", "g1", "chat", null)).toBe("ping:u1");
+    expect(cooldownKey("ping", "u1", "channel")).toBe("ping:u1");
+    // Context menu commands keep their type prefix in every scope.
+    expect(cooldownKey("report", "u1", "channel", "g1", "user", "c1")).toBe("user:report:channel:c1");
+  });
+
+  it("shares one window across members of a channel but not across channels", async () => {
+    const bot = botWith({ ...base, cooldown: 30, cooldownScope: "channel" });
+    expect((await call(bot, "ping", "u1", "g1", "c1")).ok).toBe(true);
+    expect((await call(bot, "ping", "u2", "g1", "c1")).reason).toBe("cooldown");
+    expect((await call(bot, "ping", "u2", "g1", "c2")).ok).toBe(true);
+  });
+
+  it("exposes channelId from messages and interactions", async () => {
+    const seen: Array<string | null> = [];
+    const bot = botWith({
+      ...base,
+      run: (ctx) => {
+        seen.push(ctx.channelId);
+        return "ok";
+      },
+    });
+    await bot.handleMessage({
+      author: { id: "u1", bot: false },
+      content: "!ping",
+      guildId: "g1",
+      channelId: "c1",
+      member: { permissions: { toArray: () => [] } },
+    });
+    await bot.handleInteraction({
+      isChatInputCommand: () => true,
+      commandName: "ping",
+      user: { id: "u1" },
+      guildId: "g1",
+      channelId: "c2",
+      memberPermissions: { toArray: () => [] },
+      options: { data: [] },
+    });
+    // A direct invoke() without a channel keeps the documented null value.
+    await call(bot, "ping", "u1", "g1");
+    expect(seen).toEqual(["c1", "c2", null]);
   });
 
   it("keeps per-user windows independent by default", async () => {
@@ -171,9 +223,10 @@ describe("permission helpers", () => {
 });
 
 describe("cooldownScope validation", () => {
-  it("accepts user and guild scopes", () => {
+  it("accepts user, guild and channel scopes", () => {
     expect(validateDefinition({ ...base, cooldown: 5, cooldownScope: "user" }, "ping.ts")).toEqual([]);
     expect(validateDefinition({ ...base, cooldown: 5, cooldownScope: "guild" }, "ping.ts")).toEqual([]);
+    expect(validateDefinition({ ...base, cooldown: 5, cooldownScope: "channel" }, "ping.ts")).toEqual([]);
   });
 
   it("rejects an unknown scope from an untyped command module", () => {
@@ -181,7 +234,7 @@ describe("cooldownScope validation", () => {
       { ...base, cooldown: 5, cooldownScope: "server" } as unknown as CommandDefinition,
       "ping.ts",
     );
-    expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user or guild/);
+    expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user, guild, or channel/);
   });
 
   it("reports an unprintable scope instead of throwing", () => {
@@ -202,7 +255,7 @@ describe("cooldownScope validation", () => {
         { ...base, cooldown: 5, cooldownScope } as unknown as CommandDefinition,
         "ping.ts",
       );
-      expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user or guild/);
+      expect(issues.map((issue) => issue.message).join("\n")).toMatch(/cooldownScope must be user, guild, or channel/);
     }
   });
 });

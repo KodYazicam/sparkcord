@@ -133,6 +133,7 @@ interface CommandContext {
   userId: string;
   guildId: string | null;
   inGuild: boolean;
+  channelId: string | null;
   memberPermissions: Set<string>;
   raw: unknown;
   args?: string[];
@@ -455,9 +456,11 @@ Expired entries are pruned once the store reaches 500 keys.
 
 ### `CooldownScope` **type**
 
-`"user" | "guild"` - the bucket a command cooldown uses. `user` (default) keeps
-one window per member; `guild` shares one window between every member of a
-guild and falls back to the user bucket in DMs.
+`"user" | "guild" | "channel"` - the bucket a command cooldown uses. `user`
+(default) keeps one window per member; `guild` shares one window between every
+member of a guild, and `channel` between everyone using one channel. Both
+shared scopes fall back to the user bucket when their id is missing (DMs for
+`guild`, a payload without a channel for `channel`).
 
 ### `cooldownKey`
 
@@ -468,14 +471,16 @@ cooldownKey(
   scope?: CooldownScope,
   guildId?: string | null,
   commandType?: CommandType,
+  channelId?: string | null,
 ): string
 ```
 
-Builds the bucket key: `command:userId` for the default `user` scope, or
-`command:guild:guildId` when `scope` is `"guild"` and a guild id is available.
-Chat-input commands keep that exact shape; a USER/MESSAGE command prefixes the
-key with its type (`user:report:123`), because it is a different Discord command
-even when the name matches.
+Builds the bucket key: `command:userId` for the default `user` scope,
+`command:guild:guildId` when `scope` is `"guild"` and a guild id is available,
+or `command:channel:channelId` when `scope` is `"channel"` and a channel id is
+available. Chat-input commands keep that exact shape; a USER/MESSAGE command
+prefixes the key with its type (`user:report:123`), because it is a different
+Discord command even when the name matches.
 
 ## Help
 
@@ -778,13 +783,15 @@ the picker directly and ignores an expired or already-acknowledged call.
 interface HandlerContextBase {
   guildId: string | null;
   inGuild: boolean;
+  channelId: string | null;
   memberPermissions: Set<string>;
   userId: string | null;
 }
 ```
 
 The facts every handler context shares. `guildId` is `null` in DMs,
-`inGuild` mirrors it, `memberPermissions` comes from the interaction payload
+`inGuild` mirrors it, `channelId` is the channel of the interaction (`null`
+when the payload has none), `memberPermissions` comes from the interaction payload
 (channel overwrites included, failing closed on a malformed value), and
 `userId` is the member who triggered the interaction. The exported
 `hasPermission`, `hasAnyPermission`, `hasAllPermissions` and `isOwner` helpers
