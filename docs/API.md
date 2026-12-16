@@ -1097,6 +1097,7 @@ for clients that only emit the deprecated pre-14.16 event.
 ```ts
 interface SparkClientLike {
   user?: { id: string; tag: string } | null;
+  isReady?: () => boolean;
   on: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
   once: (event: string, listener: (...args: unknown[]) => unknown) => unknown;
   application?: {
@@ -1108,4 +1109,6 @@ interface SparkClientLike {
 ```
 
 The minimal client surface `SparkBot` needs. A real discord.js `Client`
-satisfies it; tests can pass a mock.
+satisfies it; tests can pass a mock. `attach()` prefers `isReady()` over
+`client.user` when the client provides it, because `user` is set slightly
+before the ready event.
