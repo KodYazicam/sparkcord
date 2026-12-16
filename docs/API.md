@@ -765,9 +765,10 @@ commands or interaction handlers on the bot; a failing setup rejects the load.
 `onReady` runs once per attached client when it becomes ready. `onInteraction`
 and `onMessage` run before any routing: returning `false` stops processing and
 `handleInteraction`/`handleMessage` resolve to `{ ok: false, reason: "plugin" }`.
-`onCommand` runs after every `invoke()` with its result and cannot change it.
-Errors in the runtime hooks are logged as `[sparkcord] plugin <name> <hook>
-failed:` and never crash the bot.
+A veto skips the framework handler, so the vetoing plugin is responsible for
+answering Discord if the user should see a reply. `onCommand` runs after every
+`invoke()` with its result and cannot change it. Errors in the runtime hooks are
+logged as `[sparkcord] plugin <name> <hook> failed:` and never crash the bot.
 
 ```ts
 import type { SparkPlugin } from "sparkcord";

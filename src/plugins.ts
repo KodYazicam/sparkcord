@@ -48,7 +48,8 @@ export interface SparkPlugin {
   onReady?(bot: SparkBot, client: SparkClientLike): unknown;
   /**
    * Runs before every interaction is routed. Return `false` to stop routing
-   * (later plugins and the framework handler are skipped).
+   * (later plugins and the framework handler are skipped). Nothing answers
+   * Discord for a vetoed interaction unless this hook does.
    */
   onInteraction?(interaction: unknown, bot: SparkBot): unknown;
   /** Runs before every message is parsed. Return `false` to stop routing. */
@@ -91,7 +92,8 @@ export function assertPlugin(plugin: SparkPlugin): void {
   }
   const name: unknown = plugin.name;
   if (typeof name !== "string" || !name.trim()) {
-    throw new Error(`Invalid plugin name: expected a non-empty string (got ${name === "" ? "empty string" : typeof name})`);
+    const got = name === "" ? "empty string" : typeof name;
+    throw new Error(`Invalid plugin name: expected a non-empty string (got ${got})`);
   }
   for (const hook of HOOKS) {
     const value: unknown = plugin[hook];
