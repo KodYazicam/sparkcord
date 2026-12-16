@@ -330,13 +330,17 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
   // Same reasoning as toSlashPayload: keep the helper total for callers that
   // pass an untyped .js definition instead of a validated one.
   if (!Array.isArray(args) || !Array.isArray(spec)) return out;
-  spec.forEach((option, index) => {
+  // A nameless entry cannot be addressed by a handler and is already reported
+  // by validate: mapping it would store the argument under the literal key
+  // "undefined" and shadow nothing useful. It must not consume a positional
+  // argument either, or every option after it would receive the previous
+  // member's word; the cursor advances only for options that actually map one.
+  let cursor = 0;
+  spec.forEach((option) => {
     if (!option || typeof option !== "object") return;
-    // A nameless entry cannot be addressed by a handler and is already
-    // reported by validate: mapping it would store the argument under the
-    // literal key "undefined" and shadow nothing useful.
     if (typeof option.name !== "string" || !option.name) return;
-    const value: unknown = args[index];
+    const value: unknown = args[cursor];
+    cursor += 1;
     if (value === undefined) return;
     // Positional args are typed string[], but the helper is exported to plain
     // JavaScript: boolean coercion used to call toLowerCase() on a number and

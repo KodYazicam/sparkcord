@@ -32,6 +32,11 @@ Related: [#169 - fix(validate): guard cyclic and deeply nested option trees](htt
 
 ### Fixed
 
+- `optionsFromPrefix()` keeps positional mapping aligned when a command
+  declares an option entry without a usable name: the entry is skipped without
+  consuming an argument, so the options after it receive the words the member
+  actually typed and a required option is no longer reported missing when it
+  was provided.
 - A cyclic or absurdly deep `options` tree in a command definition is now
   reported by `validate` (and rejected by `toSlashPayload` with a clear
   `TypeError`) instead of overflowing the stack and aborting the run.
