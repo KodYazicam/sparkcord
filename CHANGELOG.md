@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Option maps keep every Discord option name as an own property: a legal
+  option named `__proto__` used to vanish from `ctx.options` (or rewrite the
+  map's prototype when its value was an object), and `checkPrefixInvocation`
+  read `Object.prototype` instead of "not provided" for it.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
