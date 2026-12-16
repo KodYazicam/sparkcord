@@ -3,6 +3,8 @@ import {
   InteractionRouter,
   customIdHead,
   interactionKind,
+  type AutocompleteContext,
+  type ComponentContext,
 } from "../src/utils/interactions.js";
 
 describe("interactionKind fallbacks", () => {
@@ -96,6 +98,8 @@ describe("InteractionRouter results", () => {
       channelId: null,
       memberPermissions: new Set(),
       userId: null,
+      values: [],
+      fields: {},
       reply: expect.any(Function),
     });
   });
@@ -172,5 +176,125 @@ describe("focused autocomplete value", () => {
   it("returns an empty query when the interaction has no options resolver", async () => {
     expect(await dispatchWith(undefined)).toBe("");
     expect(await dispatchWith({})).toBe("");
+  });
+});
+
+describe("rich handler contexts", () => {
+  it("passes select menu values and ignores non-string entries", async () => {
+    const router = new InteractionRouter();
+    let seen: ComponentContext | undefined;
+    router.onComponent({
+      customId: "pick",
+      run: (ctx) => {
+        seen = ctx;
+      },
+    });
+
+    await router.dispatch(
+      { isAnySelectMenu: () => true, customId: "pick_1", values: ["a", "b", 7, null] },
+      null,
+    );
+    expect(seen?.values).toEqual(["a", "b"]);
+    expect(seen?.fields).toEqual({});
+
+    await router.dispatch({ isButton: () => true, customId: "pick" }, null);
+    expect(seen?.values).toEqual([]);
+  });
+
+  it("passes modal text inputs by customId from a Collection-like map", async () => {
+    const router = new InteractionRouter();
+    let seen: ComponentContext | undefined;
+    router.onComponent({
+      customId: "profile",
+      run: (ctx) => {
+        seen = ctx;
+      },
+    });
+    const fields = new Map<string, { customId: string; value: string }>([
+      ["name", { customId: "name", value: "Ada" }],
+      ["bio", { customId: "bio", value: "" }],
+      ["__proto__", { customId: "__proto__", value: "safe" }],
+    ]);
+
+    await router.dispatch(
+      { isModalSubmit: () => true, customId: "profile", fields: { fields } },
+      null,
+    );
+    expect(seen?.fields).toMatchObject({ name: "Ada", bio: "" });
+    // A "__proto__" customId stays an own key instead of rewriting the map.
+    expect(Object.getOwnPropertyDescriptor(seen?.fields, "__proto__")?.value).toBe("safe");
+    expect(Object.getPrototypeOf(seen?.fields)).toBe(Object.prototype);
+  });
+
+  it("reads modal fields from an array or a bare collection and survives junk", async () => {
+    const router = new InteractionRouter();
+    const seen: ComponentContext[] = [];
+    router.onComponent({
+      customId: "profile",
+      run: (ctx) => {
+        seen.push(ctx);
+      },
+    });
+
+    await router.dispatch(
+      { isModalSubmit: () => true, customId: "profile", fields: { fields: [{ customId: "x", value: "1" }, null] } },
+      null,
+    );
+    await router.dispatch(
+      { isModalSubmit: () => true, customId: "profile", fields: new Map([["y", { customId: "y", value: "2" }]]) },
+      null,
+    );
+    await router.dispatch(
+      { isModalSubmit: () => true, customId: "profile", fields: { fields: { [Symbol.iterator]: 5 } } },
+      null,
+    );
+
+    expect(seen[0]?.fields).toEqual({ x: "1" });
+    expect(seen[1]?.fields).toEqual({ y: "2" });
+    expect(seen[2]?.fields).toEqual({});
+  });
+
+  it("exposes the focused option when the resolver returns the full object", async () => {
+    const router = new InteractionRouter();
+    let seen: AutocompleteContext | undefined;
+    router.onAutocomplete({
+      command: "search",
+      run: (ctx) => {
+        seen = ctx;
+      },
+    });
+
+    await router.dispatch(
+      {
+        isAutocomplete: () => true,
+        commandName: "search",
+        options: {
+          getFocused: (full?: boolean) => (full ? { name: "query", type: 3, value: "spark" } : "spark"),
+        },
+      },
+      null,
+    );
+
+    expect(seen?.focused).toBe("spark");
+    expect(seen?.focusedOption).toEqual({ name: "query", type: 3, value: "spark" });
+  });
+
+  it("keeps focusedOption null for a value-only resolver", async () => {
+    const router = new InteractionRouter();
+    let seen: AutocompleteContext | undefined;
+    router.onAutocomplete({
+      command: "search",
+      run: (ctx) => {
+        seen = ctx;
+      },
+    });
+
+    await router.dispatch(
+      { isAutocomplete: () => true, commandName: "search", options: { getFocused: () => "sp" } },
+      null,
+    );
+
+    expect(seen?.focused).toBe("sp");
+    expect(seen?.focusedOption).toBeNull();
   });
 });
