@@ -137,6 +137,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Malformed interaction payloads can no longer hang or reject the router:
+  `subcommandsFromSlash()` and `optionsFromSlash()` stop when a subcommand's
+  `options` point back at an ancestor instead of descending forever, and
+  `interactionKind()` treats a throwing discord.js predicate as "no match"
+  (falling back to the raw `type`) instead of letting it escape
+  `handleInteraction()`.
 - Autocomplete handlers that return their choices now have them sent.
   `handleInteraction()` always acknowledged with an empty list, so the
   documented `run({ focused }) { return [...] }` pattern showed an empty
