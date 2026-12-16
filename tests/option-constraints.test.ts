@@ -101,6 +101,8 @@ describe("option constraint validation", () => {
         { name: "d", description: "d", type: "string", maxLength: 6001 },
         { name: "e", description: "e", type: "string", maxLength: 1.5 },
         { name: "f", description: "f", type: "number", minValue: "1" as unknown as number },
+        { name: "g", description: "g", type: "string", minLength: 6001 },
+        { name: "h", description: "h", type: "string", maxLength: 0 },
       ]),
     );
     expect(issues.some((m) => m.includes('"a"') && m.includes("whole number"))).toBe(true);
@@ -109,6 +111,9 @@ describe("option constraint validation", () => {
     expect(issues.some((m) => m.includes('"d"') && m.includes("at most 6000"))).toBe(true);
     expect(issues.some((m) => m.includes('"e"') && m.includes("non-negative whole number"))).toBe(true);
     expect(issues.some((m) => m.includes('"f"') && m.includes("must be a finite number"))).toBe(true);
+    // Discord caps both ends of a string option at 6000 and max_length is 1..6000.
+    expect(issues.some((m) => m.includes('"g"') && m.includes("minLength must be at most 6000"))).toBe(true);
+    expect(issues.some((m) => m.includes('"h"') && m.includes("maxLength must be at least 1"))).toBe(true);
   });
 
   it("rejects inverted bounds", () => {
