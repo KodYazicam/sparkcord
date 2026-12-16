@@ -144,3 +144,13 @@ describe("validate name/alias collisions", () => {
     expect(await validateDir(dir, dir)).toBe(1);
   });
 });
+
+describe("registry entry shape", () => {
+  it("rejects a nullish entry with a clear error instead of a TypeError", () => {
+    const reg = new CommandRegistry();
+
+    expect(() => reg.register(null as never)).toThrow(/Invalid command name/);
+    expect(() => reg.register({ definition: null, path: "x.ts" } as never)).toThrow(/Invalid command name/);
+    expect(reg.all()).toEqual([]);
+  });
+});
