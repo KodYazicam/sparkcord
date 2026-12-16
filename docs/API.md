@@ -679,7 +679,10 @@ type AutocompleteHandler = {
 ```
 
 `focused` is the text typed into the focused option (`""` when Discord omits
-it).
+it). `run` may return an array of choices and sparkcord acknowledges the
+interaction with it; returning nothing still closes the picker with an empty
+list, and a handler that answered through `raw.respond()` itself keeps working
+even though the fallback acknowledgement then fails.
 
 ### `interactionKind`
 
