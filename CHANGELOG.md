@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Prefix argument parsing keeps apostrophes inside words: `!poll What's the
+  plan?` now yields `["What's", "the", "plan?"]` instead of one merged argument
+  with every apostrophe stripped. A single quote still opens a quoted argument
+  at the start of a token, double quotes still work mid-word (`key="a b"`), and
+  an unterminated quote at token start keeps its documented behaviour.
+- An empty quoted prefix argument (`!timeout "" 5m`) is no longer coerced to
+  `0` for an `integer`/`number` option; it stays `""` so usage validation
+  reports it. Integer tokens outside Discord's safe-integer range and number
+  tokens outside ±2^53 are kept as text and reported instead of being silently
+  rounded.
+- `parsePrefixInvocation()` no longer throws on a non-string token after a
+  subcommand-group name (`second.toLowerCase is not a function`); the group is
+  parsed and the missing subcommand is reported.
+
 ## [1.2.0] - 2026-12-16
 
 A broad correctness release across options, handlers, localization, help, and
