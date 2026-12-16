@@ -71,6 +71,15 @@ describe("unwrapModule", () => {
     const definition = { name: "x", description: "x", run: () => 1 };
     expect(unwrapModule({ default: { default: definition } })).toBe(definition);
   });
+
+  it("prefers a CommonJS named export over the synthetic default wrapper", () => {
+    const definition = { name: "x", description: "x", run: () => 1 };
+    expect(unwrapModule({ command: definition, default: { command: definition } })).toBe(definition);
+    const event = { name: "ready", run: () => 1 };
+    expect(unwrapModule({ event, default: { event } })).toBe(event);
+    const plugin = { name: "audit" };
+    expect(unwrapModule({ plugin, default: { plugin } }, ["default", "plugin"])).toBe(plugin);
+  });
 });
 
 describe("loadCommands and loadEvents", () => {
@@ -88,6 +97,17 @@ describe("loadCommands and loadEvents", () => {
     const loaded = await loadCommands(dir);
     expect(loaded.map((entry) => entry.definition.name)).toEqual(["ping", "pong"]);
     expect(loaded.map((entry) => entry.path)).toEqual([join(dir, "ping.js"), join(dir, "pong.js")]);
+  });
+
+  it("loads a CommonJS module that assigns a named export", async () => {
+    const dir = moduleDir();
+    writeFileSync(
+      join(dir, "ping.cjs"),
+      'exports.command = { name: "ping", description: "pong", run: () => "pong" };\n',
+    );
+
+    const loaded = await loadCommands(dir);
+    expect(loaded.map((entry) => entry.definition.name)).toEqual(["ping"]);
   });
 
   it("honours a custom importer instead of the filesystem", async () => {
