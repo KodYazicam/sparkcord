@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- A cyclic or absurdly deep `options` tree in a command definition is now
+  reported by `validate` (and rejected by `toSlashPayload` with a clear
+  `TypeError`) instead of overflowing the stack and aborting the run.
+
 ## [1.2.1] - 2026-12-16
 
 A hardening release for the loaders, validation, prefix parsing, `init`, and
