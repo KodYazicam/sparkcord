@@ -117,7 +117,9 @@ export async function loadCommands(
       assertLoadable(file);
       const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
       const definition = unwrapModule<CommandDefinition>(mod);
-      if (!definition?.name || typeof definition.run !== "function") {
+      // A non-string name is rejected here, with the file path, instead of
+      // surviving load() and failing later in the registry without it.
+      if (typeof definition?.name !== "string" || !definition.name || typeof definition.run !== "function") {
         throw new Error(`Invalid command module: ${file} (need export default { name, description, run })`);
       }
       loaded.push({ definition, path: file });
@@ -141,7 +143,9 @@ export async function loadEvents(
       assertLoadable(file);
       const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
       const definition = unwrapModule<EventDefinition>(mod);
-      if (!definition?.name || typeof definition.run !== "function") {
+      // Event names go straight to client.on(), which stringifies a number:
+      // `name: 123` used to register a listener for "123" that never fires.
+      if (typeof definition?.name !== "string" || !definition.name || typeof definition.run !== "function") {
         throw new Error(`Invalid event module: ${file} (need export default { name, run })`);
       }
       loaded.push({ definition, path: file });
