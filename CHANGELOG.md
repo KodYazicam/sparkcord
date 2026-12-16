@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Option value/length bounds: `CommandOption` gains `minValue`, `maxValue`
+  (for `integer`/`number`), `minLength` and `maxLength` (for `string`).
+  `toSlashPayload()` sends them as Discord's `min_value`, `max_value`,
+  `min_length` and `max_length` only when set; `validate` rejects a bound on
+  the wrong option type, a non-numeric or non-whole bound, values outside the
+  safe-integer range, `maxLength` above 6000, `min > max`, and bounds on
+  subcommands; and `checkPrefixInvocation()` enforces the same bounds on prefix
+  arguments.
 - Richer handler contexts: component (button, select, modal) handlers now
   receive `guildId`, `inGuild`, `memberPermissions`, `userId` and a
   never-throwing `reply()` helper, and autocomplete handlers receive the same

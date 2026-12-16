@@ -74,6 +74,8 @@ const AUTOCOMPLETE_TYPES = new Set(["string", "integer", "number"]);
 const MAX_OPTIONS = 25;
 const MAX_CHOICES = 25;
 const MAX_TEXT = 100;
+// Discord's cap on a string option's max_length; min_length shares the range.
+const MAX_LENGTH = 6000;
 // Discord types each choice value after the option type. INTEGER accepts only
 // whole numbers in the safe-integer range; NUMBER accepts any finite double.
 const MIN_INTEGER = Number.MIN_SAFE_INTEGER;
@@ -204,6 +206,75 @@ function checkOption(
       }
     }
   }
+  // Discord's min/max value and length bounds. A constraint on the wrong
+  // option type, a non-numeric bound, or min > max makes commands.set() fail
+  // with 50035 and drops every command, so each is reported per option here.
+  const optionType = option.type ?? "string";
+  const bounds: Array<{ field: "minValue" | "maxValue" | "minLength" | "maxLength"; value: unknown }> = [
+    { field: "minValue", value: option.minValue },
+    { field: "maxValue", value: option.maxValue },
+    { field: "minLength", value: option.minLength },
+    { field: "maxLength", value: option.maxLength },
+  ];
+  for (const { field, value } of bounds) {
+    if (value === undefined) continue;
+    const numeric = field === "minValue" || field === "maxValue";
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      issues.push({ path, message: `${where} ${field} must be a finite number (got ${show(value)})` });
+      continue;
+    }
+    if (numeric && optionType !== "integer" && optionType !== "number") {
+      issues.push({
+        path,
+        message: `${where} ${field} is only allowed on integer and number options`,
+      });
+      continue;
+    }
+    if (!numeric && optionType !== "string") {
+      issues.push({ path, message: `${where} ${field} is only allowed on string options` });
+      continue;
+    }
+    if (numeric) {
+      if (value < MIN_INTEGER || value > MAX_INTEGER) {
+        issues.push({
+          path,
+          message: `${where} ${field} must be within ${MIN_INTEGER}..${MAX_INTEGER} (got ${value})`,
+        });
+      }
+      if (optionType === "integer" && !Number.isInteger(value)) {
+        issues.push({
+          path,
+          message: `${where} ${field} must be a whole number because the option type is integer (got ${value})`,
+        });
+      }
+      continue;
+    }
+    if (!Number.isInteger(value) || value < 0) {
+      issues.push({ path, message: `${where} ${field} must be a non-negative whole number (got ${value})` });
+    } else if (field === "maxLength" && value > MAX_LENGTH) {
+      issues.push({ path, message: `${where} maxLength must be at most ${MAX_LENGTH} (got ${value})` });
+    }
+  }
+  if (
+    typeof option.minValue === "number" &&
+    typeof option.maxValue === "number" &&
+    option.minValue > option.maxValue
+  ) {
+    issues.push({
+      path,
+      message: `${where} minValue (${option.minValue}) must not exceed maxValue (${option.maxValue})`,
+    });
+  }
+  if (
+    typeof option.minLength === "number" &&
+    typeof option.maxLength === "number" &&
+    option.minLength > option.maxLength
+  ) {
+    issues.push({
+      path,
+      message: `${where} minLength (${option.minLength}) must not exceed maxLength (${option.maxLength})`,
+    });
+  }
   if (option.choices === undefined) return;
   if (!Array.isArray(option.choices)) {
     issues.push({ path, message: `${where} choices must be an array` });
@@ -280,6 +351,11 @@ function checkSubcommandOption(
   }
   if (option.autocomplete !== undefined) {
     issues.push({ path, message: `${where} subcommands cannot have autocomplete` });
+  }
+  for (const field of ["minValue", "maxValue", "minLength", "maxLength"] as const) {
+    if (option[field] !== undefined) {
+      issues.push({ path, message: `${where} subcommands cannot have ${field}` });
+    }
   }
   const children: unknown = option.options;
   if (children === undefined) {
