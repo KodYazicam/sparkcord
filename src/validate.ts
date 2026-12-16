@@ -86,6 +86,10 @@ const MAX_LENGTH = 6000;
 // whole numbers in the safe-integer range; NUMBER accepts any finite double.
 const MIN_INTEGER = Number.MIN_SAFE_INTEGER;
 const MAX_INTEGER = Number.MAX_SAFE_INTEGER;
+// Discord's channel type numbers (guild text/voice/category, DM, threads,
+// stage, directory, forum, media). A channel option may restrict its picker to
+// a subset; anything else makes commands.set() reject the payload.
+const CHANNEL_TYPES = new Set([0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16]);
 
 /**
  * Formats a value for an issue message without ever throwing. Command modules
@@ -348,6 +352,29 @@ function checkOption(
       message: `${where} minLength (${option.minLength}) must not exceed maxLength (${option.maxLength})`,
     });
   }
+  // Discord only accepts channel_types on a CHANNEL option, and an empty list
+  // would hide every channel from the picker.
+  if (option.channelTypes !== undefined) {
+    if (optionType !== "channel") {
+      issues.push({ path, message: `${where} channelTypes is only allowed on channel options` });
+    } else if (!Array.isArray(option.channelTypes)) {
+      issues.push({
+        path,
+        message: `${where} channelTypes must be an array of Discord channel type numbers`,
+      });
+    } else if (!option.channelTypes.length) {
+      issues.push({ path, message: `${where} channelTypes must list at least one channel type` });
+    } else {
+      for (const value of option.channelTypes) {
+        if (typeof value !== "number" || !Number.isInteger(value) || !CHANNEL_TYPES.has(value)) {
+          issues.push({
+            path,
+            message: `${where} channelTypes has unknown channel type ${show(value)} (allowed: ${[...CHANNEL_TYPES].join(", ")})`,
+          });
+        }
+      }
+    }
+  }
   if (option.choices === undefined) return;
   if (!Array.isArray(option.choices)) {
     issues.push({ path, message: `${where} choices must be an array` });
@@ -441,6 +468,9 @@ function checkSubcommandOption(
     if (option[field] !== undefined) {
       issues.push({ path, message: `${where} subcommands cannot have ${field}` });
     }
+  }
+  if (option.channelTypes !== undefined) {
+    issues.push({ path, message: `${where} subcommands cannot have channelTypes` });
   }
   const children: unknown = option.options;
   if (children === undefined) {

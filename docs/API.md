@@ -214,6 +214,7 @@ interface CommandOption {
   maxValue?: number;
   minLength?: number;
   maxLength?: number;
+  channelTypes?: number[];
   options?: CommandOption[];
 }
 ```
@@ -234,6 +235,14 @@ enforced by `validate` (right option type, whole numbers where Discord
 requires them, safe-integer range, `min <= max`, not on subcommands), and
 applied to prefix arguments by
 [`checkPrefixInvocation`](#checkprefixinvocation).
+
+`channelTypes` restricts a `channel` option's picker to Discord's numeric
+channel types (0 text, 2 voice, 4 category, 5 announcement, 10-12 threads,
+13 stage, 15 forum, 16 media, ...). It is sent as `channel_types` only for a
+channel option with a non-empty list; `validate` rejects it on other option
+types, non-array values, empty lists, and unknown or non-integer entries.
+Prefix invocations are unaffected: a message has no channel object to
+resolve, so the word stays a string.
 
 `subcommandGroup` and `subcommand` build Discord's nested commands
 (`/admin member ban`): a group may only contain subcommands and only appears at
