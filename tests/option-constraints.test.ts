@@ -96,7 +96,7 @@ describe("option constraint validation", () => {
     const issues = messages(
       withOptions([
         { name: "a", description: "a", type: "integer", minValue: 1.5 },
-        { name: "b", description: "b", type: "number", maxValue: Number.MAX_SAFE_INTEGER + 1 },
+        { name: "b", description: "b", type: "number", maxValue: 2 ** 53 + 2 },
         { name: "c", description: "c", type: "string", minLength: -1 },
         { name: "d", description: "d", type: "string", maxLength: 6001 },
         { name: "e", description: "e", type: "string", maxLength: 1.5 },
