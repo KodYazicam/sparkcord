@@ -8,13 +8,29 @@ export interface PermissionContext {
 }
 
 /**
+ * Iterable of member permission names for an untyped caller.
+ *
+ * These helpers are exported to plain JavaScript and downstream code builds
+ * the sets by hand: a raw number or a plain object used to crash the whole
+ * check with "permissions is not iterable" instead of failing closed. A bare
+ * string is not a permission set either - iterating it would compare single
+ * characters - so only real iterables count.
+ */
+function permissionEntries(permissions: unknown): Iterable<unknown> {
+  if (!permissions || typeof permissions === "string") return [];
+  const iterable = permissions as { [Symbol.iterator]?: unknown };
+  return typeof iterable[Symbol.iterator] === "function"
+    ? (permissions as Iterable<unknown>)
+    : [];
+}
+
+/**
  * Discord's ADMINISTRATOR bit implies every other guild permission and
  * bypasses channel overwrites. discord.js reports exactly that flag for a
  * guild owner, so the check must be case-insensitive and explicit.
  */
 export function isAdministrator(permissions?: Set<string>): boolean {
-  if (!permissions) return false;
-  for (const name of permissions) {
+  for (const name of permissionEntries(permissions)) {
     // Downstream code builds these sets by hand; a raw flag or a nullish entry
     // is a caller mistake, not a reason for a boolean helper to throw.
     if (typeof name === "string" && name.toLowerCase() === "administrator") return true;
@@ -25,8 +41,7 @@ export function isAdministrator(permissions?: Set<string>): boolean {
 /** OR of every permission name the member holds that sparkcord can resolve. */
 function memberBits(permissions?: Set<string>): bigint {
   let bits = 0n;
-  if (!permissions) return bits;
-  for (const name of permissions) {
+  for (const name of permissionEntries(permissions)) {
     if (typeof name !== "string") continue;
     const value = permissionBits(name);
     if (value !== undefined) bits |= value;
@@ -45,7 +60,7 @@ function grants(permission: string, permissions: Set<string> | undefined, bits: 
   // Not in the table (a future flag): stay fail-closed, but match the name
   // case-insensitively like the rest of the permission API.
   const wanted = typeof permission === "string" ? permission.toLowerCase() : "";
-  for (const name of permissions ?? []) {
+  for (const name of permissionEntries(permissions)) {
     if (typeof name === "string" && name.toLowerCase() === wanted) return true;
   }
   return false;
