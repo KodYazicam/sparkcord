@@ -89,17 +89,20 @@ describe("Discord's 8000-character command budget", () => {
   });
 
   it("counts the longest localization of a field, not each of them", () => {
-    // The default description is short; one locale is at the 100-char cap.
-    // Counting every localization would double-count this command.
-    const option = bigOption("a");
-    expect(
-      messages({
-        ...base,
-        description: "d",
-        descriptionLocalizations: { tr: "d".repeat(100) },
-        options: [option],
-      }),
-    ).toEqual([]);
+    // Every choice name carries the same 100-char text in three locales.
+    // Counting each localization would total 10000 for the choices alone and
+    // reject the command; Discord counts only the longest variant per field.
+    const localized: CommandOption = {
+      name: "a",
+      description: "d",
+      type: "string",
+      choices: Array.from({ length: 25 }, (_, index) => ({
+        name: `choice-${index}`.padEnd(100, "x"),
+        value: `value-${index}`,
+        nameLocalizations: { de: "d".repeat(100), tr: "t".repeat(100), fr: "f".repeat(100) },
+      })),
+    };
+    expect(messages({ ...base, options: [localized] })).toEqual([]);
   });
 });
 
