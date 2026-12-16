@@ -222,6 +222,32 @@ An event handler may throw or reject; sparkcord contains it. The listener logs `
 
 Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched.
 
+Prefer files? Pass `componentsDir` and drop one handler per file:
+
+```ts
+// src/components/ticket.ts - a component handler (customId = first custom_id segment)
+export default {
+  customId: "ticket", // "ticket_open_42" dispatches here with args ["open", "42"]
+  run({ raw, args }) {
+    return raw.reply(`Ticket action: ${args.join(" ")}`);
+  },
+};
+
+// src/components/ban-autocomplete.ts - an autocomplete handler for /ban
+export default {
+  command: "ban",
+  run({ focused }) {
+    return [{ name: focused || "everyone", value: focused || "everyone" }];
+  },
+};
+```
+
+```ts
+const bot = await createSparkBot({ commandsDir, componentsDir: "./src/components" });
+```
+
+A module that sets `customId` registers a component handler; one that sets `command` registers an autocomplete handler. Setting both or neither is an error, and two files for the same id are rejected at load instead of silently shadowing each other. `component` / `autocomplete` named exports work like `command` does for command modules.
+
 An autocomplete handler receives `{ raw, focused, bot }`. `focused` is the text currently typed into the focused option (`""` when Discord omits it), so a handler can filter `ctx.focused` directly. It runs only when the command's `ownerOnly`, `guildOnly`, and `permissions` checks pass, exactly like `run`.
 
 If a component or autocomplete handler throws, the error is contained: sparkcord logs `[sparkcord] <kind> <id> failed: …` and `bot.handleInteraction` returns `{ ok: false, reason }` instead of rejecting, so one broken button cannot crash the bot. The `interactionCreate` and `messageCreate` listeners log anything unexpected rather than letting it become an unhandled rejection.
