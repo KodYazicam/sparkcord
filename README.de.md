@@ -143,7 +143,7 @@ Prüfreihenfolge:
 1. `ownerOnly` gegen `options.owners`
 2. `guildOnly`
 3. `permissions` (nur in Guilds; Namen wie `BanMembers`, `ManageMessages`)
-4. Cooldown (`command:userId`, mit `cooldownScope: "guild"` als `command:guild:guildId`)
+4. Cooldown (`command:userId`, mit `cooldownScope: "guild"` als `command:guild:guildId`, mit `"channel"` als `command:channel:channelId`)
 
 `Administrator` erfüllt jeden Eintrag in `permissions` — das ist Discords eigene Regel. discord.js meldet für den Serverinhaber genau dieses Flag, daher werden Inhaber und vollberechtigte Rollen bei Moderationsbefehlen nicht abgelehnt. `Administrator` erfüllt `ownerOnly` **nicht** und macht einen Guild-only-Befehl nicht in DMs nutzbar; importiere `isAdministrator` aus `sparkcord`, wenn du dieselbe Prüfung in eigenem Code brauchst.
 

@@ -93,6 +93,7 @@ describe("InteractionRouter results", () => {
       bot,
       guildId: null,
       inGuild: false,
+      channelId: null,
       memberPermissions: new Set(),
       userId: null,
       reply: expect.any(Function),

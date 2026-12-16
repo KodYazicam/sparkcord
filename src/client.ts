@@ -34,6 +34,7 @@ export interface InvokeResult {
 type InvocationContext = {
   userId: string;
   guildId?: string | null;
+  channelId?: string | null;
   inGuild: boolean;
   memberPermissions: Set<string>;
   raw: unknown;
@@ -365,6 +366,7 @@ export class SparkBot {
       targetMessage?: { id?: string } | null;
       user?: { id: string };
       guildId?: string | null;
+      channelId?: string | null;
       memberPermissions?: { toArray?: () => string[] } | null;
       member?: { permissions?: { toArray?: () => string[] } };
       respond?: (choices: unknown[]) => unknown;
@@ -445,6 +447,7 @@ export class SparkBot {
       return this.invoke(commandName, {
         userId: ix.user?.id ?? "",
         guildId: ix.guildId ?? null,
+        channelId: ix.channelId ?? null,
         inGuild: Boolean(ix.guildId),
         memberPermissions: memberPermissionsOf(ix),
         raw: interaction,
@@ -478,6 +481,7 @@ export class SparkBot {
     return this.invoke(commandName, {
       userId: ix.user?.id ?? "",
       guildId: ix.guildId ?? null,
+      channelId: ix.channelId ?? null,
       inGuild: Boolean(ix.guildId),
       memberPermissions: memberPermissionsOf(ix),
       raw: interaction,
@@ -504,6 +508,7 @@ export class SparkBot {
       author?: { bot?: boolean; id: string };
       content?: string;
       guildId?: string | null;
+      channelId?: string | null;
       member?: { permissions?: { toArray?: () => string[] } };
     };
     if (msg.author?.bot) return { ok: false, reason: "bot" };
@@ -515,6 +520,7 @@ export class SparkBot {
     return this.invoke(loaded.definition.name, {
       userId: msg.author?.id ?? "",
       guildId: msg.guildId ?? null,
+      channelId: msg.channelId ?? null,
       inGuild: Boolean(msg.guildId),
       // Messages have no memberPermissions property, so this falls back to
       // member.permissions; the helper keeps a malformed mock total.
@@ -600,6 +606,7 @@ export class SparkBot {
           loaded.definition.cooldownScope,
           ctx.guildId,
           commandType,
+          ctx.channelId,
         ),
         cooldown,
       );
@@ -625,6 +632,7 @@ export class SparkBot {
       const value = await loaded.definition.run({
         ...ctx,
         guildId: ctx.guildId ?? null,
+        channelId: typeof ctx.channelId === "string" ? ctx.channelId : null,
         bot: this,
         command: loaded.definition,
         commandType,
