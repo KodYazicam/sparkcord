@@ -35,7 +35,17 @@ export interface CommandOption {
   nameLocalizations?: Partial<Record<DiscordLocale, string>>;
   /** Localized option descriptions by Discord locale (`description_localizations`). */
   descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
-  choices?: Array<{ name: string; value: string | number }>;
+  /**
+   * Fixed values for this option. Each choice may localize its displayed name
+   * with `nameLocalizations`; matching (slash values and prefix words) always
+   * uses `value`.
+   */
+  choices?: Array<{
+    name: string;
+    value: string | number;
+    /** Localized choice names by Discord locale (sent as `name_localizations`). */
+    nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  }>;
   /** Open Discord's autocomplete picker for this option; handled by `onAutocomplete`. */
   autocomplete?: boolean;
   /** Smallest accepted value of an `integer`/`number` option (Discord's `min_value`). */
