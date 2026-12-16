@@ -113,6 +113,8 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
   cooldownScope?: CooldownScope;
   guildOnly?: boolean;
   ownerOnly?: boolean;
+  /** Marks a CHAT_INPUT command as age-restricted (Discord's `nsfw`). */
+  nsfw?: boolean;
   permissions?: string[];
   options?: CommandOption[];
   aliases?: string[];

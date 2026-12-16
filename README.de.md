@@ -95,6 +95,7 @@ const ping: CommandDefinition = {
   cooldownScope: "user", // "guild" shares one window per server
   guildOnly: false,
   ownerOnly: false,
+  nsfw: false,           // age-restricted; chat-input commands only
   permissions: [],       // Discord permission names, e.g. "BanMembers"
   aliases: ["p"],        // prefix only
   options: [
