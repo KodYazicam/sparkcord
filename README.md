@@ -275,7 +275,7 @@ export default {
 
 An event handler may throw or reject; sparkcord contains it. The listener logs `[sparkcord] event <name> failed: …` and returns normally, so one broken event module cannot become an unhandled rejection that terminates the process.
 
-Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched. Component handlers receive `{ raw, customId, args, bot, guildId, inGuild, memberPermissions, userId, reply }`: `reply()` never throws, and the permission fields work with the exported `hasPermission` / `isOwner` helpers.
+Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched, and a second handler for the same id or command throws instead of silently replacing the first. Component handlers receive `{ raw, customId, args, bot, guildId, inGuild, memberPermissions, userId, reply }`: `reply()` never throws, and the permission fields work with the exported `hasPermission` / `isOwner` helpers.
 
 Prefer files? Pass `componentsDir` and drop one handler per file:
 

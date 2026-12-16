@@ -13,6 +13,13 @@ All notable changes to this project are documented here. The format follows
   command context already does, so one handler registered for `/admin` can
   branch between `/admin ban` and `/admin kick`.
 
+### Changed
+
+- `InteractionRouter#onComponent` / `#onAutocomplete` reject a second handler
+  for the same id or command (case-insensitively) instead of silently
+  replacing the first, matching `CommandRegistry`. Plugins and direct
+  registrations now fail at startup rather than shadowing a handler.
+
 ### Fixed
 
 - Prefix commands now check channel-scoped member permissions when the message
