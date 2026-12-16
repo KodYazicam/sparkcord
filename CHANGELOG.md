@@ -82,6 +82,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Command and event modules whose `name` is not a non-empty string are
+  rejected by the loader with the file path. A numeric event name used to load
+  and then register under its stringified form (`"123"`), so the handler
+  silently never ran; a numeric command name failed later without the path.
 - Slash registration and `sparkcord validate` now enforce Discord's cap of 100
   `CHAT_INPUT` commands per scope. A 101st command used to pass validation and
   then make the whole bulk overwrite fail, leaving every slash command
