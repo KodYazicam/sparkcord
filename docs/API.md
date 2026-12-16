@@ -204,7 +204,11 @@ interface CommandOption {
   required?: boolean;
   nameLocalizations?: Partial<Record<DiscordLocale, string>>;
   descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
-  choices?: Array<{ name: string; value: string | number }>;
+  choices?: Array<{
+    name: string;
+    value: string | number;
+    nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  }>;
   autocomplete?: boolean;
   minValue?: number;
   maxValue?: number;
@@ -217,6 +221,10 @@ interface CommandOption {
 One entry of `CommandDefinition.options`. `type` defaults to `"string"`.
 `autocomplete` is only valid on `string`, `integer` and `number` options, and
 cannot be combined with `choices`.
+
+Each choice may set `nameLocalizations` (1-100 chars per locale), sent as
+Discord's `name_localizations` so the picker label is translated while
+`value` stays the key that slash values and prefix words are matched against.
 
 `minValue` / `maxValue` are Discord's `min_value` / `max_value` for
 `integer` and `number` options; `minLength` / `maxLength` are `min_length` /
@@ -606,7 +614,8 @@ toSlashPayload(command: CommandDefinition): Record<string, unknown>
 ```
 
 The Discord application-command payload for one command. It maps option types,
-keeps `autocomplete` when set, sets `dm_permission: false` for `guildOnly` or a
+keeps `autocomplete` when set, sends a choice's `name_localizations` when set,
+sets `dm_permission: false` for `guildOnly` or a
 non-empty `permissions` list, and sets `default_member_permissions` from
 `permissions` (throwing on an unknown permission name). Context menu commands
 (`type: "user"` / `"message"`) become Discord types 2 / 3 with just a name and
