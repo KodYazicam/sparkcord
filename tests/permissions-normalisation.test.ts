@@ -135,3 +135,28 @@ describe("malformed permissions field", () => {
     );
   });
 });
+
+describe("malformed permission context", () => {
+  it("fails closed instead of throwing when the context is not an object", () => {
+    for (const malformed of [null, undefined, 7, "guild"]) {
+      const value = malformed as never;
+      expect(hasPermission(value, "BanMembers")).toBe(false);
+      expect(hasAnyPermission(value, ["BanMembers"])).toBe(false);
+      expect(hasAllPermissions(value, ["BanMembers"])).toBe(false);
+      // Even the vacuous empty list must not pass a malformed context.
+      expect(hasAllPermissions(value, [])).toBe(false);
+      // A public command has no gate to trip over a missing context...
+      expect(checkCommandAccess(command(), value)).toBeNull();
+      // ...but a guild-only one still denies.
+      expect(checkCommandAccess(command({ guildOnly: true }), value)).toMatch(/server/);
+    }
+  });
+
+  it("denies instead of throwing when the command is not an object", () => {
+    for (const malformed of [null, undefined, 7, "ban"]) {
+      expect(checkCommandAccess(malformed as never, ctx)).toBe(
+        "This command has an invalid permission configuration.",
+      );
+    }
+  });
+});

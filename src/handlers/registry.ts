@@ -105,6 +105,10 @@ export class CommandRegistry {
 
   /** Name or alias lookup. Aliases and the default type belong to chat-input commands. */
   resolve(name: string, type: CommandType = "chat"): LoadedCommand | undefined {
+    // The registry is exported and invoke() is public: an untyped caller can
+    // pass null or a number, which used to throw from toLowerCase() instead of
+    // simply not matching a command.
+    if (typeof name !== "string") return undefined;
     const key = name.toLowerCase();
     const direct = this.byKey.get(keyOf(type, key));
     if (direct) return direct;

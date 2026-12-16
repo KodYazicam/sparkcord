@@ -126,6 +126,11 @@ function optionsPayload(
 }
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
+  // Exported to plain JavaScript: a nullish entry used to throw a bare
+  // "Cannot read properties of null" instead of naming the argument.
+  if (!command || typeof command !== "object") {
+    throw new TypeError("Invalid command definition: expected an object with name and description");
+  }
   // Only undefined means chat: validate reports type: null as invalid, so
   // silently building a chat payload for it would hide the mistake.
   const type: unknown = command.type === undefined ? "chat" : command.type;
