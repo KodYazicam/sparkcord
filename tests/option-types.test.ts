@@ -12,6 +12,8 @@ const base: CommandDefinition = {
 describe("option types", () => {
   it("maps every supported option type to Discord's numeric type", () => {
     const expected: Record<NonNullable<CommandOption["type"]>, number> = {
+      subcommand: 1,
+      subcommandGroup: 2,
       string: 3,
       integer: 4,
       boolean: 5,
