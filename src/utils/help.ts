@@ -166,11 +166,22 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
           : command.type === "message"
             ? " (message menu)"
             : "";
+      // The header advertises the prefix, so a command the prefix cannot run
+      // must say so; the reverse is just as invisible otherwise. "both" and an
+      // unset/unknown kind need no marker.
+      const mode =
+        command.type !== "chat"
+          ? ""
+          : command.kind === "slash"
+            ? " (slash only)"
+            : command.kind === "prefix"
+              ? " (prefix only)"
+              : "";
       const aliases =
         command.type !== "chat" || opts.aliases === false || !command.aliases.length
           ? ""
           : ` (aliases: ${command.aliases.map((alias) => `\`${alias}\``).join(", ")})`;
-      lines.push(`- \`${command.name}\` - ${command.description}${menu}${aliases}`);
+      lines.push(`- \`${command.name}\` - ${command.description}${menu}${mode}${aliases}`);
     }
   }
 

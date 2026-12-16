@@ -145,6 +145,9 @@ All notable changes to this project are documented here. The format follows
   `name_localizations` so Discord translates the picker label while matching
   keeps using `value`. `validate` rejects unknown locale codes, non-object maps,
   and non-string or oversized values, and prefix parsing is unchanged.
+- `renderHelp()` now tags chat-input commands declared `kind: "slash"` /
+  `"prefix"` as `(slash only)` / `(prefix only)` instead of listing them as if
+  the prefix could run them (and vice versa). `"both"` stays unmarked.
 
 ### Changed
 
