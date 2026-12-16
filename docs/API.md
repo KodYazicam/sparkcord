@@ -755,10 +755,12 @@ Routes button, select-menu, modal and autocomplete interactions by id.
   command name.
 - `onComponent(handler: ComponentHandler): this` - registers a component
   handler under the first `customId` segment. Throws when `customId` contains a
-  second `_` segment or characters outside `[a-zA-Z0-9-]`, since `dispatch()`
-  could never match such a handler.
+  second `_` segment, uses characters outside `[a-zA-Z0-9-]`, or already has a
+  handler (ids are case-insensitive), since `dispatch()` could never match such
+  a handler or would silently shadow the first one.
 - `onAutocomplete(handler: AutocompleteHandler): this` - registers an
-  autocomplete handler.
+  autocomplete handler. Throws for a duplicate command name
+  (case-insensitive), matching the component registry.
 - `dispatch(raw: unknown, bot: unknown): Promise<{ ok: boolean; reason?: string; value?: unknown }>` -
   runs the matching handler. Misses report `"bad-custom-id"`, `"no-component"`,
   `"no-autocomplete"`, or the interaction kind.

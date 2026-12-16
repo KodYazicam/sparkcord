@@ -32,4 +32,26 @@ describe("component handler registration", () => {
     router.onComponent({ customId: "Ticket", run: () => "x" });
     expect([...router.components.keys()]).toEqual(["ticket"]);
   });
+
+  it("rejects a duplicate id, case-insensitively, and keeps the first handler", async () => {
+    const router = new InteractionRouter();
+    router.onComponent({ customId: "ticket", run: () => "first" });
+    expect(() => router.onComponent({ customId: "Ticket", run: () => "second" })).toThrow(
+      /Duplicate component handler/,
+    );
+    expect(router.components.size).toBe(1);
+    expect(await router.dispatch({ isButton: () => true, customId: "ticket" }, null)).toEqual({
+      ok: true,
+      value: "first",
+    });
+  });
+
+  it("rejects a duplicate autocomplete command, case-insensitively", () => {
+    const router = new InteractionRouter();
+    router.onAutocomplete({ command: "ban", run: () => [] });
+    expect(() => router.onAutocomplete({ command: "Ban", run: () => [] })).toThrow(
+      /Duplicate autocomplete handler/,
+    );
+    expect(router.autocomplete.size).toBe(1);
+  });
 });
