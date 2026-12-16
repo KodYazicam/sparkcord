@@ -332,6 +332,10 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
   if (!Array.isArray(args) || !Array.isArray(spec)) return out;
   spec.forEach((option, index) => {
     if (!option || typeof option !== "object") return;
+    // A nameless entry cannot be addressed by a handler and is already
+    // reported by validate: mapping it would store the argument under the
+    // literal key "undefined" and shadow nothing useful.
+    if (typeof option.name !== "string" || !option.name) return;
     const value: unknown = args[index];
     if (value === undefined) return;
     // Positional args are typed string[], but the helper is exported to plain

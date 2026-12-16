@@ -94,3 +94,15 @@ describe("subcommand parsing robustness", () => {
     ]);
   });
 });
+
+describe("prefix option mapping", () => {
+  it("ignores a nameless option entry instead of storing an undefined key", () => {
+    expect(optionsFromPrefix(["hello"], [{ description: "x", type: "string" } as CommandOption])).toEqual({});
+    expect(
+      optionsFromPrefix(["hello", "5"], [
+        { description: "nameless" } as CommandOption,
+        { name: "count", description: "count", type: "integer" },
+      ]),
+    ).toEqual({ count: 5 });
+  });
+});
