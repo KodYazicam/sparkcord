@@ -19,6 +19,16 @@ export class CommandRegistry {
     if (aliasOwner) {
       throw new Error(`Duplicate command: ${name} (already an alias of ${aliasOwner})`);
     }
+    // Context menu commands are interactions only: a `kind: "prefix"` would
+    // otherwise register a command that can never be typed, and prefixable()
+    // would happily hand it a message with no user or message target.
+    const type: unknown = command.definition.type;
+    if (type !== undefined && type !== "chat" && type !== "user" && type !== "message") {
+      throw new Error(`Invalid command type for ${name}: expected "chat", "user", or "message"`);
+    }
+    if ((type === "user" || type === "message") && command.definition.kind === "prefix") {
+      throw new Error(`Invalid kind for ${name}: context menu commands are slash-only`);
+    }
     const aliases = command.definition.aliases;
     if (aliases !== undefined && !Array.isArray(aliases)) {
       throw new Error(`Invalid aliases for ${name}: expected an array of lowercase names`);
@@ -99,6 +109,9 @@ export class CommandRegistry {
   prefixable(name: string): LoadedCommand | undefined {
     const found = this.resolve(name);
     if (!found) return undefined;
+    // A context menu command has no chat representation: it needs the target
+    // user or message that only an interaction carries.
+    if ((found.definition.type ?? "chat") !== "chat") return undefined;
     const kind = found.definition.kind ?? "both";
     return kind === "slash" ? undefined : found;
   }

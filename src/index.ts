@@ -52,6 +52,7 @@ export type {
   CommandContext,
   CommandKind,
   CommandOption,
+  CommandType,
   CooldownScope,
   EventDefinition,
   SparkOptions,

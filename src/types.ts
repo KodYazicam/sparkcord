@@ -1,5 +1,12 @@
 export type CommandKind = "slash" | "prefix" | "both";
 
+/**
+ * Discord application-command type: a chat-input (slash) command, or a
+ * right-click context menu command on a user or a message. Context menu
+ * commands only exist as interactions; there is nothing to type in chat.
+ */
+export type CommandType = "chat" | "user" | "message";
+
 /** Bucket a command cooldown by member (default) or by whole guild. */
 export type CooldownScope = "user" | "guild";
 
@@ -39,7 +46,15 @@ export interface CommandContext {
   raw: unknown;
   args?: string[];
   options: Record<string, unknown>;
+  /** Entry point: prefix messages and all interactions are `"slash"`. */
   kind: "slash" | "prefix";
+  /** Discord application-command type that invoked this command. */
+  commandType: CommandType;
+  /**
+   * Id of the user or message a context menu command was invoked on, or null
+   * for chat-input and prefix commands.
+   */
+  targetId: string | null;
   /** Subcommand that was invoked (`/admin ban` -> `"ban"`), or null. */
   subcommand: string | null;
   /** Subcommand group that was invoked (`/admin ban` -> `"admin"`), or null. */
@@ -49,7 +64,17 @@ export interface CommandContext {
 
 export interface CommandDefinition<Ctx = CommandContext> {
   name: string;
-  description: string;
+  /**
+   * Shown in Discord's slash-command picker. Required for chat-input commands;
+   * ignored by Discord for context menu commands, where it is optional.
+   */
+  description?: string;
+  /**
+   * Discord application-command type. Defaults to `"chat"` (a slash command);
+   * `"user"` / `"message"` register a right-click context menu command, which
+   * can only be invoked as an interaction.
+   */
+  type?: CommandType;
   kind?: CommandKind;
   category?: string;
   cooldown?: number;

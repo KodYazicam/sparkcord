@@ -339,28 +339,51 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (!definition || typeof definition !== "object") {
     return [{ path, message: "module must export a command object" }];
   }
+  const rawType: unknown = definition.type;
+  if (rawType !== undefined && rawType !== "chat" && rawType !== "user" && rawType !== "message") {
+    issues.push({ path, message: `type must be chat, user, or message (got ${show(rawType)})` });
+  }
+  // An invalid type falls back to chat-input rules, so the definition is still
+  // checked for the fields a slash command needs.
+  const commandType = rawType === "user" || rawType === "message" ? rawType : "chat";
+  const isContextMenu = commandType !== "chat";
   const nameMessage = `name must be 1-32 chars of [a-z0-9_-] (got ${show(definition.name)})`;
-  const descriptionMessage = `description is required and must be 1-100 chars (got ${definition.description?.length ?? 0})`;
   if (typeof definition.name !== "string") {
     issues.push({
       path,
       message: definition.name ? `name must be a string (got ${show(definition.name)})` : nameMessage,
     });
+  } else if (isContextMenu) {
+    // Discord renders USER/MESSAGE command names as a title, so spaces and
+    // capitals are allowed - unlike the lowercase CHAT_INPUT name pattern.
+    if (!definition.name.trim() || definition.name.length > 32) {
+      issues.push({
+        path,
+        message: `context menu name must be 1-32 characters (got ${definition.name.length})`,
+      });
+    }
   } else if (!definition.name || !NAME_PATTERN.test(definition.name)) {
     issues.push({ path, message: nameMessage });
   }
-  if (typeof definition.description !== "string") {
-    issues.push({
-      path,
-      message: definition.description
-        ? `description must be a string (got ${show(definition.description)})`
-        : descriptionMessage,
-    });
-  } else if (!definition.description || definition.description.length > 100) {
-    issues.push({ path, message: descriptionMessage });
+  if (!isContextMenu) {
+    // Discord never sends a description for a context menu command, so it is
+    // only required (and only checked) for chat-input commands.
+    const descriptionMessage = `description is required and must be 1-100 chars (got ${definition.description?.length ?? 0})`;
+    if (typeof definition.description !== "string") {
+      issues.push({
+        path,
+        message: definition.description
+          ? `description must be a string (got ${show(definition.description)})`
+          : descriptionMessage,
+      });
+    } else if (!definition.description || definition.description.length > 100) {
+      issues.push({ path, message: descriptionMessage });
+    }
   }
   if (definition.kind !== undefined && !["slash", "prefix", "both"].includes(definition.kind)) {
     issues.push({ path, message: `kind must be slash, prefix, or both (got ${show(definition.kind)})` });
+  } else if (isContextMenu && definition.kind === "prefix") {
+    issues.push({ path, message: "context menu commands are slash-only; kind cannot be prefix" });
   }
   if (definition.cooldown !== undefined && (!Number.isFinite(definition.cooldown) || definition.cooldown <= 0)) {
     issues.push({ path, message: `cooldown must be a positive number of seconds (got ${show(definition.cooldown)})` });
@@ -405,7 +428,20 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       }
     }
   }
-  if (definition.options !== undefined) {
+  if (isContextMenu && Array.isArray(definition.aliases) && definition.aliases.length) {
+    issues.push({
+      path,
+      message: "context menu commands cannot be invoked with a prefix, so aliases are not supported",
+    });
+  }
+  if (isContextMenu) {
+    // Discord rejects options on USER/MESSAGE commands; an empty array is
+    // harmless because the payload builder never sends it.
+    const options: unknown = definition.options;
+    if (options !== undefined && (!Array.isArray(options) || options.length)) {
+      issues.push({ path, message: "context menu commands cannot have options" });
+    }
+  } else if (definition.options !== undefined) {
     checkOptions(definition.options, path, issues, 0);
   }
   if (typeof definition.run !== "function") {
@@ -456,7 +492,7 @@ export async function validateCommands(
   if (slashable.length > MAX_SLASH_COMMANDS) {
     issues.push({
       path: dir,
-      message: `${slashable.length} slash commands loaded, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; mark some commands kind: "prefix" or remove them`,
+      message: `${slashable.length} application commands loaded, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; remove some commands (chat-input commands can be marked kind: "prefix")`,
     });
   }
   for (const command of loaded) {

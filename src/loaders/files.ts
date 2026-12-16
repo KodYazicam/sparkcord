@@ -132,7 +132,7 @@ export async function loadCommands(
       // A non-string name is rejected here, with the file path, instead of
       // surviving load() and failing later in the registry without it.
       if (typeof definition?.name !== "string" || !definition.name || typeof definition.run !== "function") {
-        throw new Error(`Invalid command module: ${file} (need export default { name, description, run })`);
+        throw new Error(`Invalid command module: ${file} (need export default { name, run })`);
       }
       loaded.push({ definition, path: file });
     } catch (error) {
