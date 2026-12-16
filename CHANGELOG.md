@@ -22,6 +22,10 @@ All notable changes to this project are documented here. The format follows
   documented "Invalid command name" error instead of a bare `TypeError`.
 - `optionsFromPrefix()` ignores option entries without a usable name instead
   of storing the argument under the literal key `undefined`.
+- `SparkBot.load()` rejects malformed `SparkOptions` instead of silently
+  disabling a feature: a non-string `prefix`, an `owners` list that is not an
+  array of id strings, an empty `devGuildId`, an unknown `readyEvent`, or a
+  non-boolean `autoRegister` / `denyReplies`.
 
 ## [1.2.1] - 2026-12-16
 

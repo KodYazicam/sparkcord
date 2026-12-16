@@ -118,6 +118,37 @@ export class SparkBot {
   }
 
   async load(): Promise<this> {
+    // SparkOptions is plain JavaScript at runtime. A numeric prefix, a string
+    // owners list, or a typo'd readyEvent used to be accepted silently and then
+    // disable prefix commands, owner checks, or readiness for the whole run, so
+    // reject them at startup like the directory options below.
+    const prefix: unknown = this.options.prefix;
+    if (typeof prefix !== "string") {
+      throw new Error(`prefix must be a string (got ${typeof prefix})`);
+    }
+    const owners: unknown = this.options.owners;
+    if (
+      owners !== undefined &&
+      (!Array.isArray(owners) || owners.some((id) => typeof id !== "string"))
+    ) {
+      throw new Error("owners must be an array of user id strings");
+    }
+    const devGuildId: unknown = this.options.devGuildId;
+    if (devGuildId !== undefined && (typeof devGuildId !== "string" || !devGuildId)) {
+      throw new Error("devGuildId must be a non-empty string");
+    }
+    const readyEvent: unknown = this.options.readyEvent;
+    if (readyEvent !== undefined && readyEvent !== "clientReady" && readyEvent !== "ready") {
+      throw new Error('readyEvent must be "clientReady" or "ready"');
+    }
+    const autoRegister: unknown = this.options.autoRegister;
+    if (autoRegister !== undefined && typeof autoRegister !== "boolean") {
+      throw new Error("autoRegister must be a boolean");
+    }
+    const denyReplies: unknown = this.options.denyReplies;
+    if (denyReplies !== undefined && typeof denyReplies !== "boolean") {
+      throw new Error("denyReplies must be a boolean");
+    }
     // A missing or non-directory commandsDir used to load zero commands and
     // then bulk-overwrite Discord's command list with an empty payload on
     // ready. `validate` already reports this as an error; the runtime must too.
