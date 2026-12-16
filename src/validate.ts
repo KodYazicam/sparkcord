@@ -11,9 +11,45 @@ export interface ValidationIssue {
 
 /**
  * Discord's cap on CHAT_INPUT commands per scope (global or one guild).
- * Exceeding it rejects the whole bulk overwrite, so no command is registered.
+ * Exceeding any per-type cap rejects the whole bulk overwrite, so no command
+ * is registered.
  */
 export const MAX_SLASH_COMMANDS = 100;
+/** Discord's per-scope cap on USER context menu commands. */
+export const MAX_USER_COMMANDS = 15;
+/** Discord's per-scope cap on MESSAGE context menu commands. */
+export const MAX_MESSAGE_COMMANDS = 15;
+
+/** How many application commands of each Discord type a payload holds. */
+export interface CommandTypeCounts {
+  chat: number;
+  user: number;
+  message: number;
+}
+
+/**
+ * Discord caps each command type separately (100 CHAT_INPUT, 15 USER and
+ * 15 MESSAGE per scope), not their sum. Returns one message per exceeded type.
+ */
+export function commandLimitIssues(counts: CommandTypeCounts): string[] {
+  const issues: string[] = [];
+  if (counts.chat > MAX_SLASH_COMMANDS) {
+    issues.push(
+      `${counts.chat} CHAT_INPUT commands found, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; mark some commands kind: "prefix" or remove them`,
+    );
+  }
+  if (counts.user > MAX_USER_COMMANDS) {
+    issues.push(
+      `${counts.user} USER commands found, but Discord allows at most ${MAX_USER_COMMANDS} per scope; remove some commands`,
+    );
+  }
+  if (counts.message > MAX_MESSAGE_COMMANDS) {
+    issues.push(
+      `${counts.message} MESSAGE commands found, but Discord allows at most ${MAX_MESSAGE_COMMANDS} per scope; remove some commands`,
+    );
+  }
+  return issues;
+}
 
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
 const OPTION_TYPES = new Set([
@@ -339,28 +375,51 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (!definition || typeof definition !== "object") {
     return [{ path, message: "module must export a command object" }];
   }
+  const rawType: unknown = definition.type;
+  if (rawType !== undefined && rawType !== "chat" && rawType !== "user" && rawType !== "message") {
+    issues.push({ path, message: `type must be chat, user, or message (got ${show(rawType)})` });
+  }
+  // An invalid type falls back to chat-input rules, so the definition is still
+  // checked for the fields a slash command needs.
+  const commandType = rawType === "user" || rawType === "message" ? rawType : "chat";
+  const isContextMenu = commandType !== "chat";
   const nameMessage = `name must be 1-32 chars of [a-z0-9_-] (got ${show(definition.name)})`;
-  const descriptionMessage = `description is required and must be 1-100 chars (got ${definition.description?.length ?? 0})`;
   if (typeof definition.name !== "string") {
     issues.push({
       path,
       message: definition.name ? `name must be a string (got ${show(definition.name)})` : nameMessage,
     });
+  } else if (isContextMenu) {
+    // Discord renders USER/MESSAGE command names as a title, so spaces and
+    // capitals are allowed - unlike the lowercase CHAT_INPUT name pattern.
+    if (!definition.name.trim() || definition.name.length > 32) {
+      issues.push({
+        path,
+        message: `context menu name must be 1-32 characters (got ${definition.name.length})`,
+      });
+    }
   } else if (!definition.name || !NAME_PATTERN.test(definition.name)) {
     issues.push({ path, message: nameMessage });
   }
-  if (typeof definition.description !== "string") {
-    issues.push({
-      path,
-      message: definition.description
-        ? `description must be a string (got ${show(definition.description)})`
-        : descriptionMessage,
-    });
-  } else if (!definition.description || definition.description.length > 100) {
-    issues.push({ path, message: descriptionMessage });
+  if (!isContextMenu) {
+    // Discord never sends a description for a context menu command, so it is
+    // only required (and only checked) for chat-input commands.
+    const descriptionMessage = `description is required and must be 1-100 chars (got ${definition.description?.length ?? 0})`;
+    if (typeof definition.description !== "string") {
+      issues.push({
+        path,
+        message: definition.description
+          ? `description must be a string (got ${show(definition.description)})`
+          : descriptionMessage,
+      });
+    } else if (!definition.description || definition.description.length > 100) {
+      issues.push({ path, message: descriptionMessage });
+    }
   }
   if (definition.kind !== undefined && !["slash", "prefix", "both"].includes(definition.kind)) {
     issues.push({ path, message: `kind must be slash, prefix, or both (got ${show(definition.kind)})` });
+  } else if (isContextMenu && definition.kind === "prefix") {
+    issues.push({ path, message: "context menu commands are slash-only; kind cannot be prefix" });
   }
   if (definition.cooldown !== undefined && (!Number.isFinite(definition.cooldown) || definition.cooldown <= 0)) {
     issues.push({ path, message: `cooldown must be a positive number of seconds (got ${show(definition.cooldown)})` });
@@ -405,7 +464,20 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       }
     }
   }
-  if (definition.options !== undefined) {
+  if (isContextMenu && Array.isArray(definition.aliases) && definition.aliases.length) {
+    issues.push({
+      path,
+      message: "context menu commands cannot be invoked with a prefix, so aliases are not supported",
+    });
+  }
+  if (isContextMenu) {
+    // Discord rejects options on USER/MESSAGE commands; an empty array is
+    // harmless because the payload builder never sends it.
+    const options: unknown = definition.options;
+    if (options !== undefined && (!Array.isArray(options) || options.length)) {
+      issues.push({ path, message: "context menu commands cannot have options" });
+    }
+  } else if (definition.options !== undefined) {
     checkOptions(definition.options, path, issues, 0);
   }
   if (typeof definition.run !== "function") {
@@ -450,14 +522,23 @@ export async function validateCommands(
   } catch (error) {
     return { issues: [{ path: dir, message: describeError(error) }], commands: 0 };
   }
-  // Discord rejects the entire bulk overwrite past this cap, so a directory
-  // that validates every command individually would still register nothing.
-  const slashable = loaded.filter((command) => (command.definition?.kind ?? "both") !== "prefix");
-  if (slashable.length > MAX_SLASH_COMMANDS) {
-    issues.push({
-      path: dir,
-      message: `${slashable.length} slash commands loaded, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; mark some commands kind: "prefix" or remove them`,
-    });
+  // Discord rejects the entire bulk overwrite past a per-type cap, so a
+  // directory that validates every command individually would still register
+  // nothing. Count each command type against its own limit.
+  const counts: CommandTypeCounts = { chat: 0, user: 0, message: 0 };
+  for (const command of loaded) {
+    const type = command.definition?.type;
+    // Prefix-only commands are never part of the slash payload. An invalid
+    // type or a prefix-kind context menu is reported by validateDefinition
+    // and skipped by slashPayload(), so counting it here would name a cap
+    // the API would never see.
+    if ((command.definition?.kind ?? "both") === "prefix") continue;
+    if (type === "user") counts.user += 1;
+    else if (type === "message") counts.message += 1;
+    else if (type === undefined || type === "chat") counts.chat += 1;
+  }
+  for (const message of commandLimitIssues(counts)) {
+    issues.push({ path: dir, message });
   }
   for (const command of loaded) {
     // One malformed module must never abort the whole run: report it against

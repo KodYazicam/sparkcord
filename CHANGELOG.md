@@ -8,6 +8,21 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- User and message context menu commands: `type: "user"` / `"message"` on a
+  command definition registers a right-click command instead of a chat-input
+  one. `toSlashPayload()` emits Discord's types 2/3 without description or
+  options, `handleInteraction()` routes both interaction flavours through the
+  same owner/guild/permission/cooldown pipeline as slash commands, and the
+  command context gains `commandType` plus `targetId` (the right-clicked user
+  or message id). Context menu commands can never be invoked through the
+  prefix, may keep spaces and capitals in their name, and do not need a
+  description; `validate` rejects options, aliases and `kind: "prefix"` on
+  them. `CommandType` is exported and `renderHelp()` tags them as menu
+  commands. Command names are unique per type (as Discord requires), so a
+  chat `/report` and a "Report" user menu coexist; each type is checked
+  against its own scope limit (100 CHAT_INPUT, 15 USER, 15 MESSAGE), and
+  context menu cooldowns use a type-prefixed key so they never share a
+  window with a same-named chat command.
 - Quoted prefix arguments: `!say "hello world"` now yields one argument
   (`"hello world"`) instead of two. Single quotes work too, a backslash escapes
   the next character inside double quotes, empty quoted arguments survive, and
@@ -73,6 +88,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `CommandContext` now carries `commandType` and `targetId`, and
+  `HelpCommand` reports `type`. Code that builds these objects by hand needs
+  the new fields; contexts produced by the framework always set them.
+- `CommandDefinition` is now a discriminated union: chat-input commands still
+  require `description` at compile time, while USER/MESSAGE context menu
+  commands may omit it (Discord never sends one for them).
 - `attach()` listens for `clientReady` by default. discord.js 14.16 renamed
   `ready` to `clientReady`, and v15 removed the old name; the deprecated event
   is still available through the new `readyEvent: "ready"` option. The starter

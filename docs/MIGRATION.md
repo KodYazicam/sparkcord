@@ -162,6 +162,25 @@ Use `kind: "slash"` for commands that must not answer `!name`, and
 `kind: "prefix"` for commands that must not be registered as slash commands.
 Prefix commands need the **Message Content** intent (privileged).
 
+### Context menu commands
+
+Raw discord.js switches on `interaction.isUserContextMenuCommand()` and
+`isMessageContextMenuCommand()`. Declare the flavour on the definition instead:
+
+```js
+export default {
+  name: "Ban User", // spaces and capitals are fine for context menus
+  type: "user",    // "user" -> right-click a member, "message" -> right-click a message
+  guildOnly: true,
+  permissions: ["BanMembers"],
+  run(ctx) {
+    return ctx.reply(`Banned ${ctx.targetId}`);
+  },
+};
+```
+
+`ctx.commandType` is `"user"` or `"message"` and `ctx.targetId` is the target's id. There is no prefix form, so context menu commands cannot have options or aliases, and their description is optional (Discord never displays it).
+
 ## 3. Permissions
 
 The manual version:
@@ -351,6 +370,7 @@ can always drop back to the discord.js API inside a handler.
 | `interaction.commandName` switch | one file per command in `commandsDir` |
 | `interaction.options.getUser("user")` | `options: [{ name: "user", type: "user" }]` → `ctx.options.user` (the ID; use `ctx.raw.options.getUser("user")` for the `User`) |
 | `message.content.startsWith(prefix)` | `prefix` option + `kind: "both"` |
+| `interaction.isUserContextMenuCommand()` switch | `type: "user"` (or `"message"`) + `ctx.targetId` |
 | `memberPermissions.has("BanMembers")` | `permissions: ["BanMembers"]` |
 | Owner ID checks | `owners` + `ownerOnly: true` |
 | Cooldown `Map` | `cooldown`, `cooldownScope` |
