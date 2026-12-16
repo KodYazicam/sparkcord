@@ -170,6 +170,35 @@ export default {
 
 `groupCommandsByCategory()` liefert dieselbe Gruppierung als strukturierte Abschnitte, wenn du statt Text ein Embed bauen willst.
 
+## Plugins
+
+Ein Plugin erweitert einen Bot, ohne das Framework zu forken. Registriere Plugin-Objekte mit `plugins` oder lege ein Modul pro Datei in ein Verzeichnis und gib `pluginsDir` an:
+
+```ts
+// src/plugins/audit.ts
+import type { SparkPlugin } from "sparkcord";
+
+export default {
+  name: "audit",
+  setup(bot) {
+    bot.interactions.onComponent({ customId: "audit", run: () => "ok" });
+  },
+  onCommand(result, info) {
+    console.log(`[audit] ${info.kind} ${info.name}: ${result.ok}`);
+  },
+} satisfies SparkPlugin;
+```
+
+```ts
+const bot = await createSparkBot({
+  commandsDir: "./src/commands",
+  plugins: [metricsPlugin],
+  pluginsDir: "./src/plugins",
+});
+```
+
+Hooks laufen in Registrierungsreihenfolge. `setup` läuft einmal während `load()` und kann Befehle oder Interaktions-Handler am Bot registrieren; `onReady` läuft einmal pro Client, wenn er bereit ist; `onInteraction` und `onMessage` laufen vor dem Routing und können `false` zurückgeben, um die Verarbeitung abzulehnen; `onCommand` beobachtet das Ergebnis jedes Aufrufs. Ein Laufzeitfehler in einem Hook wird protokolliert und wie ein Event-Fehler eingegrenzt, ein fehlschlagendes `setup` lässt `load()` scheitern. Plugin-Namen sind unabhängig von Groß-/Kleinschreibung eindeutig, und `bot.use(plugin)` registriert eines nach der Konstruktion.
+
 ## Intents
 
 | Funktion | Intent |
