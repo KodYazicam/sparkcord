@@ -143,7 +143,7 @@ const banUser: CommandDefinition = {
 1. `ownerOnly` ile `options.owners`
 2. `guildOnly`
 3. `permissions` (yalnızca sunucuda; `BanMembers`, `ManageMessages` gibi adlar)
-4. bekleme süresi (`command:userId`; `cooldownScope: "guild"` ile `command:guild:guildId`)
+4. bekleme süresi (`command:userId`; `cooldownScope: "guild"` ile `command:guild:guildId`, `"channel"` ile `command:channel:channelId`)
 
 `Administrator` izni `permissions` listesindeki her girdiyi karşılar; Discord'un kendi kuralı da budur. discord.js sunucu sahibi için tam olarak bu bayrağı bildirdiğinden sahipler ve tam yetkili roller moderasyon komutlarında reddedilmez. `Administrator` `ownerOnly` şartını **karşılamaz** ve yalnızca sunucuda çalışan bir komutu DM'de kullanılabilir yapmaz; aynı denetimi kendi kodunuzda yapmak için `isAdministrator` fonksiyonunu `sparkcord` paketinden içe aktarın.
 

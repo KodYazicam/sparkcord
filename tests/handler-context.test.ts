@@ -21,12 +21,14 @@ describe("component handler context", () => {
       isButton: () => true,
       customId: "ticket_open_42",
       guildId: "g1",
+      channelId: "c1",
       user: { id: "u1" },
       memberPermissions: { toArray: () => ["ManageGuild", 5] },
     };
     expect(await router.dispatch(raw, null)).toEqual({ ok: true, value: "ok" });
     expect(seen?.guildId).toBe("g1");
     expect(seen?.inGuild).toBe(true);
+    expect(seen?.channelId).toBe("c1");
     expect(seen?.userId).toBe("u1");
     expect(seen?.memberPermissions).toEqual(new Set(["ManageGuild"]));
     expect(seen?.args).toEqual(["open", "42"]);
@@ -175,11 +177,13 @@ describe("handler contexts through SparkBot", () => {
       isButton: () => true,
       customId: "audit_more",
       guildId: "g1",
+      channelId: "c1",
       user: { id: "u1" },
       memberPermissions: { toArray: () => ["ViewAuditLog"] },
       reply: async () => undefined,
     });
     expect(seen?.customId).toBe("audit_more");
+    expect(seen?.channelId).toBe("c1");
     expect(seen?.args).toEqual(["more"]);
     expect(seen?.memberPermissions).toEqual(new Set(["ViewAuditLog"]));
     expect(seen?.userId).toBe("u1");

@@ -500,10 +500,10 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (definition.cooldown !== undefined && (!Number.isFinite(definition.cooldown) || definition.cooldown <= 0)) {
     issues.push({ path, message: `cooldown must be a positive number of seconds (got ${show(definition.cooldown)})` });
   }
-  if (definition.cooldownScope !== undefined && !["user", "guild"].includes(definition.cooldownScope)) {
+  if (definition.cooldownScope !== undefined && !["user", "guild", "channel"].includes(definition.cooldownScope)) {
     issues.push({
       path,
-      message: `cooldownScope must be user or guild (got ${show(definition.cooldownScope)})`,
+      message: `cooldownScope must be user, guild, or channel (got ${show(definition.cooldownScope)})`,
     });
   }
   if (definition.guildOnly !== undefined && typeof definition.guildOnly !== "boolean") {

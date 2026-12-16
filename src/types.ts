@@ -9,8 +9,8 @@ export type CommandKind = "slash" | "prefix" | "both";
  */
 export type CommandType = "chat" | "user" | "message";
 
-/** Bucket a command cooldown by member (default) or by whole guild. */
-export type CooldownScope = "user" | "guild";
+/** Bucket a command cooldown by member (default), whole guild, or channel. */
+export type CooldownScope = "user" | "guild" | "channel";
 
 export interface CommandOption {
   name: string;
@@ -52,6 +52,8 @@ export interface CommandContext {
   /** Guild the interaction/message came from, or null in DMs. */
   guildId: string | null;
   inGuild: boolean;
+  /** Channel the invocation happened in, or null when the payload has none. */
+  channelId: string | null;
   memberPermissions: Set<string>;
   raw: unknown;
   args?: string[];
