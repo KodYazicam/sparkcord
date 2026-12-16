@@ -695,15 +695,15 @@ Routes button, select-menu, modal and autocomplete interactions by id.
 ```ts
 bot.interactions.onComponent({
   customId: "ticket",
-  async run({ raw, customId, args, bot }) {
-    await raw.reply(`ticket ${args[0] ?? ""}`);
+  async run({ args, memberPermissions, reply }) {
+    await reply(`ticket ${args[0] ?? ""} (${memberPermissions.size} permissions)`);
   },
 });
 
 bot.interactions.onAutocomplete({
   command: "ban",
-  async run({ raw, focused, bot }) {
-    await raw.respond([{ name: `${focused} user`, value: "123" }]);
+  async run({ focused, respond }) {
+    await respond([{ name: `${focused} user`, value: "123" }]);
   },
 });
 ```
@@ -713,26 +713,70 @@ bot.interactions.onAutocomplete({
 ```ts
 type ComponentHandler = {
   customId: string;
-  run: (ctx: { raw: unknown; customId: string; args: string[]; bot: unknown }) => unknown | Promise<unknown>;
+  run: (ctx: ComponentContext) => unknown | Promise<unknown>;
 };
 ```
 
+### `ComponentContext` **type**
+
+```ts
+interface ComponentContext extends HandlerContextBase {
+  raw: unknown;
+  customId: string;
+  args: string[];
+  bot: unknown;
+  reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
+}
+```
+
 `args` is everything after the first `customId` segment, split on `_`.
+`reply` goes through the same never-throwing helper as the command context, so
+a handler never needs a try/catch around it.
 
 ### `AutocompleteHandler` **type**
 
 ```ts
 type AutocompleteHandler = {
   command: string;
-  run: (ctx: { raw: unknown; focused: string; bot: unknown }) => unknown | Promise<unknown>;
+  run: (ctx: AutocompleteContext) => unknown | Promise<unknown>;
 };
+```
+
+### `AutocompleteContext` **type**
+
+```ts
+interface AutocompleteContext extends HandlerContextBase {
+  raw: unknown;
+  focused: string;
+  bot: unknown;
+  respond: (choices: unknown[]) => Promise<unknown>;
+}
 ```
 
 `focused` is the text typed into the focused option (`""` when Discord omits
 it). `run` may return an array of choices and sparkcord acknowledges the
 interaction with it; returning nothing still closes the picker with an empty
 list, and a handler that answered through `raw.respond()` itself keeps working
-even though the fallback acknowledgement then fails.
+even though the fallback acknowledgement then fails. `respond()` acknowledges
+the picker directly and ignores an expired or already-acknowledged call.
+
+### `HandlerContextBase` **type**
+
+```ts
+interface HandlerContextBase {
+  guildId: string | null;
+  inGuild: boolean;
+  memberPermissions: Set<string>;
+  userId: string | null;
+}
+```
+
+The facts every handler context shares. `guildId` is `null` in DMs,
+`inGuild` mirrors it, `memberPermissions` comes from the interaction payload
+(channel overwrites included, failing closed on a malformed value), and
+`userId` is the member who triggered the interaction. The exported
+`hasPermission`, `hasAnyPermission`, `hasAllPermissions` and `isOwner` helpers
+accept these fields directly.
 
 ### `interactionKind`
 

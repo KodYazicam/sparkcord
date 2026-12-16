@@ -14,7 +14,7 @@ import {
   optionsFromSlash,
   replyTo,
 } from "./utils/slash.js";
-import { InteractionRouter, interactionKind } from "./utils/interactions.js";
+import { InteractionRouter, interactionKind, memberPermissionsOf } from "./utils/interactions.js";
 import { commandLimitIssues, validateDefinition, type CommandTypeCounts } from "./validate.js";
 import type {
   CommandType,
@@ -45,33 +45,6 @@ type InvocationContext = {
   subcommandGroup?: string | null;
   options?: Record<string, unknown>;
 };
-
-/**
- * Member permissions for one interaction or message.
- *
- * Every discord.js interaction exposes `memberPermissions`: it is computed
- * from the interaction payload, so it also works for members that are not
- * cached, and it already includes channel overwrites. `member.permissions` is
- * only a PermissionsBitField for a cached GuildMember - the raw API member
- * carries a string bitfield without `toArray()` - and it ignores channel
- * overwrites, so it is only a fallback for mocks and older clients.
- */
-function memberPermissionsOf(source: {
-  memberPermissions?: { toArray?: () => string[] } | null;
-  member?: { permissions?: { toArray?: () => string[] } };
-}): Set<string> {
-  const field = source.memberPermissions ?? source.member?.permissions;
-  try {
-    const names = field?.toArray?.();
-    // A hand-built mock can return anything: keep only real permission names.
-    return new Set(
-      Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [],
-    );
-  } catch {
-    // A malformed toArray() must not crash the router; fail closed instead.
-    return new Set();
-  }
-}
 
 /**
  * Discord application-command type of an interaction.

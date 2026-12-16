@@ -86,7 +86,17 @@ describe("InteractionRouter results", () => {
 
     const raw = { isModalSubmit: () => true, customId: "profile_save_7" };
     expect(await router.dispatch(raw, bot)).toEqual({ ok: true, value: "saved" });
-    expect(seen).toEqual({ raw, customId: "profile_save_7", args: ["save", "7"], bot });
+    expect(seen).toEqual({
+      raw,
+      customId: "profile_save_7",
+      args: ["save", "7"],
+      bot,
+      guildId: null,
+      inGuild: false,
+      memberPermissions: new Set(),
+      userId: null,
+      reply: expect.any(Function),
+    });
   });
 
   it("matches command and custom id lookups case-insensitively", async () => {
