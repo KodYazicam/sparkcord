@@ -4,59 +4,86 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.1] - 2026-12-16
+
+A hardening release for the loaders, validation, prefix parsing, `init`, and
+the published tarball: six merged pull requests close the gap between what
+sparkcord accepted and what Discord actually allows, and make CommonJS
+modules load the way Node exposes them.
 
 ### Changed
 
 - The packed npm tarball now ships `docs/`, `assets/`, `examples/`,
   `CONTRIBUTING.md` and `SECURITY.md` next to the existing files, so the
   relative links in the shipped README resolve from the installed package.
+  ([#166](https://github.com/KodYazicam/sparkcord/pull/166))
 
 ### Fixed
 
 - A real nested `default` export (`export default { default: command }`) keeps
   winning over a same-named CommonJS-style named export; the previous
   CommonJS fix could prefer the named value instead.
+  ([#167](https://github.com/KodYazicam/sparkcord/pull/167))
 - A NUMBER prefix argument that only rounds onto the ±2^53 boundary
   (`9007199254740993`) is kept as text and reported instead of being accepted
   as the rounded boundary value, and whole-number tokens like `1e30` are
   reported as out of range rather than as a wrong type.
+  ([#162](https://github.com/KodYazicam/sparkcord/pull/162))
 - `sparkcord init --force` no longer prints an `npm start` step when the kept
   `package.json` has no start script; it names the starter entry point
   instead. A cross-drive Windows target also gets an absolute `file:`
   dependency spec instead of a `./C:/...` path resolved against the wrong
   drive.
+  ([#165](https://github.com/KodYazicam/sparkcord/pull/165))
 - CommonJS command, event, plugin and interaction-handler modules that assign
   a named export (`exports.command = ...`, `exports.event = ...`) now load:
   Node exposes them both as a named export and inside the synthetic `default`
   (`module.exports`), and the default-first unwrapping returned that wrapper
   instead. A `default` export still wins when it is a real definition.
+  ([#164](https://github.com/KodYazicam/sparkcord/pull/164))
 - `validate` now enforces Discord's 8000-character budget for one chat-input
   command: the combined length of the command's, options' and choices' names
   and descriptions plus string choice values, counting only the longest
   localization of each field (the default included). A command over it made
   `commands.set()` fail with 50035 and dropped the whole bulk overwrite.
+  ([#163](https://github.com/KodYazicam/sparkcord/pull/163))
 - Option and localized names now follow Discord's actual name rule: Unicode
   letters are accepted (lowercase where a lowercase variant exists), U+02BC is
   allowed, and an uppercase name is reported instead of passing validation and
   failing registration. The canonical command name keeps the documented ASCII
   `[a-z0-9_-]` rule.
+  ([#163](https://github.com/KodYazicam/sparkcord/pull/163))
 - NUMBER option bounds and choice values allow Discord's full ±2^53 range
   (INTEGER keeps the tighter safe-integer range), so a legal value at the
   boundary is no longer rejected and an out-of-range choice is caught.
+  ([#163](https://github.com/KodYazicam/sparkcord/pull/163))
 - Prefix argument parsing keeps apostrophes inside words: `!poll What's the
   plan?` now yields `["What's", "the", "plan?"]` instead of one merged argument
   with every apostrophe stripped. A single quote still opens a quoted argument
   at the start of a token, double quotes still work mid-word (`key="a b"`), and
   an unterminated quote at token start keeps its documented behaviour.
+  ([#162](https://github.com/KodYazicam/sparkcord/pull/162))
 - An empty quoted prefix argument (`!timeout "" 5m`) is no longer coerced to
   `0` for an `integer`/`number` option; it stays `""` so usage validation
   reports it. Integer tokens outside Discord's safe-integer range and number
   tokens outside ±2^53 are kept as text and reported instead of being silently
   rounded.
+  ([#162](https://github.com/KodYazicam/sparkcord/pull/162))
 - `parsePrefixInvocation()` no longer throws on a non-string token after a
   subcommand-group name (`second.toLowerCase is not a function`); the group is
   parsed and the missing subcommand is reported.
+  ([#162](https://github.com/KodYazicam/sparkcord/pull/162))
+
+### Pull requests
+
+- [#162 - fix(prefix): keep apostrophes and numeric edge cases honest](https://github.com/KodYazicam/sparkcord/pull/162)
+- [#163 - fix(validate): enforce Discord's 8000-char budget and name rule](https://github.com/KodYazicam/sparkcord/pull/163)
+- [#164 - fix(loaders): load CommonJS named exports](https://github.com/KodYazicam/sparkcord/pull/164)
+- [#165 - fix(cli): only advertise npm start when it exists](https://github.com/KodYazicam/sparkcord/pull/165)
+- [#166 - docs: correct install notes, client type and shipped files](https://github.com/KodYazicam/sparkcord/pull/166)
+- [#167 - fix: post-merge review follow-ups](https://github.com/KodYazicam/sparkcord/pull/167)
+
+**Full changelog:** [v1.2.0...v1.2.1](https://github.com/KodYazicam/sparkcord/compare/v1.2.0...v1.2.1)
 
 ## [1.2.0] - 2026-12-16
 
