@@ -136,6 +136,21 @@ describe("renderHelp", () => {
     );
   });
 
+  it("marks slash-only and prefix-only commands but not both", () => {
+    const lines = renderHelp([
+      command({ name: "purge", kind: "slash", aliases: ["p"] }),
+      command({ name: "say", kind: "prefix" }),
+      command({ name: "ping" }),
+      command({ name: "Report", type: "user" }),
+    ]).split("\n");
+
+    expect(lines).toContain("- `purge` - purge command (slash only) (aliases: `p`)");
+    expect(lines).toContain("- `say` - say command (prefix only)");
+    // "both" (the default) and context menus get no kind marker.
+    expect(lines).toContain("- `ping` - ping command");
+    expect(lines).toContain("- `Report` - Report command (user menu)");
+  });
+
   it("can hide aliases and override the title", () => {
     const text = renderHelp([command({ name: "ping", aliases: ["p"] })], {
       title: "Available",

@@ -365,7 +365,7 @@ If `run` throws, sparkcord catches it, replies (when `denyReplies` is on), and r
 
 ## Categories and help
 
-Set `category` on a command definition and render a grouped help message from the registry. Commands without a category land in `general`; sections and command names are sorted, and aliases are listed next to each command. Pass `categoryOrder` to pin categories or `fallbackCategory` to rename the uncategorised bucket.
+Set `category` on a command definition and render a grouped help message from the registry. Commands without a category land in `general`; sections and command names are sorted, and aliases are listed next to each command. Slash-only and prefix-only commands are tagged, so the help never advertises an invocation that cannot run, and context menu commands are labelled as menu commands. Pass `categoryOrder` to pin categories or `fallbackCategory` to rename the uncategorised bucket.
 
 ```ts
 import { renderHelp, type CommandContext, type SparkBot } from "sparkcord";
