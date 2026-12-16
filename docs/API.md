@@ -646,9 +646,10 @@ Splits `!ban 123 spam` into `{ name: "ban", args: ["123", "spam"] }`. Returns
 The name is lowercased.
 
 Arguments may be quoted: `!say "hello world"` yields one argument
-`"hello world"`, single quotes work too, and a backslash escapes the next
-character inside double quotes. Unquoted input splits on whitespace exactly as
-before, and an unterminated quote keeps what was read.
+`"hello world"`, single quotes work at the start of an argument (an apostrophe
+inside a word stays literal), and a backslash escapes the next character inside
+double quotes. Unquoted input splits on whitespace exactly as before, and an
+unterminated quote keeps what was read.
 
 ### `optionsFromSlash`
 
@@ -669,7 +670,8 @@ optionsFromPrefix(args: string[], spec?: CommandOption[]): Record<string, unknow
 ```
 
 Maps positional words onto the option spec in order. `integer`/`number` values
-are coerced when finite, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
+are coerced only within Discord's range (safe integers; ±2^53 for numbers) and
+otherwise stay strings, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
 `false`, `no`, `off`), and everything else stays a string - an unrecognised
 boolean token is kept as written instead of silently becoming `false`, so
 [`checkPrefixInvocation`](#checkprefixinvocation) can report it. Missing
