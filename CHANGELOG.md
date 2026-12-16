@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- `InteractionRouter#onComponent` / `#onAutocomplete` reject a second handler
+  for the same id or command (case-insensitively) instead of silently
+  replacing the first, matching `CommandRegistry`. Plugins and direct
+  registrations now fail at startup rather than shadowing a handler.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added
