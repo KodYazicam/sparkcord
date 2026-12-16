@@ -1,5 +1,20 @@
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
+/**
+ * Calls one discord.js predicate, treating a missing or throwing function as
+ * "no match". Interactions arrive typed as `unknown` (and mocks or older
+ * clients can expose broken predicates), so classifying a payload must never
+ * throw out of this module.
+ */
+function predicateMatches(target: object, predicate: unknown): boolean {
+  if (typeof predicate !== "function") return false;
+  try {
+    return Boolean((predicate as () => boolean).call(target));
+  } catch {
+    return false;
+  }
+}
+
 export function interactionKind(raw: unknown): InteractionKind {
   // A nullish or primitive payload is simply not a known interaction; reading
   // a predicate off it used to throw before the caller could report anything.
@@ -17,11 +32,11 @@ export function interactionKind(raw: unknown): InteractionKind {
     isAutocomplete?: () => boolean;
     type?: number;
   };
-  if (typeof ix.isChatInputCommand === "function" && ix.isChatInputCommand()) return "slash";
-  if (typeof ix.isButton === "function" && ix.isButton()) return "button";
+  if (predicateMatches(ix, ix.isChatInputCommand)) return "slash";
+  if (predicateMatches(ix, ix.isButton)) return "button";
   if (isAnySelectMenu(ix)) return "select";
-  if (typeof ix.isModalSubmit === "function" && ix.isModalSubmit()) return "modal";
-  if (typeof ix.isAutocomplete === "function" && ix.isAutocomplete()) return "autocomplete";
+  if (predicateMatches(ix, ix.isModalSubmit)) return "modal";
+  if (predicateMatches(ix, ix.isAutocomplete)) return "autocomplete";
   if (ix.type === 2) return "slash";
   if (ix.type === 3) return "button";
   if (ix.type === 4) return "autocomplete";
@@ -49,8 +64,8 @@ function isAnySelectMenu(ix: {
     ix.isMentionableSelectMenu,
     ix.isChannelSelectMenu,
   ];
-  if (predicates.some((predicate) => typeof predicate === "function" && predicate.call(ix))) return true;
-  return typeof ix.isAnySelectMenu === "function" && ix.isAnySelectMenu();
+  if (predicates.some((predicate) => predicateMatches(ix, predicate))) return true;
+  return predicateMatches(ix, ix.isAnySelectMenu);
 }
 
 export function customIdHead(raw: unknown): string | null {
