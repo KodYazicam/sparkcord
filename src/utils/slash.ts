@@ -146,11 +146,12 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
 /**
  * Splits a command body into words, honouring quotes.
  *
- * `!say "hello world"` yields `["hello", "world"]`, `'single quoted'` works
- * too, and a backslash escapes the next character inside double quotes.
+ * `!say "hello world"` yields `["say", "hello world"]`, `'single quoted'`
+ * works too, and a backslash escapes the next character inside double quotes.
  * Unquoted input splits on whitespace exactly as `split(/\s+/)` did, so
- * existing commands keep their arguments. An unterminated quote keeps what was
- * read instead of dropping the argument.
+ * existing commands keep their arguments; in particular an apostrophe inside a
+ * word (`don't`) stays literal instead of opening an unterminated quote. An
+ * unterminated quote keeps what was read instead of dropping the argument.
  */
 function splitArgs(body: string): string[] {
   const out: string[] = [];
@@ -173,7 +174,11 @@ function splitArgs(body: string): string[] {
       current += char;
       continue;
     }
-    if (char === '"' || char === "'") {
+    // A double quote may open mid-word (`--flag="a b"`), but a single quote
+    // only at the start of an argument: an apostrophe inside a word
+    // (`don't`, `It's`) is literal text, not an unterminated quote that
+    // swallows the rest of the argument.
+    if (char === '"' || (char === "'" && current === "")) {
       quote = char;
       started = true;
       continue;
@@ -310,8 +315,18 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
     // abort the whole invocation. String() covers every primitive.
     const raw = typeof value === "string" ? value : String(value);
     if (option.type === "integer" || option.type === "number") {
-      const n = Number(raw);
-      setOption(out, option.name, Number.isFinite(n) ? n : raw);
+      // Number("") is 0: an empty quoted argument must not fabricate a zero.
+      const n = raw.trim() === "" ? Number.NaN : Number(raw);
+      if (option.type === "integer") {
+        // Discord's INTEGER is a safe integer. A bigger token cannot be
+        // represented exactly, so keep the raw text and let
+        // checkPrefixInvocation() report it instead of silently rounding.
+        setOption(out, option.name, Number.isSafeInteger(n) ? n : raw);
+      } else {
+        // Discord's NUMBER is a double bounded by ±2^53, so anything outside
+        // that range is reported from its raw text instead of being rounded.
+        setOption(out, option.name, Number.isFinite(n) && Math.abs(n) <= 2 ** 53 ? n : raw);
+      }
       return;
     }
     if (option.type === "boolean") {
@@ -363,7 +378,9 @@ export function parsePrefixInvocation(
   );
   if (group) {
     const [second = "", ...tail] = rest;
-    const wanted = second.toLowerCase();
+    // Untyped JS callers can pass a non-string token here: only the first
+    // token was guarded, so a number used to throw from toLowerCase().
+    const wanted = typeof second === "string" ? second.toLowerCase() : "";
     const subcommand = (Array.isArray(group.options) ? group.options : []).find(
       (option) =>
         option &&
@@ -431,6 +448,8 @@ function invokedOptionSpec(
 
 /** Formats a choice value for an issue message without trusting its toString. */
 function showChoiceValue(value: unknown): string {
+  // An empty string renders as nothing otherwise: `must be an integer (got )`.
+  if (value === "") return '""';
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (typeof value === "boolean" || value === null || value === undefined) return String(value);
   try {
@@ -500,11 +519,23 @@ export function checkPrefixInvocation(
     }
     if (option.type === "integer") {
       if (typeof value !== "number" || !Number.isInteger(value)) {
-        issues.push(`Option ${name} must be an integer (got ${showChoiceValue(value)})`);
+        // A whole-number token that stayed a string was kept raw because it
+        // is outside the safe-integer range optionsFromPrefix() accepts.
+        const message =
+          typeof value === "string" && /^-?\d+$/.test(value.trim())
+            ? `Option ${name} must be within Discord's safe integer range`
+            : `Option ${name} must be an integer (got ${showChoiceValue(value)})`;
+        issues.push(message);
       }
     } else if (option.type === "number") {
       if (typeof value !== "number" || !Number.isFinite(value)) {
-        issues.push(`Option ${name} must be a number (got ${showChoiceValue(value)})`);
+        // Same reasoning as integer: a finite numeric string was rejected by
+        // optionsFromPrefix() for exceeding Discord's ±2^53 range.
+        const message =
+          typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value))
+            ? `Option ${name} must be within Discord's number range (-2^53..2^53)`
+            : `Option ${name} must be a number (got ${showChoiceValue(value)})`;
+        issues.push(message);
       }
     } else if (option.type === "boolean") {
       if (typeof value !== "boolean") {
