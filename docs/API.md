@@ -26,7 +26,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `interactions` | The [`InteractionRouter`](#interactionrouter). |
 | `events` | Loaded event modules (`LoadedEvent[]`). |
 | `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
-| `load()` | Loads command modules from `options.commandsDir`, and events from `options.eventsDir` when set. Rejects when `commandsDir` is missing or not a directory. Resolves to `this`. |
+| `load()` | Loads command modules from `options.commandsDir`, events from `options.eventsDir`, and component/autocomplete handlers from `options.componentsDir` when set. Rejects when one of those paths is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when more than 100 slash commands would be sent (Discord's per-scope cap rejects the whole payload). |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
@@ -202,6 +202,24 @@ loadEvents(
 Same as [`loadCommands`](#loadcommands) for event modules: each file must
 export `{ name, run }`, and `once` is optional.
 
+### `loadInteractionHandlers`
+
+```ts
+loadInteractionHandlers(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: (file: string, error: unknown) => void,
+): Promise<LoadedInteractionHandler[]>
+```
+
+Loads button/select/modal and autocomplete handlers from `dir`, one handler
+per module, using the same walk, import and `onError` rules as
+[`loadCommands`](#loadcommands). A module that sets `customId` is a component
+handler; a module that sets `command` is an autocomplete handler; setting both
+or neither is rejected with the file path, as is a missing `run` function.
+`component` and `autocomplete` named exports work like `command` does for
+command modules.
+
 ### `listModules`
 
 ```ts
@@ -228,6 +246,17 @@ interface LoadedEvent {
   path: string;
 }
 ```
+
+### `LoadedInteractionHandler` **type**
+
+```ts
+type LoadedInteractionHandler =
+  | { kind: "component"; handler: ComponentHandler; path: string }
+  | { kind: "autocomplete"; handler: AutocompleteHandler; path: string };
+```
+
+One handler returned by `loadInteractionHandlers()`, tagged with its kind and
+the file that produced it.
 
 ### `EventDefinition` **type**
 
@@ -682,11 +711,12 @@ interface SparkOptions {
 ```
 
 Constructor options. `prefix` defaults to `"!"`, `autoRegister` and
-`denyReplies` default to `true`. `commandsDir` and `eventsDir` must be
-filesystem paths, not `file://` URLs. `componentsDir` is reserved for a future
-component-directory loader and is not read yet. `readyEvent` defaults to
-`"clientReady"`; set it to `"ready"` for clients that only emit the deprecated
-pre-14.16 event.
+`denyReplies` default to `true`. `commandsDir`, `eventsDir` and
+`componentsDir` must be filesystem paths, not `file://` URLs. `componentsDir`
+loads component and autocomplete handler modules (see
+[`loadInteractionHandlers`](#loadinteractionhandlers)) into the interaction
+router. `readyEvent` defaults to `"clientReady"`; set it to `"ready"` for
+clients that only emit the deprecated pre-14.16 event.
 
 ### `SparkClientLike` **type**
 

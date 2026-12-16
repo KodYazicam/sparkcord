@@ -1,6 +1,12 @@
 export { SparkBot, createSparkBot, type InvokeResult } from "./client.js";
 export { CommandRegistry } from "./handlers/registry.js";
-export { loadCommands, loadEvents, listModules } from "./loaders/files.js";
+export {
+  loadCommands,
+  loadEvents,
+  loadInteractionHandlers,
+  listModules,
+  type LoadedInteractionHandler,
+} from "./loaders/files.js";
 export {
   checkCommandAccess,
   hasAllPermissions,
