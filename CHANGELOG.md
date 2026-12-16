@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `validate` now reports an alias that repeats its command's own name or a
+  duplicate alias (case-insensitively), matching what `CommandRegistry` already
+  rejected at load time. Previously such a file passed `sparkcord validate` and
+  then failed startup with `Duplicate alias`.
+
 ## [1.2.3] - 2026-12-16
 
 A prefix and permissions patch. A command that declares an option entry

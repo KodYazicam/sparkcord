@@ -781,13 +781,31 @@ export function validateDefinition(definition: CommandDefinition, path: string):
   if (definition.aliases !== undefined && !Array.isArray(definition.aliases)) {
     issues.push({ path, message: "aliases must be an array of lowercase alias names" });
   } else if (Array.isArray(definition.aliases)) {
+    const seenAliases = new Set<string>();
+    const commandName = typeof definition.name === "string" ? definition.name.toLowerCase() : "";
     for (const alias of definition.aliases) {
       if (typeof alias !== "string" || !NAME_PATTERN.test(alias)) {
         issues.push({
           path,
           message: `alias ${show(alias)} must be a lowercase name of 1-32 chars [a-z0-9_-]`,
         });
+        continue;
       }
+      // CommandRegistry lowercases every alias and rejects one that repeats
+      // the command's own name or an earlier alias of the same command. Without
+      // these checks validate reported the file as OK while load() threw.
+      if (commandName && alias === commandName) {
+        issues.push({
+          path,
+          message: `alias ${show(alias)} repeats the command name; the registry rejects it as a duplicate`,
+        });
+      } else if (seenAliases.has(alias)) {
+        issues.push({
+          path,
+          message: `alias ${show(alias)} is duplicated; aliases are matched case-insensitively`,
+        });
+      }
+      seenAliases.add(alias);
     }
   }
   if (isContextMenu && Array.isArray(definition.aliases) && definition.aliases.length) {
