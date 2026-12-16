@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init --force` no longer prints an `npm start` step when the kept
+  `package.json` has no start script; it names the starter entry point
+  instead. A cross-drive Windows target also gets an absolute `file:`
+  dependency spec instead of a `./C:/...` path resolved against the wrong
+  drive.
 - CommonJS command, event, plugin and interaction-handler modules that assign
   a named export (`exports.command = ...`, `exports.event = ...`) now load:
   Node exposes them both as a named export and inside the synthetic `default`
