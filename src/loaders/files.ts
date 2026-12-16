@@ -2,6 +2,7 @@ import { readdirSync, realpathSync, statSync } from "node:fs";
 import { join, extname } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
+import type { AutocompleteHandler, ComponentHandler } from "../utils/interactions.js";
 
 // ESM and CommonJS TypeScript variants are code modules too: Node's type
 // stripping handles .mts and .cts exactly like .ts.
@@ -58,8 +59,19 @@ function walk(dir: string, out: string[], seen: Set<string>): void {
   }
 }
 
-export function unwrapModule<T>(mod: Record<string, unknown>): T {
-  const candidate = (mod["default"] ?? mod["command"] ?? mod["event"] ?? mod) as T | { default?: T };
+export function unwrapModule<T>(
+  mod: Record<string, unknown>,
+  keys: readonly string[] = ["default", "command", "event"],
+): T {
+  let candidate: unknown = mod;
+  for (const key of keys) {
+    // Match the historical `mod.default ?? mod.command ?? mod.event` chain:
+    // a nullish named export falls through to the next key.
+    if (mod[key] !== undefined && mod[key] !== null) {
+      candidate = mod[key];
+      break;
+    }
+  }
   if (candidate && typeof candidate === "object" && "default" in (candidate as object)) {
     return (candidate as { default: T }).default;
   }
@@ -149,6 +161,87 @@ export async function loadEvents(
         throw new Error(`Invalid event module: ${file} (need export default { name, run })`);
       }
       loaded.push({ definition, path: file });
+    } catch (error) {
+      if (!onError) throw error;
+      onError(file, error);
+    }
+  }
+  return loaded;
+}
+
+/**
+ * One interaction handler loaded from `componentsDir`.
+ *
+ * A module is a component handler when it sets `customId` (the first
+ * `custom_id` segment) and an autocomplete handler when it sets `command`.
+ */
+export type LoadedInteractionHandler =
+  | { kind: "component"; handler: ComponentHandler; path: string }
+  | { kind: "autocomplete"; handler: AutocompleteHandler; path: string };
+
+/**
+ * Loads button/select/modal and autocomplete handlers from a directory.
+ *
+ * One handler per module, mirroring one command per file:
+ *
+ * ```ts
+ * export default { customId: "ticket", run(ctx) {} };   // component
+ * export default { command: "ban", run(ctx) {} };        // autocomplete
+ * ```
+ *
+ * `component`/`autocomplete` named exports work too. A module that sets both
+ * `customId` and `command`, neither, or no `run` function is rejected with the
+ * file path.
+ */
+export async function loadInteractionHandlers(
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: LoadErrorHandler,
+): Promise<LoadedInteractionHandler[]> {
+  const importFn = importer ?? ((url: string) => import(url));
+  const loaded: LoadedInteractionHandler[] = [];
+  for (const file of listModules(dir)) {
+    try {
+      assertLoadable(file);
+      const mod = (await importFn(pathToFileURL(file).href)) as Record<string, unknown>;
+      const definition = unwrapModule<{
+        customId?: unknown;
+        command?: unknown;
+        run?: unknown;
+      }>(mod, ["default", "component", "autocomplete"]);
+      if (!definition || typeof definition !== "object") {
+        throw new Error(
+          `Invalid handler module: ${file} (need export default { customId } or { command }, plus run)`,
+        );
+      }
+      const { customId, command, run } = definition;
+      if (customId !== undefined && (typeof customId !== "string" || !customId)) {
+        throw new Error(`Invalid handler module: ${file} (customId must be a non-empty string)`);
+      }
+      if (command !== undefined && (typeof command !== "string" || !command)) {
+        throw new Error(`Invalid handler module: ${file} (command must be a non-empty string)`);
+      }
+      if ((customId === undefined) === (command === undefined)) {
+        throw new Error(
+          `Invalid handler module: ${file} (set exactly one of customId for a component or command for autocomplete)`,
+        );
+      }
+      if (typeof run !== "function") {
+        throw new Error(`Invalid handler module: ${file} (need a run function)`);
+      }
+      if (typeof customId === "string") {
+        loaded.push({
+          kind: "component",
+          handler: { customId, run: run as ComponentHandler["run"] },
+          path: file,
+        });
+      } else {
+        loaded.push({
+          kind: "autocomplete",
+          handler: { command: command as string, run: run as AutocompleteHandler["run"] },
+          path: file,
+        });
+      }
     } catch (error) {
       if (!onError) throw error;
       onError(file, error);
