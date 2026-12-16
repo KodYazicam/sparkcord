@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Subcommand and subcommand-group options: `type: "subcommand"` /
+  `"subcommandGroup"` with nested `options`. Slash payloads nest them at the
+  right depth, `ctx.subcommand` / `ctx.subcommandGroup` name the invoked branch
+  and `ctx.options` holds its leaf options, and prefix commands accept
+  `!admin member ban ...`. `validate` enforces Discord's rules (groups contain
+  only subcommands, at most two levels, no mixing with regular options, no
+  required/choices/autocomplete on subcommands). `parsePrefixInvocation`,
+  `subcommandsFromSlash` and the `PrefixInvocation` type are exported.
 - `componentsDir` is now read: component (button, select, modal) and
   autocomplete handler modules are loaded from a directory and registered on
   the interaction router, completing the file-based setup next to

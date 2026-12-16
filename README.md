@@ -196,6 +196,33 @@ Slash: `ctx.options` is filled from `interaction.options.data`.
 
 Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. `ctx.args` keeps every word after the command name; mapping options does not consume them.
 
+### Subcommands
+
+Discord's nested `/admin member ban` commands are plain option entries with `type: "subcommandGroup"` / `"subcommand"` and their own `options`:
+
+```ts
+options: [
+  {
+    name: "member",
+    description: "Member tools",
+    type: "subcommandGroup", // only at the top level
+    options: [
+      {
+        name: "ban",
+        description: "Ban a member",
+        type: "subcommand",
+        options: [
+          { name: "user", description: "Who", type: "user", required: true },
+          { name: "reason", description: "Why", type: "string" },
+        ],
+      },
+    ],
+  },
+],
+```
+
+The handler reads `ctx.subcommandGroup` (`"member"`), `ctx.subcommand` (`"ban"`) and `ctx.options` (the leaves of the invoked branch: `{ user, reason }`). Prefix commands support it too: `!admin member ban 123 spam`. `validate` enforces Discord's nesting rules - a group only contains subcommands, a subcommand contains regular options, nesting stops there, and subcommands cannot be mixed with regular options at the same level.
+
 ## Denied commands and cooldowns
 
 Denied invocations (`ownerOnly`, missing permission, guild-only, cooldown) **do not** run `run`. With `denyReplies: true` (default) sparkcord sends an ephemeral reply for slash and a channel reply for prefix. Set `denyReplies: false` if you want to handle UX yourself.
@@ -267,6 +294,8 @@ import type { CommandContext } from "sparkcord";
 // ctx.args             prefix args (string[])
 // ctx.options          slash/prefix option map
 // ctx.kind             "slash" | "prefix"
+// ctx.subcommand       invoked subcommand name, or null
+// ctx.subcommandGroup  invoked subcommand group name, or null
 // ctx.reply(text, { ephemeral })
 ```
 
