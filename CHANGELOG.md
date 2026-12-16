@@ -140,6 +140,11 @@ All notable changes to this project are documented here. The format follows
   sparkcord (command modules, options, prefix commands, permissions, cooldowns,
   components, autocomplete, events, slash registration, error handling), linked
   from every README.
+- Localized choice names: each `CommandOption` choice accepts
+  `nameLocalizations` keyed by Discord locale code, sent as
+  `name_localizations` so Discord translates the picker label while matching
+  keeps using `value`. `validate` rejects unknown locale codes, non-object maps,
+  and non-string or oversized values, and prefix parsing is unchanged.
 
 ### Changed
 

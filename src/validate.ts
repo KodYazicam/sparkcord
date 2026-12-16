@@ -374,6 +374,16 @@ function checkOption(
         message: `${where} has a choice name of ${choice.name.length} chars; Discord allows at most ${MAX_TEXT}`,
       });
     }
+    // Choice names are display text, not command names: any 1-100 chars per
+    // locale, the same length Discord allows for the canonical name.
+    checkLocalizations(
+      choice?.nameLocalizations,
+      path,
+      `${where} choice ${show(choice?.name ?? "")}`,
+      "nameLocalizations",
+      MAX_TEXT,
+      issues,
+    );
     if (typeof choice?.value !== "string" && typeof choice?.value !== "number") {
       issues.push({ path, message: `${where} has a choice value that is not a string or number` });
     } else if (typeof choice.value === "string" && (!choice.value || choice.value.length > MAX_TEXT)) {
