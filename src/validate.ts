@@ -80,6 +80,11 @@ const AUTOCOMPLETE_TYPES = new Set(["string", "integer", "number"]);
 const MAX_OPTIONS = 25;
 const MAX_CHOICES = 25;
 const MAX_TEXT = 100;
+// Discord allows at most two levels of nesting (a subcommand, or a group with
+// subcommands). Anything deeper is already reported as invalid, so this
+// generous cap only keeps a malformed or cyclic tree from recursing until the
+// stack overflows. It is a safety limit, not a Discord rule.
+const MAX_OPTION_DEPTH = 8;
 // Discord's cap on a string option's max_length; min_length shares the range.
 const MAX_LENGTH = 6000;
 // Discord caps the combined name, description and value characters of one
@@ -218,10 +223,24 @@ function checkOption(
   path: string,
   issues: ValidationIssue[],
   depth = 0,
+  ancestors: Set<object> = new Set(),
 ): void {
   const where = `${path} option ${show(option?.name ?? "")}`;
   if (!option || typeof option !== "object") {
     issues.push({ path, message: "option entry is not an object" });
+    return;
+  }
+  // A definition built in code can point back at one of its own ancestors.
+  // Recursing into it would overflow the stack and abort the whole validate
+  // run, so report the cycle and stop descending this branch instead. Only the
+  // current path counts: the same option object in two sibling branches is a
+  // shared subtree, not a cycle.
+  if (ancestors.has(option)) {
+    issues.push({ path, message: `${where} option tree contains a cycle` });
+    return;
+  }
+  if (depth > MAX_OPTION_DEPTH) {
+    issues.push({ path, message: `${where} is nested too deeply` });
     return;
   }
   const nameMessage = `${where} needs a Discord name of 1-32 lowercase letters, numbers, "-", "_" or "ʼ"`;
@@ -264,7 +283,12 @@ function checkOption(
     });
   }
   if (option.type === "subcommand" || option.type === "subcommandGroup") {
-    checkSubcommandOption(option, path, issues, depth, where);
+    ancestors.add(option);
+    try {
+      checkSubcommandOption(option, path, issues, depth, where, ancestors);
+    } finally {
+      ancestors.delete(option);
+    }
     return;
   }
   if (option.options !== undefined) {
@@ -464,6 +488,7 @@ function checkSubcommandOption(
   issues: ValidationIssue[],
   depth: number,
   where: string,
+  ancestors: Set<object>,
 ): void {
   if (option.type === "subcommandGroup" && depth > 0) {
     issues.push({ path, message: `${where} subcommand groups are only allowed at the top level` });
@@ -519,7 +544,7 @@ function checkSubcommandOption(
     // the same depth as one inside a group, and only the group is legal.
     issues.push({ path, message: `${where} subcommands cannot contain other subcommands` });
   }
-  checkOptions(children, path, issues, depth + 1);
+  checkOptions(children, path, issues, depth + 1, ancestors);
 }
 
 function checkOptions(
@@ -527,6 +552,7 @@ function checkOptions(
   path: string,
   issues: ValidationIssue[],
   depth: number,
+  ancestors: Set<object> = new Set(),
 ): void {
   if (!Array.isArray(options)) {
     issues.push({ path, message: "options must be an array" });
@@ -546,7 +572,7 @@ function checkOptions(
   let sawSubcommand = false;
   let sawPlain = false;
   for (const option of options) {
-    checkOption(option, path, issues, depth);
+    checkOption(option, path, issues, depth, ancestors);
     if (typeof option?.name === "string" && option.name) {
       if (seenOptionNames.has(option.name)) {
         issues.push({
@@ -604,10 +630,12 @@ function commandTotalLength(definition: CommandDefinition): number {
   let total =
     longestField(definition.name, definition.nameLocalizations) +
     longestField(definition.description, definition.descriptionLocalizations);
-  const walk = (options: unknown): void => {
-    if (!Array.isArray(options)) return;
+  const walk = (options: unknown, ancestors: Set<object>, depth: number): void => {
+    if (!Array.isArray(options) || depth > MAX_OPTION_DEPTH) return;
     for (const option of options as CommandOption[]) {
-      if (!option || typeof option !== "object") continue;
+      // The same cycle guard as checkOption(): count a shared subtree once per
+      // occurrence, but never follow a branch back into its own ancestor.
+      if (!option || typeof option !== "object" || ancestors.has(option)) continue;
       total += longestField(option.name, option.nameLocalizations);
       total += longestField(option.description, option.descriptionLocalizations);
       if (Array.isArray(option.choices)) {
@@ -617,10 +645,12 @@ function commandTotalLength(definition: CommandDefinition): number {
           if (typeof choice.value === "string") total += choice.value.length;
         }
       }
-      walk(option.options);
+      ancestors.add(option);
+      walk(option.options, ancestors, depth + 1);
+      ancestors.delete(option);
     }
   };
-  walk(definition.options);
+  walk(definition.options, new Set(), 0);
   return total;
 }
 
