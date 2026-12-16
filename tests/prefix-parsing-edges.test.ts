@@ -98,11 +98,24 @@ describe("subcommand parsing robustness", () => {
 describe("prefix option mapping", () => {
   it("ignores a nameless option entry instead of storing an undefined key", () => {
     expect(optionsFromPrefix(["hello"], [{ description: "x", type: "string" } as CommandOption])).toEqual({});
-    expect(
-      optionsFromPrefix(["hello", "5"], [
-        { description: "nameless" } as CommandOption,
-        { name: "count", description: "count", type: "integer" },
-      ]),
-    ).toEqual({ count: 5 });
+  });
+
+  it("does not let a nameless entry consume a positional argument", () => {
+    // A nameless entry is already reported by validate and can never be
+    // addressed by a handler, so the words the member typed belong to the
+    // entries that do have names - the first word is not silently dropped.
+    const spec: CommandOption[] = [
+      { description: "nameless" } as CommandOption,
+      { name: "user", description: "user", required: true },
+      { name: "count", description: "count", type: "integer" },
+    ];
+    expect(optionsFromPrefix(["alice", "42"], spec)).toEqual({ user: "alice", count: 42 });
+    const check = checkPrefixInvocation(["alice"], spec);
+    expect(check.issues).toEqual([]);
+    expect(check.options).toEqual({ user: "alice" });
+    // Non-object entries are skipped the same way.
+    expect(optionsFromPrefix(["alice"], [null as unknown as CommandOption, spec[1]!])).toEqual({
+      user: "alice",
+    });
   });
 });
