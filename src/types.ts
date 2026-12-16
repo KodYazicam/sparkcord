@@ -33,6 +33,14 @@ export interface CommandOption {
   choices?: Array<{ name: string; value: string | number }>;
   /** Open Discord's autocomplete picker for this option; handled by `onAutocomplete`. */
   autocomplete?: boolean;
+  /** Smallest accepted value of an `integer`/`number` option (Discord's `min_value`). */
+  minValue?: number;
+  /** Largest accepted value of an `integer`/`number` option (Discord's `max_value`). */
+  maxValue?: number;
+  /** Shortest accepted length of a `string` option (Discord's `min_length`). */
+  minLength?: number;
+  /** Longest accepted length of a `string` option (Discord's `max_length`, at most 6000). */
+  maxLength?: number;
   /** Options nested inside a subcommand or subcommand group. */
   options?: CommandOption[];
 }
