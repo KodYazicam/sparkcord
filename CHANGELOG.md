@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A generated documentation site: `npm run docs:build` renders `README.md`,
+  `docs/API.md` and `docs/MIGRATION.md` into a static site with working
+  cross-page links and GitHub-style heading anchors, and the new Docs
+  workflow deploys it to GitHub Pages.
+
 ### Fixed
 
 - A cyclic or absurdly deep `options` tree in a command definition is now
