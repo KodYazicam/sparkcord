@@ -220,10 +220,11 @@ cannot be combined with `choices`.
 
 `minValue` / `maxValue` are Discord's `min_value` / `max_value` for
 `integer` and `number` options; `minLength` / `maxLength` are `min_length` /
-`max_length` for `string` options (`maxLength` at most 6000). They are sent in
-the slash payload only when set, enforced by `validate` (right option type,
-whole numbers where Discord requires them, safe-integer range, `min <= max`,
-not on subcommands), and applied to prefix arguments by
+`max_length` for `string` options (`minLength` / `maxLength` at most 6000,
+`maxLength` at least 1). They are sent in the slash payload only when set,
+enforced by `validate` (right option type, whole numbers where Discord
+requires them, safe-integer range, `min <= max`, not on subcommands), and
+applied to prefix arguments by
 [`checkPrefixInvocation`](#checkprefixinvocation).
 
 `subcommandGroup` and `subcommand` build Discord's nested commands

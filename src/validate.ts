@@ -319,8 +319,13 @@ function checkOption(
     }
     if (!Number.isInteger(value) || value < 0) {
       issues.push({ path, message: `${where} ${field} must be a non-negative whole number (got ${value})` });
-    } else if (field === "maxLength" && value > MAX_LENGTH) {
-      issues.push({ path, message: `${where} maxLength must be at most ${MAX_LENGTH} (got ${value})` });
+    } else if (value > MAX_LENGTH) {
+      // Discord caps both ends of a string option at 6000: min_length shares
+      // max_length's range, so a minLength above it is rejected too.
+      issues.push({ path, message: `${where} ${field} must be at most ${MAX_LENGTH} (got ${value})` });
+    } else if (field === "maxLength" && value < 1) {
+      // max_length is 1..6000: 0 would leave no acceptable value.
+      issues.push({ path, message: `${where} maxLength must be at least 1 (got ${value})` });
     }
   }
   if (
@@ -371,10 +376,12 @@ function checkOption(
     }
     if (typeof choice?.value !== "string" && typeof choice?.value !== "number") {
       issues.push({ path, message: `${where} has a choice value that is not a string or number` });
-    } else if (typeof choice.value === "string" && choice.value.length > MAX_TEXT) {
+    } else if (typeof choice.value === "string" && (!choice.value || choice.value.length > MAX_TEXT)) {
+      // A string choice value is 1..100 characters: an empty value is rejected
+      // by Discord just like an overlong one.
       issues.push({
         path,
-        message: `${where} has a choice value of ${choice.value.length} chars; Discord allows at most ${MAX_TEXT}`,
+        message: `${where} has a choice value of ${choice.value.length} chars; Discord allows 1-${MAX_TEXT}`,
       });
     }
     const type = option.type ?? "string";
