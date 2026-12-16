@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Prefix commands now check channel-scoped member permissions when the message
+  exposes them (`channel.permissionsFor(member)`), so channel overwrites are
+  honoured exactly like they already are for slash commands (which read
+  `interaction.memberPermissions`). `member.permissions` stays the fallback for
+  mocks, DMs and partial messages.
 - Option maps keep every Discord option name as an own property: a legal
   option named `__proto__` used to vanish from `ctx.options` (or rewrite the
   map's prototype when its value was an object), and `checkPrefixInvocation`

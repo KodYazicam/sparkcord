@@ -14,7 +14,12 @@ import {
   optionsFromSlash,
   replyTo,
 } from "./utils/slash.js";
-import { InteractionRouter, interactionKind, memberPermissionsOf } from "./utils/interactions.js";
+import {
+  InteractionRouter,
+  interactionKind,
+  memberPermissionsOf,
+  messageMemberPermissions,
+} from "./utils/interactions.js";
 import { commandLimitIssues, validateDefinition, type CommandTypeCounts } from "./validate.js";
 import type {
   CommandType,
@@ -522,9 +527,10 @@ export class SparkBot {
       guildId: msg.guildId ?? null,
       channelId: msg.channelId ?? null,
       inGuild: Boolean(msg.guildId),
-      // Messages have no memberPermissions property, so this falls back to
-      // member.permissions; the helper keeps a malformed mock total.
-      memberPermissions: memberPermissionsOf(msg),
+      // Messages have no memberPermissions property: prefer the channel-scoped
+      // set discord.js computes from the message, which honours overwrites,
+      // and fall back to member.permissions for mocks, DMs and partials.
+      memberPermissions: messageMemberPermissions(msg),
       raw: message,
       args: parsed.args,
       kind: "prefix",
