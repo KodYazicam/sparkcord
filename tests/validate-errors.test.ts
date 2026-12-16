@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { validateDir } from "../src/cli.js";
-import { validateCommands } from "../src/validate.js";
+import { validateCommands, validateDefinition } from "../src/validate.js";
+import type { CommandDefinition } from "../src/types.js";
 
 function tempCommandsDir(): string {
   const dir = mkdtempSync(join(tmpdir(), "sparkcord-validate-error-"));
@@ -53,5 +54,37 @@ describe("validate module errors", () => {
     expect(
       issues.some((issue) => issue.path.endsWith("bad-name.js") && /name must be/.test(issue.message)),
     ).toBe(true);
+  });
+});
+
+describe("validate aliases", () => {
+  const base: CommandDefinition = { name: "ping", description: "Pong", run: () => 1 };
+  const messages = (aliases: unknown): string[] =>
+    validateDefinition({ ...base, aliases } as never, "ping.js").map((issue) => issue.message);
+
+  it("rejects an alias that repeats the command name", () => {
+    expect(messages(["ping"])).toContain(
+      'alias "ping" repeats the command name; the registry rejects it as a duplicate',
+    );
+    // Case-insensitive, exactly like the registry's Map key.
+    expect(messages(["PING"])).toEqual([
+      'alias "PING" must be a lowercase name of 1-32 chars [a-z0-9_-]',
+    ]);
+  });
+
+  it("rejects duplicate aliases", () => {
+    expect(messages(["p", "p"])).toContain(
+      'alias "p" is duplicated; aliases are matched case-insensitively',
+    );
+  });
+
+  it("accepts distinct aliases", () => {
+    expect(messages(["p", "ping2"])).toEqual([]);
+  });
+
+  it("reports every repetition after the first", () => {
+    const issues = messages(["x", "x", "x"]);
+    expect(issues).toHaveLength(2);
+    for (const message of issues) expect(message).toContain("duplicated");
   });
 });
