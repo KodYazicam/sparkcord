@@ -1,4 +1,4 @@
-import { replyTo } from "./slash.js";
+import { replyTo, subcommandsFromSlash } from "./slash.js";
 
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
@@ -199,6 +199,12 @@ export interface ComponentContext extends HandlerContextBase {
 /** One autocomplete interaction. */
 export interface AutocompleteContext extends HandlerContextBase {
   raw: unknown;
+  /** Name of the command being completed, as Discord sends it. */
+  commandName: string;
+  /** Subcommand the focused option belongs to (`/admin ban` -> `"ban"`), or null. */
+  subcommand: string | null;
+  /** Subcommand group the focused option belongs to (`/admin member ban` -> `"member"`), or null. */
+  subcommandGroup: string | null;
   /** What the member has typed into the focused option. */
   focused: string;
   bot: unknown;
@@ -301,14 +307,21 @@ export class InteractionRouter {
   async dispatch(raw: unknown, bot: unknown): Promise<{ ok: boolean; reason?: string; value?: unknown }> {
     const kind = interactionKind(raw);
     if (kind === "autocomplete") {
-      const name = String((raw as { commandName?: string }).commandName ?? "").toLowerCase();
-      const handler = this.autocomplete.get(name);
+      const commandName = String((raw as { commandName?: string }).commandName ?? "");
+      const handler = this.autocomplete.get(commandName.toLowerCase());
       if (!handler) return { ok: false, reason: "no-autocomplete" };
       const focused = focusedValue(raw);
+      // Autocomplete for a subcommand arrives nested under it, exactly like a
+      // slash invocation: one handler per command still needs to know which
+      // branch the focused option belongs to.
+      const { subcommand, subcommandGroup } = subcommandsFromSlash(raw);
       const value = await handler.run({
         raw,
         focused,
         bot,
+        commandName,
+        subcommand,
+        subcommandGroup,
         ...handlerContextOf(raw),
         respond: (choices) => respondTo(raw, Array.isArray(choices) ? choices : []),
       });
