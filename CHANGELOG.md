@@ -4,19 +4,34 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.3] - 2026-12-16
+
+A prefix and permissions patch. A command that declares an option entry
+without a usable name keeps its positional mapping aligned, so the options
+after it receive the words the member typed and a required option is no
+longer reported missing when it was provided. The permission helpers now
+fail closed for a malformed member permission set instead of throwing.
+
+Related: [#178 - fix(prefix): keep positional mapping aligned after a nameless option](https://github.com/KodYazicam/sparkcord/pull/178), [#180 - fix(permissions): keep the helpers total for malformed permission sets](https://github.com/KodYazicam/sparkcord/pull/180).
 
 ### Fixed
 
 - The permission helpers (`isAdministrator`, `hasPermission`,
   `hasAnyPermission`, `hasAllPermissions`) fail closed for a malformed member
   permission set (a number, a plain object, a bare string) instead of throwing
-  `permissions is not iterable`.
+  `permissions is not iterable`. A bare string is not treated as a set of
+  names, because iterating it would compare single characters.
+  ([#180](https://github.com/KodYazicam/sparkcord/pull/180), closes
+  [#179](https://github.com/KodYazicam/sparkcord/issues/179))
 - `optionsFromPrefix()` keeps positional mapping aligned when a command
   declares an option entry without a usable name: the entry is skipped without
   consuming an argument, so the options after it receive the words the member
   actually typed and a required option is no longer reported missing when it
-  was provided.
+  was provided. A non-object entry is skipped the same way.
+  ([#178](https://github.com/KodYazicam/sparkcord/pull/178), closes
+  [#177](https://github.com/KodYazicam/sparkcord/issues/177))
+
+**Full changelog:** [v1.2.2...v1.2.3](https://github.com/KodYazicam/sparkcord/compare/v1.2.2...v1.2.3)
 
 ## [1.2.2] - 2026-12-16
 
