@@ -56,6 +56,12 @@ export interface CommandOption {
   minLength?: number;
   /** Longest accepted length of a `string` option (Discord's `max_length`, at most 6000). */
   maxLength?: number;
+  /**
+   * Channel kinds a `channel` option offers, as Discord's numeric channel
+   * types (0 text, 2 voice, 4 category, 5 announcement, 10-12 threads,
+   * 13 stage, 15 forum, 16 media, ...). Only valid on channel options.
+   */
+  channelTypes?: number[];
   /** Options nested inside a subcommand or subcommand group. */
   options?: CommandOption[];
 }

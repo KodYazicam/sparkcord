@@ -84,6 +84,12 @@ function optionPayload(option: CommandOption): Record<string, unknown> {
   if (option.maxValue !== undefined) entry["max_value"] = option.maxValue;
   if (option.minLength !== undefined) entry["min_length"] = option.minLength;
   if (option.maxLength !== undefined) entry["max_length"] = option.maxLength;
+  // Discord restricts the channel picker to the listed kinds. Only a channel
+  // option accepts the field and validate rejects an empty list, so never send
+  // it anywhere else.
+  if (option.type === "channel" && Array.isArray(option.channelTypes) && option.channelTypes.length) {
+    entry["channel_types"] = option.channelTypes;
+  }
   return entry;
 }
 

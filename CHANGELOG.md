@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Channel option types: `CommandOption.channelTypes` on a `channel` option
+  restricts Discord's picker to the listed channel kinds (numeric Discord
+  channel types). `toSlashPayload()` sends it as `channel_types` only for a
+  channel option with a non-empty list, and `validate` rejects it on other
+  option types, non-array values, empty lists, unknown or non-integer entries,
+  and subcommands. Prefix invocations are unchanged (the word stays a string).
 - Autocomplete handler contexts expose `commandName`, `subcommand` and
   `subcommandGroup`, parsed from the interaction's nested options like the
   command context already does, so one handler registered for `/admin` can
