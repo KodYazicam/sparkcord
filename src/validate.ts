@@ -26,6 +26,8 @@ const OPTION_TYPES = new Set([
   "mentionable",
   "number",
   "attachment",
+  "subcommand",
+  "subcommandGroup",
 ]);
 // Discord's application-command limits. Violating any of them makes
 // commands.set() fail with 50035 and silently drops every command, so
@@ -93,7 +95,12 @@ function choiceValueProblem(
     : "must be a finite number because the option type is number";
 }
 
-function checkOption(option: CommandOption, path: string, issues: ValidationIssue[]): void {
+function checkOption(
+  option: CommandOption,
+  path: string,
+  issues: ValidationIssue[],
+  depth = 0,
+): void {
   const where = `${path} option ${show(option?.name ?? "")}`;
   if (!option || typeof option !== "object") {
     issues.push({ path, message: "option entry is not an object" });
@@ -128,6 +135,13 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
       path,
       message: `${where} has unknown type ${show(option.type)} (allowed: ${[...OPTION_TYPES].join(", ")})`,
     });
+  }
+  if (option.type === "subcommand" || option.type === "subcommandGroup") {
+    checkSubcommandOption(option, path, issues, depth, where);
+    return;
+  }
+  if (option.options !== undefined) {
+    issues.push({ path, message: `${where} only subcommands can nest options` });
   }
   if (option.required !== undefined && typeof option.required !== "boolean") {
     issues.push({
@@ -198,6 +212,124 @@ function checkOption(option: CommandOption, path: string, issues: ValidationIssu
         });
       }
     }
+  }
+}
+
+/**
+ * Discord only allows two levels of nesting: a top-level subcommand, or a
+ * top-level group containing subcommands. Everything else (a group inside a
+ * subcommand, a subcommand inside a subcommand) is rejected by the API.
+ */
+function checkSubcommandOption(
+  option: CommandOption,
+  path: string,
+  issues: ValidationIssue[],
+  depth: number,
+  where: string,
+): void {
+  if (option.type === "subcommandGroup" && depth > 0) {
+    issues.push({ path, message: `${where} subcommand groups are only allowed at the top level` });
+  }
+  if (option.type === "subcommand" && depth > 1) {
+    issues.push({ path, message: `${where} subcommands cannot be nested inside another subcommand` });
+  }
+  if (option.required !== undefined) {
+    issues.push({
+      path,
+      message: `${where} subcommands cannot be required; Discord always treats them as optional`,
+    });
+  }
+  if (option.choices !== undefined) {
+    issues.push({ path, message: `${where} subcommands cannot have choices` });
+  }
+  if (option.autocomplete !== undefined) {
+    issues.push({ path, message: `${where} subcommands cannot have autocomplete` });
+  }
+  const children: unknown = option.options;
+  if (children === undefined) {
+    if (option.type === "subcommandGroup") {
+      issues.push({ path, message: `${where} subcommand group needs at least one subcommand` });
+    }
+    return;
+  }
+  if (!Array.isArray(children)) {
+    issues.push({ path, message: `${where} options must be an array` });
+    return;
+  }
+  if (option.type === "subcommandGroup") {
+    if (!children.length) {
+      issues.push({ path, message: `${where} subcommand group needs at least one subcommand` });
+    }
+    for (const child of children) {
+      if (child?.type !== "subcommand") {
+        issues.push({
+          path,
+          message: `${where} subcommand groups may only contain subcommands (got ${show(child?.type ?? "string")})`,
+        });
+      }
+    }
+  } else if (children.some((child) => child?.type === "subcommand" || child?.type === "subcommandGroup")) {
+    // Depth alone cannot catch this: a subcommand inside a subcommand sits at
+    // the same depth as one inside a group, and only the group is legal.
+    issues.push({ path, message: `${where} subcommands cannot contain other subcommands` });
+  }
+  checkOptions(children, path, issues, depth + 1);
+}
+
+function checkOptions(
+  options: unknown,
+  path: string,
+  issues: ValidationIssue[],
+  depth: number,
+): void {
+  if (!Array.isArray(options)) {
+    issues.push({ path, message: "options must be an array" });
+    return;
+  }
+  if (options.length > MAX_OPTIONS) {
+    issues.push({
+      path,
+      message: `${depth ? "subcommand has" : "command has"} ${options.length} options; Discord allows at most ${MAX_OPTIONS}`,
+    });
+  }
+  // Discord rejects the whole payload when a required option follows an
+  // optional one, so report every offender instead of the first.
+  let sawOptional = false;
+  // Discord requires option names to be unique within one command.
+  const seenOptionNames = new Set<string>();
+  let sawSubcommand = false;
+  let sawPlain = false;
+  for (const option of options) {
+    checkOption(option, path, issues, depth);
+    if (typeof option?.name === "string" && option.name) {
+      if (seenOptionNames.has(option.name)) {
+        issues.push({
+          path,
+          message: `option ${show(option.name)} name is duplicated; Discord requires option names to be unique within one command`,
+        });
+      } else {
+        seenOptionNames.add(option.name);
+      }
+    }
+    if (option?.type === "subcommand" || option?.type === "subcommandGroup") sawSubcommand = true;
+    else sawPlain = true;
+    if (option?.required === true) {
+      if (sawOptional) {
+        issues.push({
+          path,
+          message: `${path} option ${show(option.name ?? "")} is required but comes after an optional option; Discord requires required options first`,
+        });
+      }
+    } else {
+      sawOptional = true;
+    }
+  }
+  if (sawSubcommand && sawPlain) {
+    issues.push({
+      path,
+      message:
+        "cannot mix subcommands with regular options at the same level; Discord renders the command as one or the other",
+    });
   }
 }
 
@@ -273,43 +405,8 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       }
     }
   }
-  if (definition.options !== undefined && !Array.isArray(definition.options)) {
-    issues.push({ path, message: "options must be an array" });
-  } else if (Array.isArray(definition.options)) {
-    if (definition.options.length > MAX_OPTIONS) {
-      issues.push({
-        path,
-        message: `command has ${definition.options.length} options; Discord allows at most ${MAX_OPTIONS}`,
-      });
-    }
-    // Discord rejects the whole payload when a required option follows an
-    // optional one, so report every offender instead of the first.
-    let sawOptional = false;
-    // Discord requires option names to be unique within one command.
-    const seenOptionNames = new Set<string>();
-    for (const option of definition.options) {
-      checkOption(option, path, issues);
-      if (typeof option?.name === "string" && option.name) {
-        if (seenOptionNames.has(option.name)) {
-          issues.push({
-            path,
-            message: `option ${show(option.name)} name is duplicated; Discord requires option names to be unique within one command`,
-          });
-        } else {
-          seenOptionNames.add(option.name);
-        }
-      }
-      if (option?.required === true) {
-        if (sawOptional) {
-          issues.push({
-            path,
-            message: `${path} option ${show(option.name ?? "")} is required but comes after an optional option; Discord requires required options first`,
-          });
-        }
-      } else {
-        sawOptional = true;
-      }
-    }
+  if (definition.options !== undefined) {
+    checkOptions(definition.options, path, issues, 0);
   }
   if (typeof definition.run !== "function") {
     issues.push({ path, message: "run must be a function" });
