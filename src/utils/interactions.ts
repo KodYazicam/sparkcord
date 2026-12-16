@@ -191,6 +191,10 @@ export interface ComponentContext extends HandlerContextBase {
   customId: string;
   /** Segments after the first `_` of the custom id (`ticket_open_42` -> ["open", "42"]). */
   args: string[];
+  /** Selected values of a select menu submission, in Discord's order; [] otherwise. */
+  values: string[];
+  /** Submitted modal text inputs by customId; {} for buttons and select menus. */
+  fields: Record<string, string>;
   bot: unknown;
   /** Replies through the same never-throwing helper as the command context. */
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
@@ -207,6 +211,11 @@ export interface AutocompleteContext extends HandlerContextBase {
   subcommandGroup: string | null;
   /** What the member has typed into the focused option. */
   focused: string;
+  /**
+   * The focused option itself when the payload exposes it: its name, Discord
+   * type number (3 string, 4 integer, 10 number) and typed value.
+   */
+  focusedOption: { name: string; type: number | null; value: string } | null;
   bot: unknown;
   /** Acknowledges the picker; an expired or already-acknowledged call is ignored. */
   respond: (choices: unknown[]) => Promise<unknown>;
@@ -235,16 +244,17 @@ async function respondTo(raw: unknown, choices: unknown[]): Promise<unknown> {
 }
 
 /**
- * The text the member has typed into the focused autocomplete option.
+ * The text the member has typed into the focused autocomplete option, plus the
+ * option itself when the payload exposes it.
  *
  * discord.js' `getFocused(true)` returns the whole option object
- * ({ name, type, value, focused }), so only the argument-less call yields the
+ * ({ name, type, value, focused }), while the argument-less call returns the
  * value. Accept both shapes: wrapper resolvers in tests and older versions may
- * return the object, and discord.js throws when no option is focused.
+ * return either, and discord.js throws when no option is focused.
  */
-function focusedValue(raw: unknown): string {
-  const options = (raw as { options?: { getFocused?: (getFull?: boolean) => unknown } }).options;
-  if (typeof options?.getFocused !== "function") return "";
+function focusedFrom(raw: unknown): { value: string; option: { name: string; type: number | null; value: string } | null } {
+  const options = (raw as { options?: { getFocused?: (getFull?: boolean) => unknown } } | null)?.options;
+  if (typeof options?.getFocused !== "function") return { value: "", option: null };
 
   const coerce = (value: unknown): string | undefined => {
     if (typeof value === "string") return value;
@@ -256,21 +266,85 @@ function focusedValue(raw: unknown): string {
     }
     return undefined;
   };
+  const read = (
+    value: unknown,
+  ): { value: string; option: { name: string; type: number | null; value: string } | null } | null => {
+    const text = coerce(value);
+    if (text === undefined) return null;
+    if (!value || typeof value !== "object") return { value: text, option: null };
+    const record = value as { name?: unknown; type?: unknown };
+    return {
+      value: text,
+      option: {
+        name: typeof record.name === "string" ? record.name : "",
+        // Only a real Discord option type number is useful to a handler.
+        type: typeof record.type === "number" && Number.isFinite(record.type) ? record.type : null,
+        value: text,
+      },
+    };
+  };
 
+  // Prefer the full object because it carries the option name and type, then
+  // fall back to the argument-less call for resolvers with only the value form.
   try {
-    const value = coerce(options.getFocused());
-    if (value !== undefined) return value;
+    const full = read(options.getFocused(true));
+    if (full) return full;
   } catch {
-    // No focused option; autocomplete interactions always have one, but a
-    // malformed payload must not reject the router.
+    // No focused option, or a resolver with only the value form.
   }
   try {
-    const value = coerce(options.getFocused(true));
-    if (value !== undefined) return value;
+    const plain = read(options.getFocused());
+    if (plain) return plain;
   } catch {
-    // Same as above.
+    // No focused option.
   }
-  return "";
+  return { value: "", option: null };
+}
+
+/** Selected values of a select menu submission, or [] for the other kinds. */
+function selectValues(raw: unknown): string[] {
+  const values = (raw as { values?: unknown } | null)?.values;
+  return Array.isArray(values)
+    ? values.filter((value): value is string => typeof value === "string")
+    : [];
+}
+
+/** Stores one modal field as an own property (`__proto__` is a legal customId). */
+function setField(out: Record<string, string>, key: string, value: string): void {
+  Object.defineProperty(out, key, { value, enumerable: true, writable: true, configurable: true });
+}
+
+/**
+ * Submitted modal text inputs by customId.
+ *
+ * discord.js exposes them as `interaction.fields.fields`, a Collection of
+ * TextInputComponent (iterating a Collection yields [customId, component]
+ * pairs); mocks and older shapes may hand an array of components, a Map, or the
+ * collection directly. Anything unreadable is skipped rather than rejecting
+ * the handler.
+ */
+function modalFields(raw: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  const container = (raw as { fields?: unknown } | null)?.fields;
+  if (!container || typeof container !== "object") return out;
+  let fields: unknown = container;
+  try {
+    if ("fields" in container) fields = (container as { fields?: unknown }).fields;
+  } catch {
+    return out;
+  }
+  if (!fields || typeof fields !== "object") return out;
+  try {
+    for (const entry of fields as Iterable<unknown>) {
+      const component = Array.isArray(entry) ? entry[1] : entry;
+      const id = (component as { customId?: unknown } | null)?.customId;
+      const value = (component as { value?: unknown } | null)?.value;
+      if (typeof id === "string" && id && typeof value === "string") setField(out, id, value);
+    }
+  } catch {
+    // A malformed collection must not reject the router; keep what was read.
+  }
+  return out;
 }
 
 export class InteractionRouter {
@@ -331,14 +405,15 @@ export class InteractionRouter {
       const commandName = typeof rawName === "string" ? rawName : "";
       const handler = this.autocomplete.get(commandName.toLowerCase());
       if (!handler) return { ok: false, reason: "no-autocomplete" };
-      const focused = focusedValue(raw);
+      const focused = focusedFrom(raw);
       // Autocomplete for a subcommand arrives nested under it, exactly like a
       // slash invocation: one handler per command still needs to know which
       // branch the focused option belongs to.
       const { subcommand, subcommandGroup } = subcommandsFromSlash(raw);
       const value = await handler.run({
         raw,
-        focused,
+        focused: focused.value,
+        focusedOption: focused.option,
         bot,
         commandName,
         subcommand,
@@ -361,6 +436,8 @@ export class InteractionRouter {
         args,
         bot,
         ...handlerContextOf(raw),
+        values: selectValues(raw),
+        fields: modalFields(raw),
         // replyTo() already swallows its own errors, so this never rejects.
         reply: (content, extra) => replyTo(raw, content, extra),
       });

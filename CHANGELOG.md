@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Component handlers now receive `values` (a select menu's chosen values) and
+  `fields` (a modal's submitted text inputs by customId), and autocomplete
+  handlers receive `focusedOption` with the focused option's name, Discord type
+  number and typed value when the resolver exposes the full option object.
+  Every new field tolerates mocks, older discord.js versions and malformed
+  payloads.
+
 ### Fixed
 
 - Exported helpers now stay total for malformed untyped input instead of
