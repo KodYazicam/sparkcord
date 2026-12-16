@@ -12,8 +12,9 @@ import {
   replyTo,
 } from "./utils/slash.js";
 import { InteractionRouter, interactionKind } from "./utils/interactions.js";
-import { MAX_SLASH_COMMANDS, validateDefinition } from "./validate.js";
+import { commandLimitIssues, validateDefinition, type CommandTypeCounts } from "./validate.js";
 import type {
+  CommandType,
   LoadedEvent,
   SparkClientLike,
   SparkOptions,
@@ -51,6 +52,39 @@ function memberPermissionsOf(source: {
     // A malformed toArray() must not crash the router; fail closed instead.
     return new Set();
   }
+}
+
+/**
+ * Discord application-command type of an interaction.
+ *
+ * discord.js exposes one predicate per flavour plus a `commandType` field;
+ * mocks may only provide the predicates. The interaction `type` is not used:
+ * every application command interaction (slash and context menu) has type 2,
+ * so it cannot tell them apart.
+ */
+function applicationCommandTypeOf(source: {
+  isChatInputCommand?: () => boolean;
+  isUserContextMenuCommand?: () => boolean;
+  isMessageContextMenuCommand?: () => boolean;
+  commandType?: unknown;
+}): CommandType {
+  try {
+    if (typeof source.isUserContextMenuCommand === "function" && source.isUserContextMenuCommand()) {
+      return "user";
+    }
+    if (
+      typeof source.isMessageContextMenuCommand === "function" &&
+      source.isMessageContextMenuCommand()
+    ) {
+      return "message";
+    }
+    if (typeof source.isChatInputCommand === "function" && source.isChatInputCommand()) return "chat";
+  } catch {
+    // A malformed predicate must not escape the router; fall back to the field.
+  }
+  if (source.commandType === 2) return "user";
+  if (source.commandType === 3) return "message";
+  return "chat";
 }
 
 export class SparkBot {
@@ -176,13 +210,17 @@ export class SparkBot {
       throw new Error("client.application.commands is not available yet. Wait for ready.");
     }
     const payload = this.slashPayload();
-    // Discord rejects the whole bulk overwrite past the cap, so fail with a
-    // message that names the limit instead of a generic 50035 from the API.
-    if (payload.length > MAX_SLASH_COMMANDS) {
-      throw new Error(
-        `Discord allows at most ${MAX_SLASH_COMMANDS} slash commands per scope, but ${payload.length} are registered; mark some commands kind: "prefix" or remove them`,
-      );
+    // Discord rejects the whole bulk overwrite past a per-type cap, so fail
+    // with a message that names the limit instead of a generic 50035.
+    const counts: CommandTypeCounts = { chat: 0, user: 0, message: 0 };
+    for (const entry of payload) {
+      const type = entry["type"];
+      if (type === 2) counts.user += 1;
+      else if (type === 3) counts.message += 1;
+      else counts.chat += 1;
     }
+    const limits = commandLimitIssues(counts);
+    if (limits.length) throw new Error(limits.join("; "));
     if (this.options.devGuildId) {
       await client.application.commands.set(payload, this.options.devGuildId);
     } else {
@@ -275,7 +313,13 @@ export class SparkBot {
     }
     const ix = interaction as {
       isChatInputCommand?: () => boolean;
+      isUserContextMenuCommand?: () => boolean;
+      isMessageContextMenuCommand?: () => boolean;
+      commandType?: unknown;
       commandName?: string;
+      targetId?: unknown;
+      targetUser?: { id?: string } | null;
+      targetMessage?: { id?: string } | null;
       user?: { id: string };
       guildId?: string | null;
       memberPermissions?: { toArray?: () => string[] } | null;
@@ -290,7 +334,8 @@ export class SparkBot {
       // commandName comes from an untyped payload: only a string can be looked
       // up, and a truthy number/object used to reach `name.toLowerCase()`.
       const name = ix.commandName;
-      const loaded = typeof name === "string" && name ? this.commands.resolve(name) : undefined;
+      const loaded =
+        typeof name === "string" && name ? this.commands.resolve(name, "chat") : undefined;
       if (loaded) {
         const denied = checkCommandAccess(
           loaded.definition,
@@ -346,10 +391,35 @@ export class SparkBot {
         return { ok: false, reason: message };
       }
     }
+    const commandName = typeof ix.commandName === "string" ? ix.commandName : "";
+    const commandType = applicationCommandTypeOf(ix);
+    if (commandType !== "chat") {
+      // USER/MESSAGE commands are interactions with a target and no options;
+      // they share the permission, owner, guild and cooldown pipeline through
+      // invoke(), exactly like a slash command.
+      if (!commandName) return { ok: false, reason: "not-slash" };
+      return this.invoke(commandName, {
+        userId: ix.user?.id ?? "",
+        guildId: ix.guildId ?? null,
+        inGuild: Boolean(ix.guildId),
+        memberPermissions: memberPermissionsOf(ix),
+        raw: interaction,
+        kind: "slash",
+        commandType,
+        targetId:
+          typeof ix.targetId === "string"
+            ? ix.targetId
+            : typeof ix.targetUser?.id === "string"
+              ? ix.targetUser.id
+              : typeof ix.targetMessage?.id === "string"
+                ? ix.targetMessage.id
+                : null,
+        options: {},
+      });
+    }
     if (typeof ix.isChatInputCommand === "function" && !ix.isChatInputCommand()) {
       return { ok: false, reason: "not-slash" };
     }
-    const commandName = typeof ix.commandName === "string" ? ix.commandName : "";
     if (!commandName) return { ok: false, reason: "not-slash" };
     const { subcommand, subcommandGroup } = subcommandsFromSlash(interaction);
     return this.invoke(commandName, {
@@ -359,6 +429,8 @@ export class SparkBot {
       memberPermissions: memberPermissionsOf(ix),
       raw: interaction,
       kind: "slash",
+      commandType: "chat",
+      targetId: null,
       subcommand,
       subcommandGroup,
       options: optionsFromSlash(interaction),
@@ -409,13 +481,21 @@ export class SparkBot {
       raw: unknown;
       args?: string[];
       kind: "slash" | "prefix";
+      commandType?: CommandType;
+      targetId?: string | null;
       subcommand?: string | null;
       subcommandGroup?: string | null;
       options?: Record<string, unknown>;
     },
   ): Promise<InvokeResult> {
+    // commandType is optional on this public method, and an untyped caller may
+    // pass null or garbage: only the two real context menu types survive.
+    const commandType: CommandType =
+      ctx.commandType === "user" || ctx.commandType === "message" ? ctx.commandType : "chat";
     const loaded =
-      ctx.kind === "prefix" ? this.commands.prefixable(name) : this.commands.resolve(name);
+      ctx.kind === "prefix"
+        ? this.commands.prefixable(name)
+        : this.commands.resolve(name, commandType);
     if (!loaded) return { ok: false, reason: "unknown" };
     // Mirror prefixable(): a prefix-only command must not run from a slash
     // interaction (for example a stale command still registered in Discord
@@ -423,6 +503,15 @@ export class SparkBot {
     if (ctx.kind === "slash" && (loaded.definition.kind ?? "both") === "prefix") {
       return { ok: false, reason: "unknown" };
     }
+    // resolve() already filters by type, but a hand-built LoadedCommand passed
+    // straight to invoke() must not run a command of another flavour either:
+    // a USER command named "ban" must not run the chat-input /ban, and a stale
+    // chat registration must not run a context menu command.
+    const declaredType: CommandType =
+      loaded.definition.type === "user" || loaded.definition.type === "message"
+        ? loaded.definition.type
+        : "chat";
+    if (declaredType !== commandType) return { ok: false, reason: "unknown" };
     const denied = checkCommandAccess(loaded.definition, ctx, this.options.owners ?? []);
     if (denied) {
       if (this.options.denyReplies !== false) await replyTo(ctx.raw, denied, { ephemeral: true });
@@ -431,14 +520,25 @@ export class SparkBot {
     const cooldown = loaded.definition.cooldown;
     if (typeof cooldown === "number" && Number.isFinite(cooldown) && cooldown > 0) {
       const left = this.cooldowns.remaining(
-        cooldownKey(loaded.definition.name, ctx.userId, loaded.definition.cooldownScope, ctx.guildId),
+        cooldownKey(
+          loaded.definition.name,
+          ctx.userId,
+          loaded.definition.cooldownScope,
+          ctx.guildId,
+          commandType,
+        ),
         cooldown,
       );
       if (left > 0) {
         const seconds = Math.ceil(left / 1000);
-        // A prefix invocation is typed with the bot prefix, not a slash.
+        // A prefix invocation is typed with the bot prefix, not a slash, and a
+        // context menu command has neither form: it is opened from right-click.
         const used =
-          ctx.kind === "prefix" ? `${this.options.prefix}${loaded.definition.name}` : `/${loaded.definition.name}`;
+          ctx.kind === "prefix"
+            ? `${this.options.prefix}${loaded.definition.name}`
+            : commandType === "chat"
+              ? `/${loaded.definition.name}`
+              : `the ${commandType} menu command ${loaded.definition.name}`;
         if (this.options.denyReplies !== false) {
           await replyTo(ctx.raw, `Please wait ${seconds}s before using ${used} again.`, {
             ephemeral: true,
@@ -453,6 +553,10 @@ export class SparkBot {
         guildId: ctx.guildId ?? null,
         bot: this,
         command: loaded.definition,
+        commandType,
+        // invoke() is public and typed unknown at the edges: keep the declared
+        // string | null contract even if an untyped caller passes a number.
+        targetId: typeof ctx.targetId === "string" ? ctx.targetId : null,
         subcommand: ctx.subcommand ?? null,
         subcommandGroup: ctx.subcommandGroup ?? null,
         options: ctx.options ?? {},

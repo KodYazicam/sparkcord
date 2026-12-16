@@ -114,6 +114,26 @@ Seçenek `type` değerleri: `string` (varsayılan), `integer`, `boolean`, `user`
 
 Prefix argümanları `command.options` üzerine **sırayla** eşlenir (`!ban 123 spam` → `{ user: "123", reason: "spam" }`). Tamsayı ve boolean değerler dönüştürülür; artan sözcükler `ctx.args` içinde kalır. Slash tarafında `ctx.options` alanı `interaction.options.data` üzerinden doldurulur.
 
+## Bağlam menüsü komutları
+
+Discord'da bir üyeye veya mesaja sağ tıklayarak açılan komutlar da vardır. Normal bir slash komutu yerine bunlardan birini kaydetmek için `type` alanını ayarlayın:
+
+```ts
+import type { CommandDefinition } from "sparkcord";
+
+const banUser: CommandDefinition = {
+  name: "Ban User", // context menu names may keep spaces and capitals
+  type: "user",     // "user" -> right-click a member, "message" -> right-click a message
+  guildOnly: true,
+  permissions: ["BanMembers"],
+  async run(ctx) {
+    return ctx.reply(`Target: <@${ctx.targetId}>`);
+  },
+};
+```
+
+`ctx.commandType` değeri `"user"` veya `"message"` olur ve `ctx.targetId` hedefin kimliğini taşır (kullanıcı kimliği ya da mesaj kimliği). Bağlam menüsü komutları yalnızca etkileşimle çalışır: prefix üzerinden asla çağrılmaz, seçenek veya takma ad tanımlayamaz ve `description` isteğe bağlıdır çünkü Discord onu göstermez. `ownerOnly`, `guildOnly`, `permissions`, bekleme süreleri, `dm_permission` ve `default_member_permissions` slash komutlarındaki gibi çalışır; `renderHelp()` bu komutları menü komutu olarak işaretler. Discord her türü ayrı sınırlar (kapsam başına 100 chat-input, 15 user ve 15 message komutu) ve sparkcord yükü tür bazında denetler; adlar da tür başına benzersizdir, yani `/report` ile "Report" menü komutu bir arada bulunabilir.
+
 ## İzinler ve bekleme süreleri
 
 Şu sırayla denetlenir:

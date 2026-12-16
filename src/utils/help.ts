@@ -1,4 +1,4 @@
-import type { CommandDefinition } from "../types.js";
+import type { CommandDefinition, CommandType } from "../types.js";
 
 /** A command definition or a registry entry (`{ definition, path }`). */
 export type HelpInput = CommandDefinition | { definition: CommandDefinition };
@@ -8,6 +8,8 @@ export interface HelpCommand {
   description: string;
   aliases: string[];
   kind: "slash" | "prefix" | "both";
+  /** `"user"` / `"message"` for context menu commands, `"chat"` for typed ones. */
+  type: CommandType;
 }
 
 export interface HelpSection {
@@ -81,16 +83,23 @@ export function groupCommandsByCategory(
       group = { category: label, commands: [] };
       groups.set(key, group);
     }
+    const type: CommandType =
+      definition.type === "user" || definition.type === "message" ? definition.type : "chat";
     group.commands.push({
       name: definition.name,
       description:
         typeof definition.description === "string" && definition.description
           ? definition.description
           : "No description.",
-      aliases: Array.isArray(definition.aliases)
-        ? definition.aliases.filter((alias): alias is string => typeof alias === "string" && Boolean(alias))
-        : [],
-      kind: definition.kind ?? "both",
+      // Aliases are prefix-only, so a context menu command can never use the
+      // ones it declares (the registry rejects them anyway): do not list them.
+      aliases:
+        type === "chat" && Array.isArray(definition.aliases)
+          ? definition.aliases.filter((alias): alias is string => typeof alias === "string" && Boolean(alias))
+          : [],
+      // A context menu command is always an interaction, never a typed command.
+      kind: type === "chat" ? definition.kind ?? "both" : "slash",
+      type,
     });
   }
 
@@ -149,11 +158,19 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
   for (const section of sections) {
     lines.push("", `**${section.category}**`);
     for (const command of section.commands) {
+      // Context menu commands cannot be typed with a prefix, so say where they
+      // live instead of listing aliases that could never match.
+      const menu =
+        command.type === "user"
+          ? " (user menu)"
+          : command.type === "message"
+            ? " (message menu)"
+            : "";
       const aliases =
-        opts.aliases === false || !command.aliases.length
+        command.type !== "chat" || opts.aliases === false || !command.aliases.length
           ? ""
           : ` (aliases: ${command.aliases.map((alias) => `\`${alias}\``).join(", ")})`;
-      lines.push(`- \`${command.name}\` - ${command.description}${aliases}`);
+      lines.push(`- \`${command.name}\` - ${command.description}${menu}${aliases}`);
     }
   }
 

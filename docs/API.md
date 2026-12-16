@@ -28,7 +28,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
 | `load()` | Loads command modules from `options.commandsDir`, events from `options.eventsDir`, and component/autocomplete handlers from `options.componentsDir` when set. Rejects when one of those paths is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
-| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when more than 100 slash commands would be sent (Discord's per-scope cap rejects the whole payload). |
+| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when a command type exceeds its per-scope cap (100 CHAT_INPUT, 15 USER, 15 MESSAGE) because Discord rejects the whole payload. |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
@@ -82,20 +82,21 @@ Maps command names and aliases to loaded commands.
 - `register(command: LoadedCommand): void` - adds one command. Throws on a
   duplicate name, an alias that collides with a command or another alias, or a
   malformed `aliases` field. A rejected registration changes nothing.
-- `resolve(name: string): LoadedCommand | undefined` - name or alias,
-  case-insensitive.
+- `resolve(name: string, type?: CommandType): LoadedCommand | undefined` -
+  name or alias, case-insensitive. `type` defaults to `"chat"`; aliases exist
+  only for chat-input commands. Names are unique per type, matching Discord, so
+  a chat `report` and a USER `Report` are separate commands.
 - `all(): LoadedCommand[]` - registered commands in insertion order.
 - `slashable(): CommandDefinition[]` - every command whose `kind` is not
-  `"prefix"`.
+  `"prefix"` (chat-input and context menu commands).
 - `prefixable(name: string): LoadedCommand | undefined` - resolves `name` and
-  drops commands whose `kind` is `"slash"`.
+  drops commands whose `kind` is `"slash"` or whose `type` is a context menu.
 
 ### `CommandDefinition` **type**
 
 ```ts
-interface CommandDefinition<Ctx = CommandContext> {
+interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
-  description: string;
   kind?: "slash" | "prefix" | "both";
   category?: string;
   cooldown?: number;
@@ -107,12 +108,19 @@ interface CommandDefinition<Ctx = CommandContext> {
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
 }
+
+type CommandDefinition<Ctx = CommandContext> =
+  | (CommandDefinitionBase<Ctx> & { type?: "chat"; description: string })
+  | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 ```
 
-The default export of a command module. `name` is 1-32 chars of `[a-z0-9_-]`,
-`description` is 1-100 chars, `cooldown` is seconds, `aliases` are prefix-only,
-and `permissions` are Discord permission names such as `"BanMembers"`.
-`kind` defaults to `"both"`.
+The default export of a command module. For chat-input commands `name` is
+1-32 chars of `[a-z0-9_-]` and `description` is required (1-100 chars);
+context menu commands may use spaces and capitals in `name`, and Discord never
+displays their `description`, so it is optional there. `type` defaults to
+`"chat"` - see [`CommandType`](#commandtype-type). `cooldown` is seconds,
+`aliases` are prefix-only, and `permissions` are Discord permission names such
+as `"BanMembers"`. `kind` defaults to `"both"`.
 
 ### `CommandContext` **type**
 
@@ -128,6 +136,8 @@ interface CommandContext {
   args?: string[];
   options: Record<string, unknown>;
   kind: "slash" | "prefix";
+  commandType: CommandType;
+  targetId: string | null;
   subcommand: string | null;
   subcommandGroup: string | null;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
@@ -135,7 +145,10 @@ interface CommandContext {
 ```
 
 What `run(ctx)` receives. `raw` is the discord.js `Message` or
-`ChatInputCommandInteraction`; `options` is filled from
+`ChatInputCommandInteraction` (a context menu interaction for `type: "user"` /
+`"message"` commands); `commandType` is `"chat"` for slash and prefix
+invocations and `"user"` / `"message"` for context menus, where `targetId` is
+the id of the right-clicked user or message (`null` otherwise). `options` is filled from
 `interaction.options.data` on slash and from positional arguments on prefix;
 `args` keeps every prefix word after the command name (mapping options does
 not consume them). `subcommand` / `subcommandGroup` name the invoked
@@ -145,6 +158,17 @@ a flat command.
 ### `CommandKind` **type**
 
 `"slash" | "prefix" | "both"` - which entry points a command answers.
+
+### `CommandType` **type**
+
+`"chat" | "user" | "message"` - Discord's application-command type. `"chat"`
+(default) is a normal slash command; `"user"` and `"message"` register
+right-click context menu commands on a member or a message. Context menu
+commands are interactions only: `prefixable()` refuses them, they cannot have
+options or aliases, and their handler receives `ctx.commandType` and
+`ctx.targetId`. Context menu commands accept names with spaces and capitals,
+and their description is optional because Discord does not display one. Names
+are unique per type, so a chat `report` and a USER `Report` can coexist.
 
 ### `CommandOption` **type**
 
@@ -414,11 +438,15 @@ cooldownKey(
   userId: string,
   scope?: CooldownScope,
   guildId?: string | null,
+  commandType?: CommandType,
 ): string
 ```
 
 Builds the bucket key: `command:userId` for the default `user` scope, or
 `command:guild:guildId` when `scope` is `"guild"` and a guild id is available.
+Chat-input commands keep that exact shape; a USER/MESSAGE command prefixes the
+key with its type (`user:report:123`), because it is a different Discord command
+even when the name matches.
 
 ## Help
 
@@ -461,10 +489,14 @@ interface HelpCommand {
   description: string;
   aliases: string[];
   kind: "slash" | "prefix" | "both";
+  type: CommandType;
 }
 ```
 
-One command inside a rendered section.
+One command inside a rendered section. `type` is `"chat"` for typed commands and
+`"user"` / `"message"` for context menu commands; their `kind` is normalised to
+`"slash"` and `renderHelp()` tags them `(user menu)` / `(message menu)` instead
+of listing aliases.
 
 ### `HelpSection` **type**
 
@@ -503,7 +535,10 @@ toSlashPayload(command: CommandDefinition): Record<string, unknown>
 The Discord application-command payload for one command. It maps option types,
 keeps `autocomplete` when set, sets `dm_permission: false` for `guildOnly` or a
 non-empty `permissions` list, and sets `default_member_permissions` from
-`permissions` (throwing on an unknown permission name).
+`permissions` (throwing on an unknown permission name). Context menu commands
+(`type: "user"` / `"message"`) become Discord types 2 / 3 with just a name and
+type - description, options and subcommands are omitted - while keeping the
+`dm_permission` / `default_member_permissions` rules above.
 
 ### `parsePrefixArgs`
 
@@ -676,12 +711,14 @@ The lowercased first segment of `customId`, or `null` when it is missing or not
 validateDefinition(definition: CommandDefinition, path: string): ValidationIssue[]
 ```
 
-Static checks on one command definition: name, description, `kind`, `cooldown`,
-booleans, permission names, aliases, option shapes (recursively through
-subcommands), Discord's 25-option / 25-choice / 100-char limits,
+Static checks on one command definition: name, description, `type`, `kind`,
+`cooldown`, booleans, permission names, aliases, option shapes (recursively
+through subcommands), Discord's 25-option / 25-choice / 100-char limits,
 required-before-optional ordering, duplicate option names, choice value types,
 and subcommand rules (nesting depth, group contents, no mixing with regular
-options). No Discord token and no `run()` call.
+options). Context menu commands get their own rules: a 1-32 character name with
+spaces/capitals, no options, no aliases, and no `kind: "prefix"`. No Discord
+token and no `run()` call.
 
 ### `validateCommands`
 
@@ -692,8 +729,8 @@ validateCommands(dir: string, importer?: (url: string) => Promise<unknown>): Pro
 Loads a commands directory exactly like `SparkBot.load()` would, validates every
 definition, and registers them to find duplicate names and aliases. A load
 failure becomes one issue instead of a rejection, and every remaining module is
-still checked. It also reports a directory with more than 100 slashable
-commands, Discord's per-scope cap.
+still checked. It also reports each command type over its per-scope cap (100
+CHAT_INPUT, 15 USER, 15 MESSAGE), since Discord rejects the whole bulk payload.
 
 ### `ValidationIssue` **type**
 

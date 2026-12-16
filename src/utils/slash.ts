@@ -1,5 +1,8 @@
-import type { CommandDefinition, CommandOption } from "../types.js";
+import type { CommandDefinition, CommandOption, CommandType } from "../types.js";
 import { defaultMemberPermissions } from "./discord-permissions.js";
+
+/** Discord's ApplicationCommandType values for the three command flavours. */
+const COMMAND_TYPE_MAP: Record<CommandType, number> = { chat: 1, user: 2, message: 3 };
 
 const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
   subcommand: 1,
@@ -47,11 +50,27 @@ function optionsPayload(options: CommandOption[] | undefined): Record<string, un
 }
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    name: command.name,
-    description: command.description,
-    options: optionsPayload(command.options),
-  };
+  // Only undefined means chat: validate reports type: null as invalid, so
+  // silently building a chat payload for it would hide the mistake.
+  const type: unknown = command.type === undefined ? "chat" : command.type;
+  if (type !== "chat" && type !== "user" && type !== "message") {
+    throw new TypeError(`Invalid command type: ${String(type)}`);
+  }
+  const payload: Record<string, unknown> = { name: command.name };
+  if (type === "chat") {
+    // `description` became optional for context menu commands, but Discord
+    // still rejects a CHAT_INPUT command without one: fail loudly here rather
+    // than register a payload the API will refuse with 50035.
+    if (typeof command.description !== "string" || !command.description) {
+      throw new TypeError(`Chat input command ${String(command.name)} needs a description`);
+    }
+    payload["description"] = command.description;
+    payload["options"] = optionsPayload(command.options);
+  } else {
+    // Discord's USER (2) and MESSAGE (3) context menu commands carry a name
+    // and type only: description, options and subcommands are rejected.
+    payload["type"] = COMMAND_TYPE_MAP[type];
+  }
   // Discord defaults dm_permission to true. A command that can only run in a
   // guild must opt out or it stays visible in the DM picker and is only
   // rejected at runtime. A permissions gate is guild-only too: guild
