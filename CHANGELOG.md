@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The packed npm tarball now ships `docs/`, `assets/`, `examples/`,
+  `CONTRIBUTING.md` and `SECURITY.md` next to the existing files, so the
+  relative links in the shipped README resolve from the installed package.
+
 ### Fixed
 
 - `sparkcord init --force` no longer prints an `npm start` step when the kept
