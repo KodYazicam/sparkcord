@@ -132,6 +132,70 @@ describe("autocomplete handler context", () => {
     expect(seen?.memberPermissions).toEqual(new Set(["BanMembers"]));
   });
 
+  it("exposes the command and the invoked subcommand branch", async () => {
+    const router = new InteractionRouter();
+    let seen: AutocompleteContext | undefined;
+    router.onAutocomplete({
+      command: "admin",
+      run: (ctx) => {
+        seen = ctx;
+        return [];
+      },
+    });
+    const result = await router.dispatch(
+      {
+        isAutocomplete: () => true,
+        commandName: "admin",
+        guildId: "g1",
+        user: { id: "u1" },
+        options: {
+          getFocused: () => "sp",
+          data: [
+            {
+              name: "member",
+              type: 2,
+              options: [
+                {
+                  name: "ban",
+                  type: 1,
+                  options: [{ name: "user", type: 3, value: "sp", focused: true }],
+                },
+              ],
+            },
+          ],
+        },
+      },
+      null,
+    );
+    expect(result.ok).toBe(true);
+    expect(seen?.commandName).toBe("admin");
+    expect(seen?.subcommandGroup).toBe("member");
+    expect(seen?.subcommand).toBe("ban");
+  });
+
+  it("leaves the subcommand fields null for a flat command", async () => {
+    const router = new InteractionRouter();
+    let seen: AutocompleteContext | undefined;
+    router.onAutocomplete({
+      command: "ping",
+      run: (ctx) => {
+        seen = ctx;
+        return [];
+      },
+    });
+    await router.dispatch(
+      {
+        isAutocomplete: () => true,
+        commandName: "ping",
+        options: { getFocused: () => "p" },
+      },
+      null,
+    );
+    expect(seen?.commandName).toBe("ping");
+    expect(seen?.subcommand).toBeNull();
+    expect(seen?.subcommandGroup).toBeNull();
+  });
+
   it("swallows an expired acknowledgement and normalises non-array choices", async () => {
     const router = new InteractionRouter();
     const sent: unknown[] = [];

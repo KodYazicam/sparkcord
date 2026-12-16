@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Autocomplete handler contexts expose `commandName`, `subcommand` and
+  `subcommandGroup`, parsed from the interaction's nested options like the
+  command context already does, so one handler registered for `/admin` can
+  branch between `/admin ban` and `/admin kick`.
+
 ## [1.1.0] - 2026-12-16
 
 ### Added

@@ -815,12 +815,18 @@ type AutocompleteHandler = {
 ```ts
 interface AutocompleteContext extends HandlerContextBase {
   raw: unknown;
+  commandName: string;
+  subcommand: string | null;
+  subcommandGroup: string | null;
   focused: string;
   bot: unknown;
   respond: (choices: unknown[]) => Promise<unknown>;
 }
 ```
 
+`commandName` is the command being completed, and `subcommand` /
+`subcommandGroup` name the invoked branch (both `null` for a flat command), so
+one handler per command can branch on `/admin ban` vs `/admin kick`.
 `focused` is the text typed into the focused option (`""` when Discord omits
 it). `run` may return an array of choices and sparkcord acknowledges the
 interaction with it; returning nothing still closes the picker with an empty
