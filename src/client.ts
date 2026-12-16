@@ -19,6 +19,33 @@ export interface InvokeResult {
   value?: unknown;
 }
 
+/**
+ * Member permissions for one interaction or message.
+ *
+ * Every discord.js interaction exposes `memberPermissions`: it is computed
+ * from the interaction payload, so it also works for members that are not
+ * cached, and it already includes channel overwrites. `member.permissions` is
+ * only a PermissionsBitField for a cached GuildMember - the raw API member
+ * carries a string bitfield without `toArray()` - and it ignores channel
+ * overwrites, so it is only a fallback for mocks and older clients.
+ */
+function memberPermissionsOf(source: {
+  memberPermissions?: { toArray?: () => string[] } | null;
+  member?: { permissions?: { toArray?: () => string[] } };
+}): Set<string> {
+  const field = source.memberPermissions ?? source.member?.permissions;
+  try {
+    const names = field?.toArray?.();
+    // A hand-built mock can return anything: keep only real permission names.
+    return new Set(
+      Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [],
+    );
+  } catch {
+    // A malformed toArray() must not crash the router; fail closed instead.
+    return new Set();
+  }
+}
+
 export class SparkBot {
   readonly options: Required<Pick<SparkOptions, "commandsDir" | "prefix">> & SparkOptions;
   readonly commands = new CommandRegistry();
@@ -207,6 +234,7 @@ export class SparkBot {
       commandName?: string;
       user?: { id: string };
       guildId?: string | null;
+      memberPermissions?: { toArray?: () => string[] } | null;
       member?: { permissions?: { toArray?: () => string[] } };
       respond?: (choices: unknown[]) => unknown;
     };
@@ -225,7 +253,7 @@ export class SparkBot {
           {
             userId: ix.user?.id ?? "",
             inGuild: Boolean(ix.guildId),
-            memberPermissions: new Set(ix.member?.permissions?.toArray?.() ?? []),
+            memberPermissions: memberPermissionsOf(ix),
           },
           this.options.owners ?? [],
         );
@@ -283,7 +311,7 @@ export class SparkBot {
       userId: ix.user?.id ?? "",
       guildId: ix.guildId ?? null,
       inGuild: Boolean(ix.guildId),
-      memberPermissions: new Set(ix.member?.permissions?.toArray?.() ?? []),
+      memberPermissions: memberPermissionsOf(ix),
       raw: interaction,
       kind: "slash",
       options: optionsFromSlash(interaction),
@@ -311,7 +339,9 @@ export class SparkBot {
       userId: msg.author?.id ?? "",
       guildId: msg.guildId ?? null,
       inGuild: Boolean(msg.guildId),
-      memberPermissions: new Set(msg.member?.permissions?.toArray?.() ?? []),
+      // Messages have no memberPermissions property, so this falls back to
+      // member.permissions; the helper keeps a malformed mock total.
+      memberPermissions: memberPermissionsOf(msg),
       raw: message,
       args: parsed.args,
       kind: "prefix",

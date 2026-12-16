@@ -82,6 +82,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Slash and autocomplete permission checks now read `interaction.memberPermissions`
+  instead of `member.permissions`. `member.permissions` is only a
+  `PermissionsBitField` for a cached `GuildMember` - an uncached member carries the
+  raw string bitfield, so every permission-gated command was denied in large
+  guilds - and it ignores channel overwrites. `memberPermissions` is computed from
+  the interaction payload, works without the member cache, and is channel-scoped.
+  `member.permissions` stays as a fallback for mocks and older clients.
 - Command and event modules whose `name` is not a non-empty string are
   rejected by the loader with the file path. A numeric event name used to load
   and then register under its stringified form (`"123"`), so the handler
