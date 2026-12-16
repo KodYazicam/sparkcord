@@ -34,8 +34,10 @@ export class CooldownStore {
  *
  * The default `user` scope keeps the historical `command:userId` shape so
  * existing stores and manual `cooldowns.clear("ping:123")` calls keep working.
- * `guild` scope shares one window between every member of a guild; outside a
- * guild (DMs) there is nothing to share, so it falls back to the user bucket.
+ * `guild` scope shares one window between every member of a guild, and
+ * `channel` scope between everyone using one channel; when their id is
+ * missing (DMs for `guild`, a payload without a channel for `channel`) there
+ * is nothing to share, so both fall back to the user bucket.
  *
  * Chat-input commands keep that exact shape. A USER/MESSAGE command with the
  * same name is a different Discord command, so its type prefixes the key
@@ -47,8 +49,10 @@ export function cooldownKey(
   scope: CooldownScope = "user",
   guildId?: string | null,
   commandType: CommandType = "chat",
+  channelId?: string | null,
 ): string {
   const kind = commandType === "chat" ? "" : `${commandType}:`;
   if (scope === "guild" && guildId) return `${kind}${command}:guild:${guildId}`;
+  if (scope === "channel" && channelId) return `${kind}${command}:channel:${channelId}`;
   return `${kind}${command}:${userId}`;
 }
