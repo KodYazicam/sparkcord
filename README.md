@@ -40,6 +40,7 @@ node dist/cli.js init my-bot
 - [Install as a library](#install-as-a-library)
 - [Migrating from raw discord.js](./docs/MIGRATION.md)
 - [Command modules](#command-modules)
+- [Context menu commands](#context-menu-commands)
 - [Slash and prefix options](#slash-and-prefix-options)
 - [Denied commands and cooldowns](#denied-commands-and-cooldowns)
 - [Event modules](#event-modules)
@@ -190,6 +191,26 @@ Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Di
 
 `kind: "slash"` will **not** respond to `!name`. `kind: "prefix"` is not registered as a slash command.
 
+## Context menu commands
+
+Discord also has right-click commands on a member or a message. Set `type` to register one instead of a chat-input command:
+
+```ts
+import type { CommandDefinition } from "sparkcord";
+
+const banUser: CommandDefinition = {
+  name: "Ban User", // context menu names may keep spaces and capitals
+  type: "user",     // "user" -> right-click a member, "message" -> right-click a message
+  guildOnly: true,
+  permissions: ["BanMembers"],
+  async run(ctx) {
+    return ctx.reply(`Target: <@${ctx.targetId}>`);
+  },
+};
+```
+
+`ctx.commandType` is `"user"` or `"message"`, and `ctx.targetId` holds the target's id (the user id, or the message id). Context menu commands are interactions only: they are never invoked through the prefix, cannot declare options or aliases, and `description` is optional because Discord does not display it. `ownerOnly`, `guildOnly`, `permissions`, cooldowns, `dm_permission` and `default_member_permissions` behave exactly as for slash commands, and `renderHelp()` tags them as menu commands. Discord caps each type separately (100 chat-input, 15 user and 15 message commands per scope), and sparkcord checks the payload per type; names are unique per type too, so a `/report` and a "Report" menu command can coexist.
+
 ## Slash and prefix options
 
 Slash: `ctx.options` is filled from `interaction.options.data`.
@@ -294,6 +315,8 @@ import type { CommandContext } from "sparkcord";
 // ctx.args             prefix args (string[])
 // ctx.options          slash/prefix option map
 // ctx.kind             "slash" | "prefix"
+// ctx.commandType      "chat" | "user" | "message"
+// ctx.targetId         right-clicked user/message id for context menus, else null
 // ctx.subcommand       invoked subcommand name, or null
 // ctx.subcommandGroup  invoked subcommand group name, or null
 // ctx.reply(text, { ephemeral })
@@ -382,7 +405,7 @@ node dist/cli.js validate src/commands
 # validate  6 command(s) OK in /home/me/bot/src/commands
 ```
 
-Checks: `name` is 1-32 chars of `[a-z0-9_-]`, `description` is 1-100 chars, `kind` / `cooldown` / `cooldownScope` / `guildOnly` / `ownerOnly` / `options` types, the `aliases` array (each entry a lowercase name of 1-32 chars), option names and `type` values, choice shapes, permission names, duplicate command names and aliases, duplicate option names within one command, non-boolean `required` flags, and module import failures. It also enforces the limits Discord applies to command options: required options must come before optional ones, at most 25 options, at most 25 choices (only on `string`, `integer`, and `number`), option descriptions/choice names/choice values no longer than 100 characters, and each choice `value` typed after its option (`string`, a whole `integer` within the safe-integer range, or a finite `number`). Violating any of them would make `commands.set()` fail with `50035 Invalid Form Body` and drop every command, so `validate` reports it before the bot starts. With no `dir` argument it tries `src/commands` then `commands`. Exit `0` = ready to run, `1` = issues (each printed as `error <file>: <message>`). Works in CI: run it before deploying, after pulling, or in a pre-push hook.
+Checks: `name` is 1-32 chars of `[a-z0-9_-]` (or a 1-32 char title for context menu commands), `description` is 1-100 chars (required for chat-input commands, optional for context menus), `type` / `kind` / `cooldown` / `cooldownScope` / `guildOnly` / `ownerOnly` / `options` types, the `aliases` array (each entry a lowercase name of 1-32 chars, chat-input only), option names and `type` values, choice shapes, permission names, duplicate command names and aliases (names are unique per command type), duplicate option names within one command, non-boolean `required` flags, and module import failures. It also enforces the limits Discord applies to command options: required options must come before optional ones, at most 25 options, at most 25 choices (only on `string`, `integer`, and `number`), option descriptions/choice names/choice values no longer than 100 characters, and each choice `value` typed after its option (`string`, a whole `integer` within the safe-integer range, or a finite `number`). Violating any of them would make `commands.set()` fail with `50035 Invalid Form Body` and drop every command, so `validate` reports it before the bot starts. With no `dir` argument it tries `src/commands` then `commands`. Exit `0` = ready to run, `1` = issues (each printed as `error <file>: <message>`). Works in CI: run it before deploying, after pulling, or in a pre-push hook.
 
 ## Intents
 
