@@ -249,6 +249,12 @@ export class InteractionRouter {
         `Component customId must be a single segment: registered ${JSON.stringify(handler.customId)}, matched as ${JSON.stringify(head)}`,
       );
     }
+    // A second handler for the same head used to replace the first silently,
+    // exactly like a duplicate command name would have. Ids are matched
+    // case-insensitively, so "Ticket" collides with "ticket" too.
+    if (this.components.has(head)) {
+      throw new Error(`Duplicate component handler: ${handler.customId}`);
+    }
     this.components.set(head, handler);
     return this;
   }
@@ -259,7 +265,13 @@ export class InteractionRouter {
     if (typeof handler?.command !== "string" || !handler.command) {
       throw new Error("Autocomplete command must be a non-empty string");
     }
-    this.autocomplete.set(handler.command.toLowerCase(), handler);
+    const command = handler.command.toLowerCase();
+    // Same shadowing problem as components, and command names are matched
+    // case-insensitively as well.
+    if (this.autocomplete.has(command)) {
+      throw new Error(`Duplicate autocomplete handler: ${handler.command}`);
+    }
+    this.autocomplete.set(command, handler);
     return this;
   }
 
