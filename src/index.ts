@@ -44,6 +44,9 @@ export {
   customIdHead,
   type ComponentHandler,
   type AutocompleteHandler,
+  type ComponentContext,
+  type AutocompleteContext,
+  type HandlerContextBase,
   type InteractionKind,
 } from "./utils/interactions.js";
 export {

@@ -1,3 +1,5 @@
+import { replyTo } from "./slash.js";
+
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
 /**
@@ -77,15 +79,109 @@ export function customIdHead(raw: unknown): string | null {
   return head.toLowerCase();
 }
 
+/**
+ * Member permissions for one interaction or message.
+ *
+ * Every discord.js interaction exposes `memberPermissions`: it is computed
+ * from the interaction payload, so it also works for members that are not
+ * cached, and it already includes channel overwrites. `member.permissions` is
+ * only a PermissionsBitField for a cached GuildMember - the raw API member
+ * carries a string bitfield without `toArray()` - and it ignores channel
+ * overwrites, so it is only a fallback for mocks and older clients.
+ */
+export function memberPermissionsOf(source: {
+  memberPermissions?: { toArray?: () => string[] } | null;
+  member?: { permissions?: { toArray?: () => string[] } };
+}): Set<string> {
+  const field = source.memberPermissions ?? source.member?.permissions;
+  try {
+    const names = field?.toArray?.();
+    // A hand-built mock can return anything: keep only real permission names.
+    return new Set(
+      Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [],
+    );
+  } catch {
+    // A malformed toArray() must not crash the router; fail closed instead.
+    return new Set();
+  }
+}
+
+/** Guild, member and user facts shared by every handler context. */
+export interface HandlerContextBase {
+  /** Guild the interaction came from, or null in DMs. */
+  guildId: string | null;
+  inGuild: boolean;
+  /** Permission names of the member, already including channel overwrites. */
+  memberPermissions: Set<string>;
+  /** Id of the member who triggered the interaction, or null when absent. */
+  userId: string | null;
+}
+
+/** Fields read off an interaction payload, tolerating mocks and malformed data. */
+function handlerContextOf(raw: unknown): HandlerContextBase {
+  if (raw === null || typeof raw !== "object") {
+    return { guildId: null, inGuild: false, memberPermissions: new Set(), userId: null };
+  }
+  const ix = raw as {
+    guildId?: unknown;
+    user?: { id?: unknown } | null;
+    memberPermissions?: { toArray?: () => string[] } | null;
+    member?: { permissions?: { toArray?: () => string[] } };
+  };
+  // A guild channel always carries a snowflake string: anything else (a
+  // number, an empty string from a mock) is treated like a DM rather than
+  // making hasPermission() answer for a guild that does not exist.
+  const guildId = typeof ix.guildId === "string" && ix.guildId ? ix.guildId : null;
+  return {
+    guildId,
+    inGuild: guildId !== null,
+    memberPermissions: memberPermissionsOf(ix),
+    userId: typeof ix.user?.id === "string" && ix.user.id ? ix.user.id : null,
+  };
+}
+
+/** One button, select menu or modal submission. */
+export interface ComponentContext extends HandlerContextBase {
+  raw: unknown;
+  customId: string;
+  /** Segments after the first `_` of the custom id (`ticket_open_42` -> ["open", "42"]). */
+  args: string[];
+  bot: unknown;
+  /** Replies through the same never-throwing helper as the command context. */
+  reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
+}
+
+/** One autocomplete interaction. */
+export interface AutocompleteContext extends HandlerContextBase {
+  raw: unknown;
+  /** What the member has typed into the focused option. */
+  focused: string;
+  bot: unknown;
+  /** Acknowledges the picker; an expired or already-acknowledged call is ignored. */
+  respond: (choices: unknown[]) => Promise<unknown>;
+}
+
 export type ComponentHandler = {
   customId: string;
-  run: (ctx: { raw: unknown; customId: string; args: string[]; bot: unknown }) => unknown | Promise<unknown>;
+  run: (ctx: ComponentContext) => unknown | Promise<unknown>;
 };
 
 export type AutocompleteHandler = {
   command: string;
-  run: (ctx: { raw: unknown; focused: string; bot: unknown }) => unknown | Promise<unknown>;
+  run: (ctx: AutocompleteContext) => unknown | Promise<unknown>;
 };
+
+/** Never-throwing autocomplete acknowledgement. */
+async function respondTo(raw: unknown, choices: unknown[]): Promise<unknown> {
+  const respond = (raw as { respond?: (value: unknown[]) => unknown } | null)?.respond;
+  if (typeof respond !== "function") return undefined;
+  try {
+    return await respond.call(raw, choices);
+  } catch {
+    // Expired or already acknowledged: nothing left to answer.
+    return undefined;
+  }
+}
 
 /**
  * The text the member has typed into the focused autocomplete option.
@@ -164,7 +260,13 @@ export class InteractionRouter {
       const handler = this.autocomplete.get(name);
       if (!handler) return { ok: false, reason: "no-autocomplete" };
       const focused = focusedValue(raw);
-      const value = await handler.run({ raw, focused, bot });
+      const value = await handler.run({
+        raw,
+        focused,
+        bot,
+        ...handlerContextOf(raw),
+        respond: (choices) => respondTo(raw, Array.isArray(choices) ? choices : []),
+      });
       return { ok: true, value };
     }
     if (kind === "button" || kind === "select" || kind === "modal") {
@@ -174,7 +276,15 @@ export class InteractionRouter {
       if (!handler) return { ok: false, reason: "no-component" };
       const customId = String((raw as { customId: string }).customId);
       const args = customId.split("_").slice(1);
-      const value = await handler.run({ raw, customId, args, bot });
+      const value = await handler.run({
+        raw,
+        customId,
+        args,
+        bot,
+        ...handlerContextOf(raw),
+        // replyTo() already swallows its own errors, so this never rejects.
+        reply: (content, extra) => replyTo(raw, content, extra),
+      });
       return { ok: true, value };
     }
     return { ok: false, reason: kind };
