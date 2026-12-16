@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.2.2] - 2026-12-16
+
+A hardening release for the definition pipeline and startup. `validate` now
+reports a cyclic or absurdly deep option tree instead of aborting with a stack
+overflow, malformed registry entries and nameless options fail with their
+documented errors, `SparkBot.load()` rejects malformed `SparkOptions` instead
+of silently disabling a feature, and the documentation is now a generated
+static site deployed to GitHub Pages.
+
+Related: [#169 - fix(validate): guard cyclic and deeply nested option trees](https://github.com/KodYazicam/sparkcord/pull/169), [#171 - fix(registry): clear errors for malformed entries and nameless options](https://github.com/KodYazicam/sparkcord/pull/171), [#173 - docs: add a generated documentation site](https://github.com/KodYazicam/sparkcord/pull/173), [#175 - fix(client): reject malformed SparkOptions at load](https://github.com/KodYazicam/sparkcord/pull/175), [#176 - ci(docs): skip the Pages deploy until Pages is enabled](https://github.com/KodYazicam/sparkcord/pull/176).
 
 ### Added
 
@@ -12,6 +21,14 @@ All notable changes to this project are documented here. The format follows
   `docs/API.md` and `docs/MIGRATION.md` into a static site with working
   cross-page links and GitHub-style heading anchors, and the new Docs
   workflow deploys it to GitHub Pages.
+
+### Changed
+
+- The Docs workflow checks the Pages API before deploying: a repository has no
+  Pages site until the maintainer enables it once in Settings → Pages, so
+  until then the deploy is skipped with a step summary describing the one-time
+  setup instead of failing on every push to main. Once Pages is on, the deploy
+  starts running by itself.
 
 ### Fixed
 
@@ -26,6 +43,16 @@ All notable changes to this project are documented here. The format follows
   disabling a feature: a non-string `prefix`, an `owners` list that is not an
   array of id strings, an empty `devGuildId`, an unknown `readyEvent`, or a
   non-boolean `autoRegister` / `denyReplies`.
+
+### Pull requests
+
+- [#169 - fix(validate): guard cyclic and deeply nested option trees](https://github.com/KodYazicam/sparkcord/pull/169)
+- [#171 - fix(registry): clear errors for malformed entries and nameless options](https://github.com/KodYazicam/sparkcord/pull/171)
+- [#173 - docs: add a generated documentation site](https://github.com/KodYazicam/sparkcord/pull/173)
+- [#175 - fix(client): reject malformed SparkOptions at load](https://github.com/KodYazicam/sparkcord/pull/175)
+- [#176 - ci(docs): skip the Pages deploy until Pages is enabled](https://github.com/KodYazicam/sparkcord/pull/176)
+
+**Full changelog:** [v1.2.1...v1.2.2](https://github.com/KodYazicam/sparkcord/compare/v1.2.1...v1.2.2)
 
 ## [1.2.1] - 2026-12-16
 
