@@ -527,7 +527,8 @@ True for an exact locale code. The API is case-sensitive, so `"DE"` and
 ### `DiscordLocale` **type**
 
 The union of [`DISCORD_LOCALES`](#discord_locales) entries - the key type of
-`nameLocalizations` / `descriptionLocalizations` on commands and options.
+`nameLocalizations` / `descriptionLocalizations` on commands, options and
+choices.
 
 ## Help
 
@@ -542,7 +543,9 @@ command definitions or registry entries, so
 `renderHelp(bot.commands.all(), { prefix: bot.options.prefix })` works
 directly. Sections and command names are sorted deterministically; `title`,
 `prefix`, `aliases`, `emptyText`, `categoryOrder` and `fallbackCategory`
-customise the output.
+customise the output. Chat-input commands with `kind: "slash"` / `"prefix"` are
+tagged `(slash only)` / `(prefix only)`, and context menu commands are labelled
+`(user menu)` / `(message menu)`.
 
 ### `groupCommandsByCategory`
 
