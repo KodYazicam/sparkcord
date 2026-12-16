@@ -151,6 +151,9 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
     const localizedDescriptions = localizationMap(command.descriptionLocalizations);
     if (localizedDescriptions) payload["description_localizations"] = localizedDescriptions;
     payload["options"] = optionsPayload(command.options);
+    // Discord only accepts nsfw on CHAT_INPUT commands. Send it only for the
+    // strict true a validated definition carries, never for a truthy string.
+    if (command.nsfw === true) payload["nsfw"] = true;
   } else {
     // Discord's USER (2) and MESSAGE (3) context menu commands carry a name
     // and type only: description, options and subcommands are rejected.
