@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Quoted prefix arguments: `!say "hello world"` now yields one argument
+  (`"hello world"`) instead of two. Single quotes work too, a backslash escapes
+  the next character inside double quotes, empty quoted arguments survive, and
+  an unterminated quote keeps what was read. Unquoted input splits exactly as
+  before, so existing commands keep their arguments.
 - Subcommand and subcommand-group options: `type: "subcommand"` /
   `"subcommandGroup"` with nested `options`. Slash payloads nest them at the
   right depth, `ctx.subcommand` / `ctx.subcommandGroup` name the invoked branch
