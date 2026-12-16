@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Command localization: \`CommandDefinition\` and \`CommandOption\` accept
+  \`nameLocalizations\` / \`descriptionLocalizations\` keyed by Discord locale
+  code. \`toSlashPayload()\` sends them as \`name_localizations\` /
+  \`description_localizations\` for commands, subcommands, groups and regular
+  options (description localizations only for chat-input commands), and
+  \`validate\` rejects unknown locale codes, non-string or empty values, names
+  over 32 chars, descriptions over 100, non-object maps, and description
+  localizations on context menu commands. \`DISCORD_LOCALES\`,
+  \`isDiscordLocale()\` and the \`DiscordLocale\` type are exported; prefix
+  commands keep using the canonical name because localizations are
+  display-only in Discord's UI.
 - Channel-scoped command cooldowns: `cooldownScope: "channel"` shares one
   window between everyone using a channel (`command:channel:channelId`, type
   prefixed for context menu commands), falling back to the user bucket when
