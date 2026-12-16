@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import type { CommandOption } from "../src/types.js";
+import {
+  checkPrefixInvocation,
+  optionsFromPrefix,
+  parsePrefixArgs,
+  parsePrefixInvocation,
+} from "../src/utils/slash.js";
+
+describe("prefix quote parsing", () => {
+  it("keeps apostrophes inside words instead of treating them as quotes", () => {
+    expect(parsePrefixArgs("!poll What's the plan?", "!")).toEqual({
+      name: "poll",
+      args: ["What's", "the", "plan?"],
+    });
+    expect(parsePrefixArgs("!say It's Bob's", "!")).toEqual({
+      name: "say",
+      args: ["It's", "Bob's"],
+    });
+    // A real single-quoted argument still works at the start of a token.
+    expect(parsePrefixArgs("!say 'hello world'", "!")).toEqual({
+      name: "say",
+      args: ["hello world"],
+    });
+    // Double quotes still open mid-word, e.g. key="a b".
+    expect(parsePrefixArgs('!filter key="a b"', "!")).toEqual({
+      name: "filter",
+      args: ["key=a b"],
+    });
+    // An unterminated quote at token start keeps its documented behaviour.
+    expect(parsePrefixArgs("!echo 'open", "!")).toEqual({ name: "echo", args: ["open"] });
+  });
+});
+
+describe("prefix numeric coercion", () => {
+  const spec: CommandOption[] = [
+    { name: "minutes", description: "m", type: "integer", required: true },
+    { name: "ratio", description: "r", type: "number" },
+  ];
+
+  it("does not coerce an empty argument to zero", () => {
+    expect(optionsFromPrefix(["", "1.5"], spec)).toEqual({ minutes: "", ratio: 1.5 });
+    expect(checkPrefixInvocation(["", "1.5"], spec).issues).toEqual([
+      'Option minutes must be an integer (got "")',
+    ]);
+  });
+
+  it("keeps out-of-range numbers as text and reports the range", () => {
+    expect(optionsFromPrefix(["9007199254740993"], spec)).toEqual({
+      minutes: "9007199254740993",
+    });
+    expect(checkPrefixInvocation(["9007199254740993"], spec).issues).toEqual([
+      "Option minutes must be within Discord's safe integer range",
+    ]);
+    expect(optionsFromPrefix(["1", "1e30"], spec)).toEqual({ minutes: 1, ratio: "1e30" });
+    expect(checkPrefixInvocation(["1", "1e30"], spec).issues).toEqual([
+      "Option ratio must be within Discord's number range (-2^53..2^53)",
+    ]);
+    // The documented boundary itself is still accepted.
+    expect(optionsFromPrefix(["1", String(2 ** 53)], spec)).toEqual({ minutes: 1, ratio: 2 ** 53 });
+  });
+});
+
+describe("subcommand parsing robustness", () => {
+  const spec: CommandOption[] = [
+    {
+      name: "member",
+      description: "m",
+      type: "subcommandGroup",
+      options: [{ name: "ban", description: "b", type: "subcommand" }],
+    },
+  ];
+
+  it("does not throw on a non-string token after a group name", () => {
+    expect(parsePrefixInvocation(["member", 42 as unknown as string], spec)).toEqual({
+      subcommand: null,
+      subcommandGroup: "member",
+      options: {},
+    });
+    expect(checkPrefixInvocation(["member", 42 as unknown as string], spec).issues).toEqual([
+      "Missing subcommand for group: member",
+    ]);
+  });
+});
