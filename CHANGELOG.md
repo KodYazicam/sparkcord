@@ -8,6 +8,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `validate` now enforces Discord's 8000-character budget for one chat-input
+  command: the combined length of the command's, options' and choices' names
+  and descriptions plus string choice values, counting only the longest
+  localization of each field (the default included). A command over it made
+  `commands.set()` fail with 50035 and dropped the whole bulk overwrite.
+- Option and localized names now follow Discord's actual name rule: Unicode
+  letters are accepted (lowercase where a lowercase variant exists), U+02BC is
+  allowed, and an uppercase name is reported instead of passing validation and
+  failing registration. The canonical command name keeps the documented ASCII
+  `[a-z0-9_-]` rule.
+- NUMBER option bounds and choice values allow Discord's full ±2^53 range
+  (INTEGER keeps the tighter safe-integer range), so a legal value at the
+  boundary is no longer rejected and an out-of-range choice is caught.
 - Prefix argument parsing keeps apostrophes inside words: `!poll What's the
   plan?` now yields `["What's", "the", "plan?"]` instead of one merged argument
   with every apostrophe stripped. A single quote still opens a quoted argument
