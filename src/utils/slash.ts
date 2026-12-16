@@ -173,6 +173,30 @@ function isSubcommandEntry(entry: SlashOptionData | undefined): boolean {
 }
 
 /**
+ * Walks from the top-level options down the invoked subcommand branch.
+ *
+ * Discord sends a tree, but this helper accepts any payload and a mock can
+ * build a cyclic one (`options` pointing back at an ancestor). Track the
+ * entries already visited and stop at the first repeat, so a malformed payload
+ * cannot hang the bot in an infinite loop.
+ */
+function descendSubcommands(raw: unknown): { chain: SlashOptionData[]; entries: SlashOptionData[] } {
+  let entries = optionData(raw);
+  const chain: SlashOptionData[] = [];
+  const seen = new Set<SlashOptionData>();
+  for (;;) {
+    const entry = entries.find(isSubcommandEntry);
+    if (!entry) return { chain, entries };
+    // A repeated entry means this branch points back at an ancestor: there are
+    // no well-defined leaves below it, so expose none.
+    if (seen.has(entry)) return { chain, entries: [] };
+    seen.add(entry);
+    chain.push(entry);
+    entries = childData(entry);
+  }
+}
+
+/**
  * The subcommand group and subcommand an interaction invoked, walked from the
  * nested `options.data` Discord sends (`/admin ban user:x` arrives as
  * `admin -> ban -> user`).
@@ -181,29 +205,23 @@ export function subcommandsFromSlash(raw: unknown): {
   subcommand: string | null;
   subcommandGroup: string | null;
 } {
-  let entries = optionData(raw);
   let subcommand: string | null = null;
   let subcommandGroup: string | null = null;
-  for (let entry = entries.find(isSubcommandEntry); entry; entry = entries.find(isSubcommandEntry)) {
+  for (const entry of descendSubcommands(raw).chain) {
     if (typeof entry.name === "string" && entry.name) {
       if (entry.type === 2) subcommandGroup = entry.name;
       else subcommand = entry.name;
     }
-    entries = childData(entry);
   }
   return { subcommand, subcommandGroup };
 }
 
 export function optionsFromSlash(raw: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  let entries = optionData(raw);
-  // Descend into the invoked subcommand branch first: Discord nests the leaf
-  // options under it, and the flat map should hold those leaves, not the
-  // subcommand object itself.
-  for (let entry = entries.find(isSubcommandEntry); entry; entry = entries.find(isSubcommandEntry)) {
-    entries = childData(entry);
-  }
-  for (const item of entries) {
+  // The leaf entries of the invoked subcommand branch: Discord nests them
+  // under it, and the flat map should hold those leaves, not the subcommand
+  // object itself.
+  for (const item of descendSubcommands(raw).entries) {
     if (typeof item?.name === "string" && item.name) out[item.name] = item.value;
   }
   return out;
