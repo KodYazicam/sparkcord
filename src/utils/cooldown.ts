@@ -1,4 +1,4 @@
-import type { CooldownScope } from "../types.js";
+import type { CommandType, CooldownScope } from "../types.js";
 
 export class CooldownStore {
   private readonly hits = new Map<string, number>();
@@ -36,13 +36,19 @@ export class CooldownStore {
  * existing stores and manual `cooldowns.clear("ping:123")` calls keep working.
  * `guild` scope shares one window between every member of a guild; outside a
  * guild (DMs) there is nothing to share, so it falls back to the user bucket.
+ *
+ * Chat-input commands keep that exact shape. A USER/MESSAGE command with the
+ * same name is a different Discord command, so its type prefixes the key
+ * (`user:report:123`) instead of sharing the chat window.
  */
 export function cooldownKey(
   command: string,
   userId: string,
   scope: CooldownScope = "user",
   guildId?: string | null,
+  commandType: CommandType = "chat",
 ): string {
-  if (scope === "guild" && guildId) return `${command}:guild:${guildId}`;
-  return `${command}:${userId}`;
+  const kind = commandType === "chat" ? "" : `${commandType}:`;
+  if (scope === "guild" && guildId) return `${kind}${command}:guild:${guildId}`;
+  return `${kind}${command}:${userId}`;
 }

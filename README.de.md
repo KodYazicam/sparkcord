@@ -132,7 +132,7 @@ const banUser: CommandDefinition = {
 };
 ```
 
-`ctx.commandType` ist `"user"` oder `"message"`, und `ctx.targetId` enthält die ID des Ziels (Benutzer-ID oder Nachrichten-ID). Kontextmenü-Befehle laufen nur als Interaktionen: Sie werden nie über das Prefix aufgerufen, können keine Optionen oder Aliase deklarieren, und `description` ist optional, weil Discord sie nicht anzeigt. `ownerOnly`, `guildOnly`, `permissions`, Cooldowns, `dm_permission` und `default_member_permissions` verhalten sich genau wie bei Slash-Befehlen, und `renderHelp()` kennzeichnet sie als Menü-Befehle.
+`ctx.commandType` ist `"user"` oder `"message"`, und `ctx.targetId` enthält die ID des Ziels (Benutzer-ID oder Nachrichten-ID). Kontextmenü-Befehle laufen nur als Interaktionen: Sie werden nie über das Prefix aufgerufen, können keine Optionen oder Aliase deklarieren, und `description` ist optional, weil Discord sie nicht anzeigt. `ownerOnly`, `guildOnly`, `permissions`, Cooldowns, `dm_permission` und `default_member_permissions` verhalten sich genau wie bei Slash-Befehlen, und `renderHelp()` kennzeichnet sie als Menü-Befehle. Discord begrenzt jeden Typ einzeln (pro Geltungsbereich 100 CHAT_INPUT-, 15 USER- und 15 MESSAGE-Befehle), und sparkcord prüft das Payload pro Typ; auch Namen sind pro Typ eindeutig, sodass `/report` und ein "Report"-Menübefehl nebeneinander existieren können.
 
 ## Berechtigungen und Cooldowns
 

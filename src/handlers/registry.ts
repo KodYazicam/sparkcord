@@ -1,7 +1,11 @@
-import type { CommandDefinition, LoadedCommand } from "../types.js";
+import type { CommandDefinition, CommandType, LoadedCommand } from "../types.js";
+
+/** Discord keeps one namespace per command type: a /report and a "Report" menu coexist. */
+const keyOf = (type: CommandType, name: string): string => `${type}:${name.toLowerCase()}`;
 
 export class CommandRegistry {
-  private readonly byName = new Map<string, LoadedCommand>();
+  private readonly byKey = new Map<string, LoadedCommand>();
+  /** Prefix aliases belong to chat-input commands only. */
   private readonly aliases = new Map<string, string>();
 
   register(command: LoadedCommand): void {
@@ -12,26 +16,32 @@ export class CommandRegistry {
       throw new Error(`Invalid command name: expected a non-empty string (got ${typeof rawName})`);
     }
     const name = rawName.toLowerCase();
-    if (this.byName.has(name)) {
-      throw new Error(`Duplicate command: ${name}`);
-    }
-    const aliasOwner = this.aliases.get(name);
-    if (aliasOwner) {
-      throw new Error(`Duplicate command: ${name} (already an alias of ${aliasOwner})`);
-    }
     // Context menu commands are interactions only: a `kind: "prefix"` would
     // otherwise register a command that can never be typed, and prefixable()
     // would happily hand it a message with no user or message target.
-    const type: unknown = command.definition.type;
-    if (type !== undefined && type !== "chat" && type !== "user" && type !== "message") {
+    const rawType: unknown = command.definition.type;
+    if (rawType !== undefined && rawType !== "chat" && rawType !== "user" && rawType !== "message") {
       throw new Error(`Invalid command type for ${name}: expected "chat", "user", or "message"`);
     }
-    if ((type === "user" || type === "message") && command.definition.kind === "prefix") {
+    const type: CommandType = rawType === "user" || rawType === "message" ? rawType : "chat";
+    if (type !== "chat" && command.definition.kind === "prefix") {
       throw new Error(`Invalid kind for ${name}: context menu commands are slash-only`);
+    }
+    if (this.byKey.has(keyOf(type, name))) {
+      throw new Error(type === "chat" ? `Duplicate command: ${name}` : `Duplicate ${type} command: ${name}`);
+    }
+    if (type === "chat") {
+      const aliasOwner = this.aliases.get(name);
+      if (aliasOwner) {
+        throw new Error(`Duplicate command: ${name} (already an alias of ${aliasOwner})`);
+      }
     }
     const aliases = command.definition.aliases;
     if (aliases !== undefined && !Array.isArray(aliases)) {
       throw new Error(`Invalid aliases for ${name}: expected an array of lowercase names`);
+    }
+    if (type !== "chat" && Array.isArray(aliases) && aliases.length) {
+      throw new Error(`Invalid aliases for ${name}: context menu commands cannot have aliases`);
     }
     // Same reasoning as aliases: a string or Set would disable the permission
     // gate or throw later in the access check, so reject it at startup with
@@ -50,6 +60,9 @@ export class CommandRegistry {
     if (options !== undefined) {
       if (!Array.isArray(options)) {
         throw new Error(`Invalid options for ${name}: expected an array of option objects`);
+      }
+      if (type !== "chat" && options.length) {
+        throw new Error(`Invalid options for ${name}: context menu commands cannot have options`);
       }
       for (const option of options) {
         if (!option || typeof option !== "object" || Array.isArray(option)) {
@@ -79,25 +92,27 @@ export class CommandRegistry {
         throw new Error(`Invalid alias for ${name}: expected a string`);
       }
       const key = alias.toLowerCase();
-      if (key === name || this.byName.has(key) || this.aliases.has(key) || keys.includes(key)) {
+      if (key === name || this.byKey.has(keyOf("chat", key)) || this.aliases.has(key) || keys.includes(key)) {
         throw new Error(`Duplicate alias: ${alias}`);
       }
       keys.push(key);
     }
-    this.byName.set(name, command);
+    this.byKey.set(keyOf(type, name), command);
     for (const key of keys) this.aliases.set(key, name);
   }
 
-  resolve(name: string): LoadedCommand | undefined {
+  /** Name or alias lookup. Aliases and the default type belong to chat-input commands. */
+  resolve(name: string, type: CommandType = "chat"): LoadedCommand | undefined {
     const key = name.toLowerCase();
-    const direct = this.byName.get(key);
+    const direct = this.byKey.get(keyOf(type, key));
     if (direct) return direct;
+    if (type !== "chat") return undefined;
     const aliased = this.aliases.get(key);
-    return aliased ? this.byName.get(aliased) : undefined;
+    return aliased ? this.byKey.get(keyOf("chat", aliased)) : undefined;
   }
 
   all(): LoadedCommand[] {
-    return [...this.byName.values()];
+    return [...this.byKey.values()];
   }
 
   slashable(): CommandDefinition[] {
@@ -107,11 +122,10 @@ export class CommandRegistry {
   }
 
   prefixable(name: string): LoadedCommand | undefined {
+    // resolve() defaults to the chat-input namespace, so a context menu
+    // command with the same name can never be handed to a message.
     const found = this.resolve(name);
     if (!found) return undefined;
-    // A context menu command has no chat representation: it needs the target
-    // user or message that only an interaction carries.
-    if ((found.definition.type ?? "chat") !== "chat") return undefined;
     const kind = found.definition.kind ?? "both";
     return kind === "slash" ? undefined : found;
   }

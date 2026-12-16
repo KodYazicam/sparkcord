@@ -209,7 +209,7 @@ const banUser: CommandDefinition = {
 };
 ```
 
-`ctx.commandType` is `"user"` or `"message"`, and `ctx.targetId` holds the target's id (the user id, or the message id). Context menu commands are interactions only: they are never invoked through the prefix, cannot declare options or aliases, and `description` is optional because Discord does not display it. `ownerOnly`, `guildOnly`, `permissions`, cooldowns, `dm_permission` and `default_member_permissions` behave exactly as for slash commands, and `renderHelp()` tags them as menu commands.
+`ctx.commandType` is `"user"` or `"message"`, and `ctx.targetId` holds the target's id (the user id, or the message id). Context menu commands are interactions only: they are never invoked through the prefix, cannot declare options or aliases, and `description` is optional because Discord does not display it. `ownerOnly`, `guildOnly`, `permissions`, cooldowns, `dm_permission` and `default_member_permissions` behave exactly as for slash commands, and `renderHelp()` tags them as menu commands. Discord caps each type separately (100 chat-input, 15 user and 15 message commands per scope), and sparkcord checks the payload per type; names are unique per type too, so a `/report` and a "Report" menu command can coexist.
 
 ## Slash and prefix options
 

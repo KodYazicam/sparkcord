@@ -50,7 +50,9 @@ function optionsPayload(options: CommandOption[] | undefined): Record<string, un
 }
 
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
-  const type: unknown = command.type ?? "chat";
+  // Only undefined means chat: validate reports type: null as invalid, so
+  // silently building a chat payload for it would hide the mistake.
+  const type: unknown = command.type === undefined ? "chat" : command.type;
   if (type !== "chat" && type !== "user" && type !== "message") {
     throw new TypeError(`Invalid command type: ${String(type)}`);
   }

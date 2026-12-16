@@ -18,7 +18,11 @@ All notable changes to this project are documented here. The format follows
   prefix, may keep spaces and capitals in their name, and do not need a
   description; `validate` rejects options, aliases and `kind: "prefix"` on
   them. `CommandType` is exported and `renderHelp()` tags them as menu
-  commands.
+  commands. Command names are unique per type (as Discord requires), so a
+  chat `/report` and a "Report" user menu coexist; each type is checked
+  against its own scope limit (100 CHAT_INPUT, 15 USER, 15 MESSAGE), and
+  context menu cooldowns use a type-prefixed key so they never share a
+  window with a same-named chat command.
 - Quoted prefix arguments: `!say "hello world"` now yields one argument
   (`"hello world"`) instead of two. Single quotes work too, a backslash escapes
   the next character inside double quotes, empty quoted arguments survive, and
@@ -84,6 +88,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `CommandContext` now carries `commandType` and `targetId`, and
+  `HelpCommand` reports `type`. Code that builds these objects by hand needs
+  the new fields; contexts produced by the framework always set them.
 - `attach()` listens for `clientReady` by default. discord.js 14.16 renamed
   `ready` to `clientReady`, and v15 removed the old name; the deprecated event
   is still available through the new `readyEvent: "ready"` option. The starter

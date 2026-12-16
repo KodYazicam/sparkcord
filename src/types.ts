@@ -62,19 +62,9 @@ export interface CommandContext {
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
 }
 
-export interface CommandDefinition<Ctx = CommandContext> {
+/** Fields shared by every command flavour. */
+interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
-  /**
-   * Shown in Discord's slash-command picker. Required for chat-input commands;
-   * ignored by Discord for context menu commands, where it is optional.
-   */
-  description?: string;
-  /**
-   * Discord application-command type. Defaults to `"chat"` (a slash command);
-   * `"user"` / `"message"` register a right-click context menu command, which
-   * can only be invoked as an interaction.
-   */
-  type?: CommandType;
   kind?: CommandKind;
   category?: string;
   cooldown?: number;
@@ -87,6 +77,19 @@ export interface CommandDefinition<Ctx = CommandContext> {
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
 }
+
+/**
+ * A command module definition.
+ *
+ * The default export of a command file. `type` defaults to `"chat"`, a regular
+ * slash command, which Discord requires a `description` for. `"user"` /
+ * `"message"` register a right-click context menu command instead: Discord
+ * never displays a description for those, so it is optional, and `options`,
+ * subcommands and aliases are rejected.
+ */
+export type CommandDefinition<Ctx = CommandContext> =
+  | (CommandDefinitionBase<Ctx> & { type?: "chat"; description: string })
+  | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 
 export interface EventDefinition<Ctx = unknown> {
   name: string;

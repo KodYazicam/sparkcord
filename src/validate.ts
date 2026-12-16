@@ -11,9 +11,45 @@ export interface ValidationIssue {
 
 /**
  * Discord's cap on CHAT_INPUT commands per scope (global or one guild).
- * Exceeding it rejects the whole bulk overwrite, so no command is registered.
+ * Exceeding any per-type cap rejects the whole bulk overwrite, so no command
+ * is registered.
  */
 export const MAX_SLASH_COMMANDS = 100;
+/** Discord's per-scope cap on USER context menu commands. */
+export const MAX_USER_COMMANDS = 15;
+/** Discord's per-scope cap on MESSAGE context menu commands. */
+export const MAX_MESSAGE_COMMANDS = 15;
+
+/** How many application commands of each Discord type a payload holds. */
+export interface CommandTypeCounts {
+  chat: number;
+  user: number;
+  message: number;
+}
+
+/**
+ * Discord caps each command type separately (100 CHAT_INPUT, 15 USER and
+ * 15 MESSAGE per scope), not their sum. Returns one message per exceeded type.
+ */
+export function commandLimitIssues(counts: CommandTypeCounts): string[] {
+  const issues: string[] = [];
+  if (counts.chat > MAX_SLASH_COMMANDS) {
+    issues.push(
+      `${counts.chat} CHAT_INPUT commands found, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; mark some commands kind: "prefix" or remove them`,
+    );
+  }
+  if (counts.user > MAX_USER_COMMANDS) {
+    issues.push(
+      `${counts.user} USER commands found, but Discord allows at most ${MAX_USER_COMMANDS} per scope; remove some commands`,
+    );
+  }
+  if (counts.message > MAX_MESSAGE_COMMANDS) {
+    issues.push(
+      `${counts.message} MESSAGE commands found, but Discord allows at most ${MAX_MESSAGE_COMMANDS} per scope; remove some commands`,
+    );
+  }
+  return issues;
+}
 
 const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
 const OPTION_TYPES = new Set([
@@ -486,14 +522,18 @@ export async function validateCommands(
   } catch (error) {
     return { issues: [{ path: dir, message: describeError(error) }], commands: 0 };
   }
-  // Discord rejects the entire bulk overwrite past this cap, so a directory
-  // that validates every command individually would still register nothing.
-  const slashable = loaded.filter((command) => (command.definition?.kind ?? "both") !== "prefix");
-  if (slashable.length > MAX_SLASH_COMMANDS) {
-    issues.push({
-      path: dir,
-      message: `${slashable.length} application commands loaded, but Discord allows at most ${MAX_SLASH_COMMANDS} per scope; remove some commands (chat-input commands can be marked kind: "prefix")`,
-    });
+  // Discord rejects the entire bulk overwrite past a per-type cap, so a
+  // directory that validates every command individually would still register
+  // nothing. Count each command type against its own limit.
+  const counts: CommandTypeCounts = { chat: 0, user: 0, message: 0 };
+  for (const command of loaded) {
+    const type = command.definition?.type;
+    if (type === "user") counts.user += 1;
+    else if (type === "message") counts.message += 1;
+    else if ((command.definition?.kind ?? "both") !== "prefix") counts.chat += 1;
+  }
+  for (const message of commandLimitIssues(counts)) {
+    issues.push({ path: dir, message });
   }
   for (const command of loaded) {
     // One malformed module must never abort the whole run: report it against

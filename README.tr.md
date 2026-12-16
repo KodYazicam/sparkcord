@@ -132,7 +132,7 @@ const banUser: CommandDefinition = {
 };
 ```
 
-`ctx.commandType` değeri `"user"` veya `"message"` olur ve `ctx.targetId` hedefin kimliğini taşır (kullanıcı kimliği ya da mesaj kimliği). Bağlam menüsü komutları yalnızca etkileşimle çalışır: prefix üzerinden asla çağrılmaz, seçenek veya takma ad tanımlayamaz ve `description` isteğe bağlıdır çünkü Discord onu göstermez. `ownerOnly`, `guildOnly`, `permissions`, bekleme süreleri, `dm_permission` ve `default_member_permissions` slash komutlarındaki gibi çalışır; `renderHelp()` bu komutları menü komutu olarak işaretler.
+`ctx.commandType` değeri `"user"` veya `"message"` olur ve `ctx.targetId` hedefin kimliğini taşır (kullanıcı kimliği ya da mesaj kimliği). Bağlam menüsü komutları yalnızca etkileşimle çalışır: prefix üzerinden asla çağrılmaz, seçenek veya takma ad tanımlayamaz ve `description` isteğe bağlıdır çünkü Discord onu göstermez. `ownerOnly`, `guildOnly`, `permissions`, bekleme süreleri, `dm_permission` ve `default_member_permissions` slash komutlarındaki gibi çalışır; `renderHelp()` bu komutları menü komutu olarak işaretler. Discord her türü ayrı sınırlar (kapsam başına 100 chat-input, 15 user ve 15 message komutu) ve sparkcord yükü tür bazında denetler; adlar da tür başına benzersizdir, yani `/report` ile "Report" menü komutu bir arada bulunabilir.
 
 ## İzinler ve bekleme süreleri
 

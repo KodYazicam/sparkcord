@@ -4,10 +4,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { SparkBot, createSparkBot } from "../src/client.js";
 import { CommandRegistry } from "../src/handlers/registry.js";
+import { CooldownStore, cooldownKey } from "../src/utils/cooldown.js";
 import { groupCommandsByCategory, renderHelp } from "../src/utils/help.js";
 import { toSlashPayload } from "../src/utils/slash.js";
-import { validateDefinition } from "../src/validate.js";
-import type { CommandContext, CommandDefinition } from "../src/types.js";
+import { validateCommands, validateDefinition } from "../src/validate.js";
+import type { CommandContext, CommandDefinition, SparkClientLike } from "../src/types.js";
 
 const base: CommandDefinition = {
   name: "ban-user",
@@ -56,12 +57,15 @@ describe("context menu payloads", () => {
 
   it("rejects an unknown command type", () => {
     expect(() => toSlashPayload({ ...base, type: "menu" as never })).toThrow(/Invalid command type/);
+    // null is not "unset": validate reports it, so the payload builder must too.
+    expect(() => toSlashPayload({ ...base, type: null as never })).toThrow(/Invalid command type/);
   });
 
   it("refuses to build a chat-input payload without a description", () => {
-    expect(() => toSlashPayload({ name: "ping", run: () => undefined })).toThrow(
-      /needs a description/,
-    );
+    // Untyped .js modules can omit the description the type requires.
+    expect(() =>
+      toSlashPayload({ name: "ping", run: () => undefined } as unknown as CommandDefinition),
+    ).toThrow(/needs a description/);
   });
 });
 
@@ -108,11 +112,15 @@ describe("context menu validation", () => {
   });
 
   it("still enforces the chat-input name pattern and description", () => {
-    expect(messages({ name: "Bad Name", run: () => "ok" }).some((m) => m.includes("[a-z0-9_-]"))).toBe(
-      true,
-    );
     expect(
-      messages({ name: "ping", run: () => "ok" }).some((m) => m.includes("description is required")),
+      messages({ name: "Bad Name", run: () => "ok" } as unknown as CommandDefinition).some((m) =>
+        m.includes("[a-z0-9_-]"),
+      ),
+    ).toBe(true);
+    expect(
+      messages({ name: "ping", run: () => "ok" } as unknown as CommandDefinition).some((m) =>
+        m.includes("description is required"),
+      ),
     ).toBe(true);
   });
 });
@@ -121,12 +129,39 @@ describe("context menu registry", () => {
   it("resolves a context menu by name but never as a prefix command", () => {
     const registry = new CommandRegistry();
     registry.register({ definition: { ...base, name: "Ban User", type: "user" }, path: "u.js" });
-    expect(registry.resolve("ban user")?.definition.name).toBe("Ban User");
+    expect(registry.resolve("ban user", "user")?.definition.name).toBe("Ban User");
+    expect(registry.resolve("ban user")).toBeUndefined();
     expect(registry.prefixable("ban user")).toBeUndefined();
     expect(registry.slashable().map((command) => command.name)).toEqual(["Ban User"]);
   });
 
-  it("rejects a prefix kind and an unknown type at registration", () => {
+  it("keeps same-named commands of different types apart, like Discord", () => {
+    const registry = new CommandRegistry();
+    registry.register({
+      definition: { name: "report", description: "chat", run: () => "chat" },
+      path: "chat.js",
+    });
+    registry.register({ definition: { name: "Report", type: "user", run: () => "user" }, path: "user.js" });
+    registry.register({
+      definition: { name: "report", type: "message", run: () => "message" },
+      path: "message.js",
+    });
+
+    expect(registry.resolve("report")?.definition.run({} as CommandContext)).toBe("chat");
+    expect(registry.resolve("report", "user")?.definition.run({} as CommandContext)).toBe("user");
+    expect(registry.resolve("report", "message")?.definition.run({} as CommandContext)).toBe(
+      "message",
+    );
+    // Duplicates inside one type are still rejected.
+    expect(() =>
+      registry.register({
+        definition: { name: "Report", type: "user", run: () => "again" },
+        path: "again.js",
+      }),
+    ).toThrow(/Duplicate user command: report/);
+  });
+
+  it("rejects a prefix kind, aliases, options and an unknown type at registration", () => {
     const registry = new CommandRegistry();
     expect(() =>
       registry.register({ definition: { ...base, type: "message", kind: "prefix" }, path: "m.js" }),
@@ -134,6 +169,19 @@ describe("context menu registry", () => {
     expect(() =>
       registry.register({ definition: { ...base, type: "menu" as never }, path: "m.js" }),
     ).toThrow(/Invalid command type/);
+    expect(() =>
+      registry.register({ definition: { ...base, type: "user", aliases: ["b"] }, path: "a.js" }),
+    ).toThrow(/cannot have aliases/);
+    expect(() =>
+      registry.register({
+        definition: {
+          ...base,
+          type: "message",
+          options: [{ name: "x", description: "x", type: "string" }],
+        },
+        path: "o.js",
+      }),
+    ).toThrow(/cannot have options/);
   });
 });
 
@@ -193,7 +241,8 @@ describe("context menu routing", () => {
       'export default { name: "Ban User", type: "user", run: () => "ok" };\n',
     );
     const bot = await createSparkBot({ commandsDir: dir, autoRegister: false });
-    expect(bot.commands.resolve("ban user")?.definition.type).toBe("user");
+    expect(bot.commands.resolve("ban user", "user")?.definition.type).toBe("user");
+    expect(bot.commands.resolve("ban user")).toBeUndefined();
   });
 
   it("runs a USER context menu with its target and command type", async () => {
@@ -219,6 +268,108 @@ describe("context menu routing", () => {
     expect((await bot.handleInteraction(interaction.value)).ok).toBe(true);
     expect(seen[0]?.commandType).toBe("message");
     expect(seen[0]?.targetId).toBe("message-7");
+  });
+
+  it("falls back to targetUser.id and ignores non-string ids", async () => {
+    const { bot, seen } = makeBot({ ...base, type: "user" });
+    await bot.handleInteraction(
+      contextInteraction("ban-user", "user", { targetId: undefined, targetUser: { id: "user-9" } }).value,
+    );
+    await bot.handleInteraction(
+      contextInteraction("ban-user", "user", { targetId: undefined, targetUser: { id: 42 } }).value,
+    );
+    expect(seen[0]?.targetId).toBe("user-9");
+    expect(seen[1]?.targetId).toBeNull();
+  });
+
+  it("routes a mock that only sets commandType, without predicates", async () => {
+    const { bot, seen } = makeBot({ ...base, type: "message" });
+    const result = await bot.handleInteraction({
+      commandType: 3,
+      commandName: "ban-user",
+      targetId: "message-1",
+      user: { id: "1" },
+      guildId: "guild-1",
+      memberPermissions: { toArray: () => [] },
+      options: { data: [] },
+      reply: async () => undefined,
+    });
+    expect(result.ok).toBe(true);
+    expect(seen[0]).toMatchObject({ commandType: "message", targetId: "message-1" });
+  });
+
+  it("reports chat commandType and a null target for slash and prefix contexts", async () => {
+    const { bot, seen } = makeBot({ ...base, type: "chat" });
+    await bot.handleInteraction({
+      isChatInputCommand: () => true,
+      commandName: "ban-user",
+      user: { id: "1" },
+      guildId: "guild-1",
+      memberPermissions: { toArray: () => [] },
+      options: { data: [] },
+      reply: async () => undefined,
+    });
+    await bot.handleMessage({
+      author: { bot: false, id: "1" },
+      content: "!ban-user",
+      guildId: "guild-1",
+      member: { permissions: { toArray: () => [] } },
+    });
+    expect(seen[0]).toMatchObject({ commandType: "chat", targetId: null });
+    expect(seen[1]).toMatchObject({ commandType: "chat", targetId: null });
+  });
+
+  it("routes same-named chat, user and message commands to their own handlers", async () => {
+    const bot = new SparkBot({
+      commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-context-")),
+      autoRegister: false,
+      denyReplies: false,
+    });
+    const seen: string[] = [];
+    bot.commands.register({
+      definition: { name: "report", description: "chat", run: () => seen.push("chat") },
+      path: "chat.ts",
+    });
+    bot.commands.register({
+      definition: { name: "Report", type: "user", run: () => seen.push("user") },
+      path: "user.ts",
+    });
+    bot.commands.register({
+      definition: { name: "report", type: "message", run: () => seen.push("message") },
+      path: "message.ts",
+    });
+
+    await bot.handleInteraction({
+      isChatInputCommand: () => true,
+      commandName: "report",
+      user: { id: "1" },
+      guildId: "guild-1",
+      memberPermissions: { toArray: () => [] },
+      options: { data: [] },
+      reply: async () => undefined,
+    });
+    await bot.handleInteraction(contextInteraction("Report", "user").value);
+    await bot.handleInteraction(contextInteraction("report", "message").value);
+    await bot.handleMessage({
+      author: { bot: false, id: "1" },
+      content: "!report",
+      guildId: "guild-1",
+      member: { permissions: { toArray: () => [] } },
+    });
+    expect(seen).toEqual(["chat", "user", "message", "chat"]);
+  });
+
+  it("keeps cooldown buckets separate per command type", async () => {
+    expect(cooldownKey("report", "1")).toBe("report:1");
+    expect(cooldownKey("report", "1", "user", null, "user")).toBe("user:report:1");
+    expect(cooldownKey("report", "1", "guild", "g1", "message")).toBe(
+      "message:report:guild:g1",
+    );
+    const store = new CooldownStore();
+    expect(store.remaining("report:1", 60, 1000)).toBe(0);
+    expect(store.remaining("user:report:1", 60, 1000)).toBe(0);
+    expect(store.remaining("report:1", 60, 2000)).toBe(59_000);
+    expect(store.remaining("user:report:1", 60, 2000)).toBe(59_000);
   });
 
   it("does not run a chat command from a context menu, or the reverse", async () => {
@@ -294,6 +445,59 @@ describe("context menu routing", () => {
         ephemeral: true,
       },
     ]);
+  });
+});
+
+describe("per-type command caps", () => {
+  const client = (): SparkClientLike => {
+    const fake: SparkClientLike = {
+      on: () => fake,
+      once: () => fake,
+      application: { commands: { set: async () => [] } },
+    };
+    return fake;
+  };
+
+  it("registerSlash accepts 100 chat + 15 user + 15 message commands", async () => {
+    const bot = new SparkBot({
+      commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-context-cap-")),
+      autoRegister: false,
+    });
+    for (let i = 0; i < 100; i += 1) {
+      bot.commands.register({
+        definition: { name: `c${i}`, description: "x", run: () => 1 },
+        path: `c${i}.ts`,
+      });
+    }
+    for (let i = 0; i < 15; i += 1) {
+      bot.commands.register({
+        definition: { name: `u${i}`, type: "user", run: () => 1 },
+        path: `u${i}.ts`,
+      });
+      bot.commands.register({
+        definition: { name: `m${i}`, type: "message", run: () => 1 },
+        path: `m${i}.ts`,
+      });
+    }
+    await expect(bot.registerSlash(client())).resolves.toBeUndefined();
+
+    bot.commands.register({ definition: { name: "u15", type: "user", run: () => 1 }, path: "u15.ts" });
+    await expect(bot.registerSlash(client())).rejects.toThrow(/USER commands.*at most 15/);
+  });
+
+  it("validate reports each cap separately", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-context-cap-"));
+    for (let i = 0; i < 16; i += 1) {
+      writeFileSync(
+        join(dir, `u${i}.js`),
+        `export default { name: "u${i}", type: "user", run() {} };\n`,
+      );
+    }
+    const result = await validateCommands(dir);
+    expect(result.issues.some((issue) => /16 USER commands.*at most 15/.test(issue.message))).toBe(
+      true,
+    );
+    expect(result.issues.some((issue) => issue.message.includes("CHAT_INPUT"))).toBe(false);
   });
 });
 

@@ -28,7 +28,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `ready` | `true` once the attached client emitted `clientReady` (or the event named by `readyEvent`). |
 | `load()` | Loads command modules from `options.commandsDir`, events from `options.eventsDir`, and component/autocomplete handlers from `options.componentsDir` when set. Rejects when one of those paths is missing or not a directory. Resolves to `this`. |
 | `slashPayload()` | The Discord application-command payloads for every slashable command. |
-| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when more than 100 slash commands would be sent (Discord's per-scope cap rejects the whole payload). |
+| `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when a command type exceeds its per-scope cap (100 CHAT_INPUT, 15 USER, 15 MESSAGE) because Discord rejects the whole payload. |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
@@ -82,8 +82,10 @@ Maps command names and aliases to loaded commands.
 - `register(command: LoadedCommand): void` - adds one command. Throws on a
   duplicate name, an alias that collides with a command or another alias, or a
   malformed `aliases` field. A rejected registration changes nothing.
-- `resolve(name: string): LoadedCommand | undefined` - name or alias,
-  case-insensitive.
+- `resolve(name: string, type?: CommandType): LoadedCommand | undefined` -
+  name or alias, case-insensitive. `type` defaults to `"chat"`; aliases exist
+  only for chat-input commands. Names are unique per type, matching Discord, so
+  a chat `report` and a USER `Report` are separate commands.
 - `all(): LoadedCommand[]` - registered commands in insertion order.
 - `slashable(): CommandDefinition[]` - every command whose `kind` is not
   `"prefix"` (chat-input and context menu commands).
@@ -433,11 +435,15 @@ cooldownKey(
   userId: string,
   scope?: CooldownScope,
   guildId?: string | null,
+  commandType?: CommandType,
 ): string
 ```
 
 Builds the bucket key: `command:userId` for the default `user` scope, or
 `command:guild:guildId` when `scope` is `"guild"` and a guild id is available.
+Chat-input commands keep that exact shape; a USER/MESSAGE command prefixes the
+key with its type (`user:report:123`), because it is a different Discord command
+even when the name matches.
 
 ## Help
 
@@ -720,8 +726,8 @@ validateCommands(dir: string, importer?: (url: string) => Promise<unknown>): Pro
 Loads a commands directory exactly like `SparkBot.load()` would, validates every
 definition, and registers them to find duplicate names and aliases. A load
 failure becomes one issue instead of a rejection, and every remaining module is
-still checked. It also reports a directory with more than 100 slashable
-commands, Discord's per-scope cap.
+still checked. It also reports each command type over its per-scope cap (100
+CHAT_INPUT, 15 USER, 15 MESSAGE), since Discord rejects the whole bulk payload.
 
 ### `ValidationIssue` **type**
 
