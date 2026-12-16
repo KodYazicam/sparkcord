@@ -33,7 +33,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`.
 | `registerSlash(client?)` | Calls `client.application.commands.set(payload, devGuildId?)`. Rejects when the client is not ready yet, or when a command type exceeds its per-scope cap (100 CHAT_INPUT, 15 USER, 15 MESSAGE) because Discord rejects the whole payload. |
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. |
-| `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). |
+| `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). Permission checks use the channel-scoped member permissions discord.js exposes on the message (`channel.permissionsFor(member)`, so overwrites are honoured), falling back to `member.permissions` for mocks, DMs, and partial messages. |
 | `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
 
 ```ts
@@ -648,7 +648,9 @@ optionsFromSlash(raw: unknown): Record<string, unknown>
 
 Reads `interaction.options.data` into a plain name -> value object. For a
 subcommand invocation it descends into the invoked branch first, so the map
-holds the leaf options rather than the nested subcommand object.
+holds the leaf options rather than the nested subcommand object. Every option
+name becomes an own enumerable property, including `__proto__`, so a legal
+Discord option name never disappears or rewrites the map's prototype.
 
 ### `optionsFromPrefix`
 
@@ -661,7 +663,8 @@ are coerced when finite, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
 `false`, `no`, `off`), and everything else stays a string - an unrecognised
 boolean token is kept as written instead of silently becoming `false`, so
 [`checkPrefixInvocation`](#checkprefixinvocation) can report it. Missing
-arguments are omitted.
+arguments are omitted. Like [`optionsFromSlash`](#optionsfromslash), every
+option name (even `__proto__`) is stored as an own property of a normal object.
 
 ### `subcommandsFromSlash`
 
@@ -817,12 +820,18 @@ type AutocompleteHandler = {
 ```ts
 interface AutocompleteContext extends HandlerContextBase {
   raw: unknown;
+  commandName: string;
+  subcommand: string | null;
+  subcommandGroup: string | null;
   focused: string;
   bot: unknown;
   respond: (choices: unknown[]) => Promise<unknown>;
 }
 ```
 
+`commandName` is the command being completed, and `subcommand` /
+`subcommandGroup` name the invoked branch (both `null` for a flat command), so
+one handler per command can branch on `/admin ban` vs `/admin kick`.
 `focused` is the text typed into the focused option (`""` when Discord omits
 it). `run` may return an array of choices and sparkcord acknowledges the
 interaction with it; returning nothing still closes the picker with an empty
