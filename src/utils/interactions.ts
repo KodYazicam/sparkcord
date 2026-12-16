@@ -106,6 +106,41 @@ export function memberPermissionsOf(source: {
   }
 }
 
+/**
+ * Member permissions of a prefix message.
+ *
+ * `member.permissions` (the fallback in [`memberPermissionsOf`](#memberpermissionsof))
+ * is guild-wide and ignores channel overwrites. Discord applies overwrites to
+ * every real invocation and discord.js exposes the effective set through
+ * `channel.permissionsFor(member)`, so use it whenever the payload provides a
+ * usable one. Mocks, DMs, and partial messages keep the old behaviour.
+ */
+export function messageMemberPermissions(source: {
+  channel?: { permissionsFor?: (member: unknown) => { toArray?: () => string[] } | null };
+  member?: { permissions?: { toArray?: () => string[] } } | null;
+  memberPermissions?: { toArray?: () => string[] } | null;
+}): Set<string> {
+  const { channel, member } = source;
+  if (member && typeof channel?.permissionsFor === "function") {
+    try {
+      const names = channel.permissionsFor(member)?.toArray?.();
+      // A hand-built mock can return anything: keep only real permission names.
+      if (Array.isArray(names)) {
+        return new Set(names.filter((name): name is string => typeof name === "string"));
+      }
+    } catch {
+      // A malformed permissionsFor() must not crash the router; fall through.
+    }
+  }
+  // Rebuild the fallback shape without explicit undefined values: the helper
+  // is compiled with exactOptionalPropertyTypes, so `member: undefined` is not
+  // assignable to an optional property.
+  const fallback: Parameters<typeof memberPermissionsOf>[0] = {};
+  if (source.memberPermissions !== undefined) fallback.memberPermissions = source.memberPermissions;
+  if (member !== undefined && member !== null) fallback.member = member;
+  return memberPermissionsOf(fallback);
+}
+
 /** Guild, member and user facts shared by every handler context. */
 export interface HandlerContextBase {
   /** Guild the interaction came from, or null in DMs. */
