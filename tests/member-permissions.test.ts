@@ -169,4 +169,58 @@ describe("interaction permission source", () => {
     expect(result.ok).toBe(true);
     expect(calls()).toBe(1);
   });
+
+  it("denies a prefix command when the channel overwrite removes the permission", async () => {
+    // member.permissions is guild-wide: the channel-scoped set is authoritative
+    // for a real message, exactly like interaction.memberPermissions is for slash.
+    const { bot, calls } = makeBot(banCommand);
+    const result = await bot.handleMessage({
+      author: { bot: false, id: "1" },
+      content: "!ban",
+      guildId: "2",
+      member: { permissions: { toArray: () => ["BanMembers"] } },
+      channel: { permissionsFor: () => ({ toArray: () => [] }) },
+    });
+    expect(result.ok).toBe(false);
+    expect(result.reason).toMatch(/Missing permission/);
+    expect(calls()).toBe(0);
+  });
+
+  it("grants a prefix command when only the channel overwrite grants the permission", async () => {
+    const { bot, calls } = makeBot(banCommand);
+    const result = await bot.handleMessage({
+      author: { bot: false, id: "1" },
+      content: "!ban",
+      guildId: "2",
+      member: { permissions: { toArray: () => [] } },
+      channel: { permissionsFor: () => ({ toArray: () => ["BanMembers"] }) },
+    });
+    expect(result.ok).toBe(true);
+    expect(calls()).toBe(1);
+  });
+
+  it("falls back to member.permissions when permissionsFor throws or returns null", async () => {
+    const { bot, calls } = makeBot(banCommand);
+    const message = {
+      author: { bot: false, id: "1" },
+      content: "!ban",
+      guildId: "2",
+      member: { permissions: { toArray: () => ["BanMembers"] } },
+    };
+    const throwing = await bot.handleMessage({
+      ...message,
+      channel: {
+        permissionsFor: () => {
+          throw new Error("uncached member");
+        },
+      },
+    });
+    expect(throwing.ok).toBe(true);
+    const nullish = await bot.handleMessage({
+      ...message,
+      channel: { permissionsFor: () => null },
+    });
+    expect(nullish.ok).toBe(true);
+    expect(calls()).toBe(2);
+  });
 });
