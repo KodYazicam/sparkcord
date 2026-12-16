@@ -44,16 +44,24 @@ function fakeClient(set: (payload: unknown) => Promise<unknown> = async () => []
 }
 
 describe("Discord's slash command cap", () => {
-  it("validate reports nothing at exactly 100 and an issue at 101", async () => {
-    const atLimit = await validateCommands(commandsDir(MAX_SLASH_COMMANDS));
-    expect(atLimit.commands).toBe(MAX_SLASH_COMMANDS);
-    expect(atLimit.issues).toEqual([]);
+  // This test really imports 201 command modules (100 + 101) through
+  // validateCommands(); with v8 coverage instrumentation that regularly
+  // exceeds Vitest's 5 s default on a loaded machine, while the assertions
+  // themselves are instant. Give it room instead of reducing the coverage.
+  it(
+    "validate reports nothing at exactly 100 and an issue at 101",
+    async () => {
+      const atLimit = await validateCommands(commandsDir(MAX_SLASH_COMMANDS));
+      expect(atLimit.commands).toBe(MAX_SLASH_COMMANDS);
+      expect(atLimit.issues).toEqual([]);
 
-    const overLimit = await validateCommands(commandsDir(MAX_SLASH_COMMANDS + 1));
-    expect(overLimit.commands).toBe(MAX_SLASH_COMMANDS + 1);
-    expect(overLimit.issues).toHaveLength(1);
-    expect(overLimit.issues[0]?.message).toMatch(/at most 100 per scope/);
-  });
+      const overLimit = await validateCommands(commandsDir(MAX_SLASH_COMMANDS + 1));
+      expect(overLimit.commands).toBe(MAX_SLASH_COMMANDS + 1);
+      expect(overLimit.issues).toHaveLength(1);
+      expect(overLimit.issues[0]?.message).toMatch(/at most 100 per scope/);
+    },
+    30_000,
+  );
 
   it("registerSlash refuses to send a payload Discord would reject", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir(0) });
