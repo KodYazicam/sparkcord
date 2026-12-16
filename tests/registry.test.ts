@@ -153,4 +153,15 @@ describe("registry entry shape", () => {
     expect(() => reg.register({ definition: null, path: "x.ts" } as never)).toThrow(/Invalid command name/);
     expect(reg.all()).toEqual([]);
   });
+
+  it("returns undefined for a non-string lookup instead of throwing", () => {
+    const reg = new CommandRegistry();
+    reg.register({ definition: command({ name: "ping" }), path: "ping.ts" });
+
+    for (const malformed of [null, undefined, 7, {}, Symbol("ping")]) {
+      expect(reg.resolve(malformed as never)).toBeUndefined();
+      expect(reg.prefixable(malformed as never)).toBeUndefined();
+    }
+    expect(reg.resolve("ping")?.definition.name).toBe("ping");
+  });
 });

@@ -192,3 +192,15 @@ describe("renderHelp", () => {
     expect(renderHelp([command({ name: "ping" })], { prefix: hostilePrefix })).toContain("`ping`");
   });
 });
+
+describe("malformed command lists", () => {
+  it("treats a non-iterable list as empty instead of throwing", () => {
+    const brokenIterable = {
+      [Symbol.iterator]: 5,
+    };
+    for (const malformed of [null, undefined, 7, {}, brokenIterable]) {
+      expect(groupCommandsByCategory(malformed as never)).toEqual([]);
+      expect(renderHelp(malformed as never)).toBe("No commands loaded.");
+    }
+  });
+});

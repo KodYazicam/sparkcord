@@ -278,6 +278,12 @@ export class InteractionRouter {
   readonly autocomplete = new Map<string, AutocompleteHandler>();
 
   onComponent(handler: ComponentHandler): this {
+    // Handlers come from untyped .js modules and hand-built registries: a
+    // nullish entry used to throw on its first property read instead of
+    // naming the argument.
+    if (!handler || typeof handler !== "object") {
+      throw new Error("Invalid component handler: expected an object with customId and run");
+    }
     const head = customIdHead({ customId: handler.customId });
     if (!head) {
       throw new Error(`Invalid component customId: ${JSON.stringify(handler.customId)}`);
@@ -319,7 +325,10 @@ export class InteractionRouter {
   async dispatch(raw: unknown, bot: unknown): Promise<{ ok: boolean; reason?: string; value?: unknown }> {
     const kind = interactionKind(raw);
     if (kind === "autocomplete") {
-      const commandName = String((raw as { commandName?: string }).commandName ?? "");
+      // commandName comes from an untyped payload: a non-string used to throw
+      // from toLowerCase(), and only a string can name a registered handler.
+      const rawName = (raw as { commandName?: unknown }).commandName;
+      const commandName = typeof rawName === "string" ? rawName : "";
       const handler = this.autocomplete.get(commandName.toLowerCase());
       if (!handler) return { ok: false, reason: "no-autocomplete" };
       const focused = focusedValue(raw);
