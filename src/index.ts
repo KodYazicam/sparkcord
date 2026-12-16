@@ -25,7 +25,16 @@ export {
   type HelpOptions,
   type HelpSection,
 } from "./utils/help.js";
-export { toSlashPayload, parsePrefixArgs, optionsFromSlash, optionsFromPrefix, replyTo } from "./utils/slash.js";
+export {
+  toSlashPayload,
+  parsePrefixArgs,
+  parsePrefixInvocation,
+  subcommandsFromSlash,
+  optionsFromSlash,
+  optionsFromPrefix,
+  replyTo,
+  type PrefixInvocation,
+} from "./utils/slash.js";
 export {
   InteractionRouter,
   interactionKind,

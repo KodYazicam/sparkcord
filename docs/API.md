@@ -128,6 +128,8 @@ interface CommandContext {
   args?: string[];
   options: Record<string, unknown>;
   kind: "slash" | "prefix";
+  subcommand: string | null;
+  subcommandGroup: string | null;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
 }
 ```
@@ -136,7 +138,9 @@ What `run(ctx)` receives. `raw` is the discord.js `Message` or
 `ChatInputCommandInteraction`; `options` is filled from
 `interaction.options.data` on slash and from positional arguments on prefix;
 `args` keeps every prefix word after the command name (mapping options does
-not consume them).
+not consume them). `subcommand` / `subcommandGroup` name the invoked
+subcommand branch (`/admin ban` -> `"ban"`, group `"admin"`) or are `null` for
+a flat command.
 
 ### `CommandKind` **type**
 
@@ -157,16 +161,26 @@ interface CommandOption {
     | "role"
     | "mentionable"
     | "number"
-    | "attachment";
+    | "attachment"
+    | "subcommandGroup"
+    | "subcommand";
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
   autocomplete?: boolean;
+  options?: CommandOption[];
 }
 ```
 
 One entry of `CommandDefinition.options`. `type` defaults to `"string"`.
 `autocomplete` is only valid on `string`, `integer` and `number` options, and
 cannot be combined with `choices`.
+
+`subcommandGroup` and `subcommand` build Discord's nested commands
+(`/admin member ban`): a group may only contain subcommands and only appears at
+the top level, a subcommand may contain regular options, and `options` holds
+their children. `required`, `choices` and `autocomplete` are rejected on
+subcommands, subcommands cannot be mixed with regular options at the same
+level, and nesting stops at group -> subcommand.
 
 ## Loading
 
@@ -507,7 +521,9 @@ The name is lowercased.
 optionsFromSlash(raw: unknown): Record<string, unknown>
 ```
 
-Reads `interaction.options.data` into a plain name -> value object.
+Reads `interaction.options.data` into a plain name -> value object. For a
+subcommand invocation it descends into the invoked branch first, so the map
+holds the leaf options rather than the nested subcommand object.
 
 ### `optionsFromPrefix`
 
@@ -518,6 +534,38 @@ optionsFromPrefix(args: string[], spec?: CommandOption[]): Record<string, unknow
 Maps positional words onto the option spec in order. `integer`/`number` values
 are coerced when finite, `boolean` accepts `1`, `true`, `yes`, and `on`, and
 everything else stays a string. Missing arguments are omitted.
+
+### `subcommandsFromSlash`
+
+```ts
+subcommandsFromSlash(raw: unknown): { subcommand: string | null; subcommandGroup: string | null }
+```
+
+Walks the nested `options.data` Discord sends for a subcommand invocation and
+returns the invoked subcommand and group names (`null` when the command has
+neither).
+
+### `parsePrefixInvocation`
+
+```ts
+parsePrefixInvocation(args: string[], spec?: CommandOption[]): PrefixInvocation
+```
+
+The prefix counterpart of the two helpers above: when `spec` defines
+subcommands (or groups), it consumes the matching words (`!admin member ban 42`
+-> group `member`, subcommand `ban`) and maps the remaining arguments onto that
+subcommand's options. A command without subcommands behaves exactly like
+[`optionsFromPrefix`](#optionsfromprefix).
+
+### `PrefixInvocation` **type**
+
+```ts
+interface PrefixInvocation {
+  subcommand: string | null;
+  subcommandGroup: string | null;
+  options: Record<string, unknown>;
+}
+```
 
 ### `replyTo`
 
@@ -624,9 +672,11 @@ validateDefinition(definition: CommandDefinition, path: string): ValidationIssue
 ```
 
 Static checks on one command definition: name, description, `kind`, `cooldown`,
-booleans, permission names, aliases, option shapes, Discord's 25-option /
-25-choice / 100-char limits, required-before-optional ordering, duplicate option
-names, and choice value types. No Discord token and no `run()` call.
+booleans, permission names, aliases, option shapes (recursively through
+subcommands), Discord's 25-option / 25-choice / 100-char limits,
+required-before-optional ordering, duplicate option names, choice value types,
+and subcommand rules (nesting depth, group contents, no mixing with regular
+options). No Discord token and no `run()` call.
 
 ### `validateCommands`
 
