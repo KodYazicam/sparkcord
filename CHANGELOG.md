@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Richer handler contexts: component (button, select, modal) handlers now
+  receive `guildId`, `inGuild`, `memberPermissions`, `userId` and a
+  never-throwing `reply()` helper, and autocomplete handlers receive the same
+  facts plus `respond(choices)`. The new `ComponentContext`,
+  `AutocompleteContext` and `HandlerContextBase` types are exported, and the
+  interaction permission extraction is shared with `SparkBot` instead of being
+  duplicated. Existing handlers keep working: the fields are additive.
 - Prefix usage validation: `checkPrefixInvocation()` (with the exported
   `PrefixInvocationCheck` type) parses a prefix invocation exactly like
   `parsePrefixInvocation()` and additionally reports a missing required option
