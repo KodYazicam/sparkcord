@@ -42,6 +42,22 @@ function definitionOf(entry: HelpInput): CommandDefinition {
   return entry as CommandDefinition;
 }
 
+/**
+ * HelpInputs arrive as an Iterable in the types, but these helpers are also
+ * called from plain JavaScript: a number or null used to throw
+ * "commands is not iterable". An object with a broken Symbol.iterator getter
+ * must not escape either, so only a real iterable is accepted.
+ */
+function commandIterable(value: unknown): Iterable<HelpInput> {
+  if (value === null || value === undefined) return [];
+  try {
+    const candidate = value as Iterable<HelpInput>;
+    return typeof candidate[Symbol.iterator] === "function" ? candidate : [];
+  } catch {
+    return [];
+  }
+}
+
 function categoryOf(
   command: CommandDefinition,
   fallback: string,
@@ -74,7 +90,7 @@ export function groupCommandsByCategory(
       : "general";
   const groups = new Map<string, { category: string; commands: HelpCommand[] }>();
 
-  for (const entry of commands) {
+  for (const entry of commandIterable(commands)) {
     const definition = definitionOf(entry);
     if (!definition || typeof definition.name !== "string" || !definition.name) continue;
     const { key, label } = categoryOf(definition, fallback);

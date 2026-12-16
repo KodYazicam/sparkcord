@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Exported helpers now stay total for malformed untyped input instead of
+  throwing a native `TypeError`: the permission helpers fail closed for a
+  nullish context, `checkCommandAccess()` denies a nullish command,
+  `renderHelp()` / `groupCommandsByCategory()` treat a non-iterable command
+  list as empty, `toSlashPayload()` names a nullish definition,
+  `InteractionRouter#onComponent()` rejects a nullish handler,
+  `InteractionRouter#dispatch()` ignores a non-string `commandName`, and
+  `CommandRegistry#resolve()` returns `undefined` for a non-string name.
+  `SparkBot#attach()` also rejects a client without `on()` / `once()`.
 - `validate` now reports an alias that repeats its command's own name or a
   duplicate alias (case-insensitively), matching what `CommandRegistry` already
   rejected at load time. Previously such a file passed `sparkcord validate` and
