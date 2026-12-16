@@ -218,6 +218,8 @@ Slash: `ctx.options` is filled from `interaction.options.data`.
 
 Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integers/booleans are coerced. `ctx.args` keeps every word after the command name; mapping options does not consume them. Quote an argument to keep spaces in it: `!say "hello world"` → `args: ["hello world"]` (single quotes work too, and `\"` escapes inside double quotes).
 
+Required options, `choices`, and numeric/boolean types are enforced for prefix invocations too: a missing required option, a value outside the declared choices, a non-numeric number, or a typo'd subcommand replies with one aggregated usage error and does **not** start a cooldown. Set `denyReplies: false` to handle that reply yourself; the invocation resolves to `{ ok: false, reason: "usage" }` either way.
+
 ### Subcommands
 
 Discord's nested `/admin member ban` commands are plain option entries with `type: "subcommandGroup"` / `"subcommand"` and their own `options`:
