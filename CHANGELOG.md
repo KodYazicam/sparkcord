@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `sparkcord init --force` no longer prints an `npm start` step when the kept
+  `package.json` has no start script; it names the starter entry point
+  instead. A cross-drive Windows target also gets an absolute `file:`
+  dependency spec instead of a `./C:/...` path resolved against the wrong
+  drive.
+
 ## [1.2.0] - 2026-12-16
 
 A broad correctness release across options, handlers, localization, help, and
