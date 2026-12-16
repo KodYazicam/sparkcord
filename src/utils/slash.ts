@@ -246,7 +246,13 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
       return;
     }
     if (option.type === "boolean") {
-      out[option.name] = ["1", "true", "yes", "on"].includes(raw.toLowerCase());
+      // An unrecognised token stays a string instead of silently becoming
+      // `false`: checkPrefixInvocation() can then report it, and a handler that
+      // receives "maybe" sees the member's typo rather than a wrong `false`.
+      const lower = raw.toLowerCase();
+      if (["1", "true", "yes", "on"].includes(lower)) out[option.name] = true;
+      else if (["0", "false", "no", "off"].includes(lower)) out[option.name] = false;
+      else out[option.name] = raw;
       return;
     }
     out[option.name] = raw;
@@ -313,6 +319,131 @@ export function parsePrefixInvocation(
     subcommandGroup: null,
     options: optionsFromPrefix(rest, subcommand.options),
   };
+}
+
+/** A parsed prefix invocation plus every usage problem found in it. */
+export interface PrefixInvocationCheck extends PrefixInvocation {
+  /**
+   * Human-readable problems, empty when the invocation is usable: a missing
+   * required option, a value outside the declared choices, a value that does
+   * not match the option type, or an unknown/missing subcommand.
+   */
+  issues: string[];
+}
+
+/** Case-insensitive option-name match that keeps untyped specs total. */
+function hasName(option: CommandOption, name: string): boolean {
+  return (
+    Boolean(option && typeof option === "object") &&
+    typeof option.name === "string" &&
+    option.name.toLowerCase() === name.toLowerCase()
+  );
+}
+
+/** Options of the invoked subcommand branch, or the top-level list. */
+function invokedOptionSpec(
+  spec: CommandOption[],
+  subcommandGroup: string | null,
+  subcommand: string | null,
+): CommandOption[] {
+  if (subcommandGroup) {
+    const group = spec.find((option) => option?.type === "subcommandGroup" && hasName(option, subcommandGroup));
+    const children = Array.isArray(group?.options) ? group.options : [];
+    if (!subcommand) return [];
+    const sub = children.find((option) => option?.type === "subcommand" && hasName(option, subcommand));
+    return Array.isArray(sub?.options) ? sub.options : [];
+  }
+  if (subcommand) {
+    const sub = spec.find((option) => option?.type === "subcommand" && hasName(option, subcommand));
+    return Array.isArray(sub?.options) ? sub.options : [];
+  }
+  return spec;
+}
+
+/** Formats a choice value for an issue message without trusting its toString. */
+function showChoiceValue(value: unknown): string {
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (typeof value === "boolean" || value === null || value === undefined) return String(value);
+  try {
+    return JSON.stringify(value) ?? Object.prototype.toString.call(value);
+  } catch {
+    return Object.prototype.toString.call(value);
+  }
+}
+
+/**
+ * Parses a prefix invocation like [`parsePrefixInvocation`](#parseprefixinvocation)
+ * and additionally reports what would make it fail at runtime.
+ *
+ * Discord validates slash options before they reach the bot; prefix arguments
+ * are mapped from raw text, so the same rules are checked here: a missing
+ * required option of the invoked subcommand branch, a value outside `choices`,
+ * a non-integer `integer`, a non-number `number`, a `boolean` token that is not
+ * true/false/yes/no/on/off/1/0, an unknown subcommand, or a subcommand group
+ * used without its subcommand.
+ */
+export function checkPrefixInvocation(
+  args: string[],
+  spec: CommandOption[] = [],
+): PrefixInvocationCheck {
+  const parsed = parsePrefixInvocation(args, spec);
+  const issues: string[] = [];
+  // Both parameters reach this helper from untyped callers: keep the same
+  // total behaviour as parsePrefixInvocation() instead of throwing on a
+  // string where an array was expected.
+  if (!Array.isArray(args) || !Array.isArray(spec)) return { ...parsed, issues };
+  const words = args.filter((arg): arg is string => typeof arg === "string");
+  const hasSubcommands = spec.some(
+    (option) =>
+      option &&
+      typeof option === "object" &&
+      (option.type === "subcommand" || option.type === "subcommandGroup"),
+  );
+  if (hasSubcommands && parsed.subcommand === null) {
+    // A command that only declares subcommands has nothing to run at the root:
+    // a typo'd word used to fall through and run the root handler silently.
+    if (parsed.subcommandGroup === null) {
+      if (words[0]) issues.push(`Unknown subcommand: ${words[0]}`);
+    } else if (!words[1]) {
+      issues.push(`Missing subcommand for group: ${parsed.subcommandGroup}`);
+    } else {
+      issues.push(`Unknown subcommand: ${words[1]}`);
+    }
+  }
+  for (const option of invokedOptionSpec(spec, parsed.subcommandGroup, parsed.subcommand)) {
+    if (!option || typeof option !== "object") continue;
+    if (option.type === "subcommand" || option.type === "subcommandGroup") continue;
+    const name = typeof option.name === "string" && option.name ? option.name : "";
+    if (!name) continue;
+    const value = parsed.options[name];
+    if (value === undefined) {
+      if (option.required) issues.push(`Missing required option: ${name}`);
+      continue;
+    }
+    const choices = Array.isArray(option.choices) ? option.choices : [];
+    if (choices.length && !choices.some((choice) => choice && choice.value === value)) {
+      issues.push(
+        `Option ${name} must be one of: ${choices.map((choice) => showChoiceValue(choice?.value)).join(", ")}`,
+      );
+      continue;
+    }
+    if (option.type === "integer") {
+      if (typeof value !== "number" || !Number.isInteger(value)) {
+        issues.push(`Option ${name} must be an integer (got ${showChoiceValue(value)})`);
+      }
+    } else if (option.type === "number") {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        issues.push(`Option ${name} must be a number (got ${showChoiceValue(value)})`);
+      }
+    } else if (option.type === "boolean") {
+      if (typeof value !== "boolean") {
+        issues.push(
+          `Option ${name} must be a boolean (true/false/yes/no/on/off/1/0), got ${showChoiceValue(value)}`,
+        );
+      }
+    }
+  }
+  return { ...parsed, issues };
 }
 
 export async function replyTo(raw: unknown, content: string, extra?: { ephemeral?: boolean }): Promise<unknown> {
