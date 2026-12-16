@@ -47,9 +47,19 @@ function isDirectory(path: string): boolean {
   }
 }
 
-function localDependency(target: string, packageRoot: string): string {
-  const path = relative(target, packageRoot).split(sep).join("/");
+/** The slice of node:path the dependency spec needs; injectable for win32 tests. */
+type PathApi = Pick<typeof import("node:path"), "relative" | "sep" | "isAbsolute">;
+
+export function localDependency(
+  target: string,
+  packageRoot: string,
+  pathApi: PathApi = { relative, sep, isAbsolute },
+): string {
+  const path = pathApi.relative(target, packageRoot).split(pathApi.sep).join("/");
   if (!path || path === ".") return "file:.";
+  // On Windows a different drive makes relative() return an absolute path
+  // ("C:/repo"); prefixing it with "./" would resolve against the target drive.
+  if (pathApi.isAbsolute(path)) return `file:${path}`;
   return path.startsWith("..") ? `file:${path}` : `file:./${path}`;
 }
 
@@ -244,7 +254,24 @@ export function run(argv: string[], cwd = process.cwd()): number {
     }
   }
   console.log(`sparkcord project ready in ${target}`);
-  console.log("Next: cp .env.example .env  &&  npm install  &&  npm start");
+  // The template package.json is skipped when the target already had one, so
+  // --force may leave a project without the starter's start script. Only
+  // advertise `npm start` when it would actually work.
+  let hasStart = false;
+  try {
+    const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as {
+      scripts?: { start?: unknown };
+    };
+    hasStart = typeof pkg?.scripts?.start === "string" && pkg.scripts.start.length > 0;
+  } catch {
+    // An unreadable package.json was already reported by pointAtPackage().
+  }
+  console.log("Next: cp .env.example .env  &&  npm install");
+  console.log(
+    hasStart
+      ? "Then: npm start"
+      : 'Then: node --experimental-strip-types src/index.ts (package.json has no start script; the starter expects "type": "module")',
+  );
   return 0;
 }
 
