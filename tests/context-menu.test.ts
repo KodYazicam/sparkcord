@@ -479,10 +479,19 @@ describe("per-type command caps", () => {
         path: `m${i}.ts`,
       });
     }
+    // A prefix-only command is never part of the payload and must not count.
+    bot.commands.register({
+      definition: { name: "typed", description: "x", kind: "prefix", run: () => 1 },
+      path: "typed.ts",
+    });
     await expect(bot.registerSlash(client())).resolves.toBeUndefined();
 
     bot.commands.register({ definition: { name: "u15", type: "user", run: () => 1 }, path: "u15.ts" });
-    await expect(bot.registerSlash(client())).rejects.toThrow(/USER commands.*at most 15/);
+    bot.commands.register({ definition: { name: "m15", type: "message", run: () => 1 }, path: "m15.ts" });
+    const error = await bot.registerSlash(client()).catch((thrown: Error) => thrown);
+    expect(error).toBeInstanceOf(Error);
+    expect(String(error)).toMatch(/USER commands.*at most 15/);
+    expect(String(error)).toMatch(/MESSAGE commands.*at most 15/);
   });
 
   it("validate reports each cap separately", async () => {
@@ -498,6 +507,36 @@ describe("per-type command caps", () => {
       true,
     );
     expect(result.issues.some((issue) => issue.message.includes("CHAT_INPUT"))).toBe(false);
+
+    const messageDir = mkdtempSync(join(tmpdir(), "sparkcord-context-cap-"));
+    for (let i = 0; i < 16; i += 1) {
+      writeFileSync(
+        join(messageDir, `m${i}.js`),
+        `export default { name: "m${i}", type: "message", run() {} };\n`,
+      );
+    }
+    const messageResult = await validateCommands(messageDir);
+    expect(
+      messageResult.issues.some((issue) => /16 MESSAGE commands.*at most 15/.test(issue.message)),
+    ).toBe(true);
+    expect(messageResult.issues.some((issue) => issue.message.includes("USER commands"))).toBe(false);
+  });
+
+  it("validate does not count a prefix-kind context menu toward its cap", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-context-cap-"));
+    for (let i = 0; i < 15; i += 1) {
+      writeFileSync(
+        join(dir, `u${i}.js`),
+        `export default { name: "u${i}", type: "user", run() {} };\n`,
+      );
+    }
+    writeFileSync(
+      join(dir, "bad.js"),
+      'export default { name: "bad", type: "user", kind: "prefix", run() {} };\n',
+    );
+    const result = await validateCommands(dir);
+    expect(result.issues.some((issue) => issue.message.includes("USER commands"))).toBe(false);
+    expect(result.issues.some((issue) => issue.message.includes("slash-only"))).toBe(true);
   });
 });
 

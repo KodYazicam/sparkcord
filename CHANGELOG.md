@@ -91,6 +91,9 @@ All notable changes to this project are documented here. The format follows
 - `CommandContext` now carries `commandType` and `targetId`, and
   `HelpCommand` reports `type`. Code that builds these objects by hand needs
   the new fields; contexts produced by the framework always set them.
+- `CommandDefinition` is now a discriminated union: chat-input commands still
+  require `description` at compile time, while USER/MESSAGE context menu
+  commands may omit it (Discord never sends one for them).
 - `attach()` listens for `clientReady` by default. discord.js 14.16 renamed
   `ready` to `clientReady`, and v15 removed the old name; the deprecated event
   is still available through the new `readyEvent: "ready"` option. The starter

@@ -554,7 +554,9 @@ export class SparkBot {
         bot: this,
         command: loaded.definition,
         commandType,
-        targetId: ctx.targetId ?? null,
+        // invoke() is public and typed unknown at the edges: keep the declared
+        // string | null contract even if an untyped caller passes a number.
+        targetId: typeof ctx.targetId === "string" ? ctx.targetId : null,
         subcommand: ctx.subcommand ?? null,
         subcommandGroup: ctx.subcommandGroup ?? null,
         options: ctx.options ?? {},

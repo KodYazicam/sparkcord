@@ -91,9 +91,12 @@ export function groupCommandsByCategory(
         typeof definition.description === "string" && definition.description
           ? definition.description
           : "No description.",
-      aliases: Array.isArray(definition.aliases)
-        ? definition.aliases.filter((alias): alias is string => typeof alias === "string" && Boolean(alias))
-        : [],
+      // Aliases are prefix-only, so a context menu command can never use the
+      // ones it declares (the registry rejects them anyway): do not list them.
+      aliases:
+        type === "chat" && Array.isArray(definition.aliases)
+          ? definition.aliases.filter((alias): alias is string => typeof alias === "string" && Boolean(alias))
+          : [],
       // A context menu command is always an interaction, never a typed command.
       kind: type === "chat" ? definition.kind ?? "both" : "slash",
       type,

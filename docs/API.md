@@ -95,10 +95,8 @@ Maps command names and aliases to loaded commands.
 ### `CommandDefinition` **type**
 
 ```ts
-interface CommandDefinition<Ctx = CommandContext> {
+interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
-  description?: string;
-  type?: CommandType;
   kind?: "slash" | "prefix" | "both";
   category?: string;
   cooldown?: number;
@@ -110,6 +108,10 @@ interface CommandDefinition<Ctx = CommandContext> {
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
 }
+
+type CommandDefinition<Ctx = CommandContext> =
+  | (CommandDefinitionBase<Ctx> & { type?: "chat"; description: string })
+  | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 ```
 
 The default export of a command module. For chat-input commands `name` is
@@ -164,8 +166,9 @@ a flat command.
 right-click context menu commands on a member or a message. Context menu
 commands are interactions only: `prefixable()` refuses them, they cannot have
 options or aliases, and their handler receives `ctx.commandType` and
-`ctx.targetId`. The starter menus accept names with spaces and capitals, and
-their description is optional because Discord does not display one.
+`ctx.targetId`. Context menu commands accept names with spaces and capitals,
+and their description is optional because Discord does not display one. Names
+are unique per type, so a chat `report` and a USER `Report` can coexist.
 
 ### `CommandOption` **type**
 

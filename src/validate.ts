@@ -528,9 +528,14 @@ export async function validateCommands(
   const counts: CommandTypeCounts = { chat: 0, user: 0, message: 0 };
   for (const command of loaded) {
     const type = command.definition?.type;
+    // Prefix-only commands are never part of the slash payload. An invalid
+    // type or a prefix-kind context menu is reported by validateDefinition
+    // and skipped by slashPayload(), so counting it here would name a cap
+    // the API would never see.
+    if ((command.definition?.kind ?? "both") === "prefix") continue;
     if (type === "user") counts.user += 1;
     else if (type === "message") counts.message += 1;
-    else if ((command.definition?.kind ?? "both") !== "prefix") counts.chat += 1;
+    else if (type === undefined || type === "chat") counts.chat += 1;
   }
   for (const message of commandLimitIssues(counts)) {
     issues.push({ path: dir, message });

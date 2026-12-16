@@ -88,7 +88,9 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
  * subcommands and aliases are rejected.
  */
 export type CommandDefinition<Ctx = CommandContext> =
-  | (CommandDefinitionBase<Ctx> & { type?: "chat"; description: string })
+  // `| undefined` keeps an explicit `type: undefined` valid under
+  // exactOptionalPropertyTypes, which consumers may enable.
+  | (CommandDefinitionBase<Ctx> & { type?: "chat" | undefined; description: string })
   | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 
 export interface EventDefinition<Ctx = unknown> {
