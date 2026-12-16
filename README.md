@@ -190,7 +190,7 @@ Option `type` values: `string` (default), `integer`, `boolean`, `user`, `channel
 
 Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Discord's autocomplete picker; the registered `onAutocomplete` handler receives the focused option. Discord rejects the flag together with `choices`.
 
-Options also accept Discord's bounds: `minValue` / `maxValue` for `integer` and `number`, `minLength` / `maxLength` for `string` (at most 6000). They reach the slash payload, are checked by `validate`, and are enforced on prefix arguments too, so an out-of-range word gets the same aggregated usage reply as a missing required option.
+Options also accept Discord's bounds: `minValue` / `maxValue` for `integer` and `number`, `minLength` / `maxLength` for `string` (at most 6000). They reach the slash payload, are checked by `validate`, and are enforced on prefix arguments too, so an out-of-range word gets the same aggregated usage reply as a missing required option. `channel` options also accept `channelTypes`, the Discord channel type numbers the picker should offer (for example `[0, 15]` for text and forum channels): it reaches the slash payload and is checked by `validate`.
 
 Localize what Discord displays with `nameLocalizations` / `descriptionLocalizations` on the command, on any option, and (for the picker label) on each choice: the keys are Discord locale codes (`DISCORD_LOCALES` lists all of them, e.g. `tr`, `de`, `es-ES`) and the values are 1-32 char names / 1-100 char descriptions (choice labels are 1-100 chars). They are sent as `name_localizations` / `description_localizations`; `descriptionLocalizations` is chat-input only, and prefix invocations always use the canonical command name and choice values.
 
