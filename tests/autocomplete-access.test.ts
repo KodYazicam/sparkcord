@@ -223,7 +223,7 @@ describe("autocomplete acknowledgement", () => {
     expect(responses).toEqual([[]]);
   });
 
-  it("acknowledges a successful handler that never responded", async () => {
+  it("acknowledges with the choices a successful handler returned", async () => {
     const bot = bareBot();
     bot.interactions.onAutocomplete({
       command: "quiet",
@@ -239,7 +239,7 @@ describe("autocomplete acknowledgement", () => {
     );
 
     expect(result).toEqual({ ok: true, value: [{ name: "unused", value: "unused" }] });
-    expect(responses).toEqual([[]]);
+    expect(responses).toEqual([[{ name: "unused", value: "unused" }]]);
   });
 
   it("keeps the failure result when the interaction was already acknowledged", async () => {

@@ -366,21 +366,22 @@ export class SparkBot {
       // picker pending until it timed out, while a denied member already got an
       // empty list. Close it the same way; a second acknowledgement (the
       // handler already responded) throws and is ignored.
-      const acknowledgeAutocomplete = async (): Promise<void> => {
+      const acknowledgeAutocomplete = async (choices: unknown[] = []): Promise<void> => {
         if (kind !== "autocomplete") return;
         try {
-          await ix.respond?.([]);
+          await ix.respond?.(choices);
         } catch {
           // Expired or already acknowledged: nothing left to answer.
         }
       };
       try {
         const result = await this.interactions.dispatch(interaction, this);
-        // A handler may also succeed without answering (it returned suggestions
-        // instead of calling respond()); the picker must still be closed. When
-        // the handler already answered, the second acknowledgement throws and
-        // the helper ignores it, so the result is unchanged either way.
-        await acknowledgeAutocomplete();
+        // A handler can answer by returning an array of choices instead of
+        // calling respond() itself; send exactly those. Anything else (no
+        // return value, or a non-array) still closes the picker with an empty
+        // list. When the handler already answered, the second acknowledgement
+        // throws and the helper ignores it, so the result is unchanged.
+        await acknowledgeAutocomplete(Array.isArray(result.value) ? result.value : []);
         return result;
       } catch (error) {
         const message = (error as Error)?.message || "interaction-error";
