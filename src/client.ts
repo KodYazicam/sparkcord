@@ -487,8 +487,17 @@ export class SparkBot {
         options: {},
       });
     }
-    if (typeof ix.isChatInputCommand === "function" && !ix.isChatInputCommand()) {
-      return { ok: false, reason: "not-slash" };
+    if (typeof ix.isChatInputCommand === "function") {
+      // interactionKind() already contained a throwing predicate, but a
+      // stateful mock can throw only on this second call: fail closed instead
+      // of rejecting a method documented to resolve to InvokeResult.
+      let isChatInput = false;
+      try {
+        isChatInput = ix.isChatInputCommand();
+      } catch {
+        // Treated as "not a chat-input command".
+      }
+      if (!isChatInput) return { ok: false, reason: "not-slash" };
     }
     if (!commandName) return { ok: false, reason: "not-slash" };
     const { subcommand, subcommandGroup } = subcommandsFromSlash(interaction);
