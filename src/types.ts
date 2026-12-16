@@ -1,3 +1,5 @@
+import type { SparkPlugin } from "./plugins.js";
+
 export type CommandKind = "slash" | "prefix" | "both";
 
 /**
@@ -109,6 +111,10 @@ export interface SparkOptions {
   autoRegister?: boolean;
   denyReplies?: boolean;
   componentsDir?: string;
+  /** Plugins registered before `load()` runs their `setup` hook, in this order. */
+  plugins?: SparkPlugin[];
+  /** Directory of plugin modules loaded after `plugins`. */
+  pluginsDir?: string;
   /**
    * Client event that signals readiness. Defaults to `"clientReady"`, the name
    * discord.js 14.16+ emits; `"ready"` is the deprecated pre-14.16 event and was

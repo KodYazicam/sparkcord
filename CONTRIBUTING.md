@@ -33,7 +33,8 @@ There is no linter configured, so match the surrounding style.
 | --- | --- |
 | `src/client.ts` | `SparkBot`, `createSparkBot`, interaction/message routing |
 | `src/handlers/registry.ts` | command name and alias registry |
-| `src/loaders/files.ts` | recursive command/event module loading |
+| `src/loaders/files.ts` | recursive command/event/component/plugin module loading |
+| `src/plugins.ts` | plugin registry and lifecycle hooks |
 | `src/utils/` | cooldowns, permissions, slash payloads, interaction router |
 | `src/validate.ts` | static command validation used by the CLI |
 | `src/cli.ts` | `init`, `validate`, `--help`, `--version` |

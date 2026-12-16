@@ -4,6 +4,7 @@ export {
   loadCommands,
   loadEvents,
   loadInteractionHandlers,
+  loadPlugins,
   listModules,
   type LoadedInteractionHandler,
 } from "./loaders/files.js";
@@ -43,6 +44,12 @@ export {
   type AutocompleteHandler,
   type InteractionKind,
 } from "./utils/interactions.js";
+export {
+  PluginRegistry,
+  type LoadedPlugin,
+  type PluginCommandInfo,
+  type SparkPlugin,
+} from "./plugins.js";
 export { run as runCli } from "./cli.js";
 export { validateDefinition, validateCommands, type ValidationIssue, type ValidateResult } from "./validate.js";
 export { invokedDirectly } from "./main.js";
