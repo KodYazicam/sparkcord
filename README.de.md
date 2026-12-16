@@ -114,6 +114,26 @@ Werte für den Options-`type`: `string` (Standard), `integer`, `boolean`, `user`
 
 Prefix-Argumente werden **der Reihe nach** auf `command.options` abgebildet (`!ban 123 spam` → `{ user: "123", reason: "spam" }`). Integer und Booleans werden umgewandelt; überschüssige Wörter bleiben in `ctx.args`. Bei Slash wird `ctx.options` aus `interaction.options.data` gefüllt.
 
+## Kontextmenü-Befehle
+
+Discord kennt außerdem Rechtsklick-Befehle auf einem Mitglied oder einer Nachricht. Setzen Sie `type`, um statt eines Chat-Input-Befehls einen solchen zu registrieren:
+
+```ts
+import type { CommandDefinition } from "sparkcord";
+
+const banUser: CommandDefinition = {
+  name: "Ban User", // context menu names may keep spaces and capitals
+  type: "user",     // "user" -> right-click a member, "message" -> right-click a message
+  guildOnly: true,
+  permissions: ["BanMembers"],
+  async run(ctx) {
+    return ctx.reply(`Target: <@${ctx.targetId}>`);
+  },
+};
+```
+
+`ctx.commandType` ist `"user"` oder `"message"`, und `ctx.targetId` enthält die ID des Ziels (Benutzer-ID oder Nachrichten-ID). Kontextmenü-Befehle laufen nur als Interaktionen: Sie werden nie über das Prefix aufgerufen, können keine Optionen oder Aliase deklarieren, und `description` ist optional, weil Discord sie nicht anzeigt. `ownerOnly`, `guildOnly`, `permissions`, Cooldowns, `dm_permission` und `default_member_permissions` verhalten sich genau wie bei Slash-Befehlen, und `renderHelp()` kennzeichnet sie als Menü-Befehle.
+
 ## Berechtigungen und Cooldowns
 
 Prüfreihenfolge:

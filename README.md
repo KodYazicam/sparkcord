@@ -40,6 +40,7 @@ node dist/cli.js init my-bot
 - [Install as a library](#install-as-a-library)
 - [Migrating from raw discord.js](./docs/MIGRATION.md)
 - [Command modules](#command-modules)
+- [Context menu commands](#context-menu-commands)
 - [Slash and prefix options](#slash-and-prefix-options)
 - [Denied commands and cooldowns](#denied-commands-and-cooldowns)
 - [Event modules](#event-modules)
@@ -189,6 +190,26 @@ Option `type` values: `string` (default), `integer`, `boolean`, `user`, `channel
 Set `autocomplete: true` on a `string`, `integer`, or `number` option to open Discord's autocomplete picker; the registered `onAutocomplete` handler receives the focused option. Discord rejects the flag together with `choices`.
 
 `kind: "slash"` will **not** respond to `!name`. `kind: "prefix"` is not registered as a slash command.
+
+## Context menu commands
+
+Discord also has right-click commands on a member or a message. Set `type` to register one instead of a chat-input command:
+
+```ts
+import type { CommandDefinition } from "sparkcord";
+
+const banUser: CommandDefinition = {
+  name: "Ban User", // context menu names may keep spaces and capitals
+  type: "user",     // "user" -> right-click a member, "message" -> right-click a message
+  guildOnly: true,
+  permissions: ["BanMembers"],
+  async run(ctx) {
+    return ctx.reply(`Target: <@${ctx.targetId}>`);
+  },
+};
+```
+
+`ctx.commandType` is `"user"` or `"message"`, and `ctx.targetId` holds the target's id (the user id, or the message id). Context menu commands are interactions only: they are never invoked through the prefix, cannot declare options or aliases, and `description` is optional because Discord does not display it. `ownerOnly`, `guildOnly`, `permissions`, cooldowns, `dm_permission` and `default_member_permissions` behave exactly as for slash commands, and `renderHelp()` tags them as menu commands.
 
 ## Slash and prefix options
 

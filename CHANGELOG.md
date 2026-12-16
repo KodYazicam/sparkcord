@@ -8,6 +8,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- User and message context menu commands: `type: "user"` / `"message"` on a
+  command definition registers a right-click command instead of a chat-input
+  one. `toSlashPayload()` emits Discord's types 2/3 without description or
+  options, `handleInteraction()` routes both interaction flavours through the
+  same owner/guild/permission/cooldown pipeline as slash commands, and the
+  command context gains `commandType` plus `targetId` (the right-clicked user
+  or message id). Context menu commands can never be invoked through the
+  prefix, may keep spaces and capitals in their name, and do not need a
+  description; `validate` rejects options, aliases and `kind: "prefix"` on
+  them. `CommandType` is exported and `renderHelp()` tags them as menu
+  commands.
 - Quoted prefix arguments: `!say "hello world"` now yields one argument
   (`"hello world"`) instead of two. Single quotes work too, a backslash escapes
   the next character inside double quotes, empty quoted arguments survive, and
