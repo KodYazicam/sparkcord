@@ -1,4 +1,5 @@
 import type { SparkPlugin } from "./plugins.js";
+import type { DiscordLocale } from "./utils/locales.js";
 
 export type CommandKind = "slash" | "prefix" | "both";
 
@@ -30,6 +31,10 @@ export interface CommandOption {
     /** Groups options under `/command sub` or inside a subcommand group. */
     | "subcommand";
   required?: boolean;
+  /** Localized option names by Discord locale (sent as `name_localizations`). */
+  nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  /** Localized option descriptions by Discord locale (`description_localizations`). */
+  descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
   choices?: Array<{ name: string; value: string | number }>;
   /** Open Discord's autocomplete picker for this option; handled by `onAutocomplete`. */
   autocomplete?: boolean;
@@ -77,6 +82,14 @@ export interface CommandContext {
 /** Fields shared by every command flavour. */
 interface CommandDefinitionBase<Ctx = CommandContext> {
   name: string;
+  /** Localized command names by Discord locale (sent as `name_localizations`). */
+  nameLocalizations?: Partial<Record<DiscordLocale, string>>;
+  /**
+   * Localized command descriptions by Discord locale
+   * (`description_localizations`). Chat-input commands only: Discord never
+   * shows a description for context menu commands.
+   */
+  descriptionLocalizations?: Partial<Record<DiscordLocale, string>>;
   kind?: CommandKind;
   category?: string;
   cooldown?: number;

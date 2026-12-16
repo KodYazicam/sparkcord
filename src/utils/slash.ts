@@ -21,12 +21,32 @@ const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
 const isSubcommandType = (type: CommandOption["type"] | undefined): boolean =>
   type === "subcommand" || type === "subcommandGroup";
 
+/**
+ * Only the string entries of a localization map, or undefined when there are
+ * none. Command modules are untyped at runtime: a number under a locale must
+ * not reach Discord as a name. An empty map is treated as absent so the
+ * payload stays identical to a command without localizations.
+ */
+function localizationMap(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const entries = Object.entries(value).filter(
+    (entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length > 0,
+  );
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
 function optionPayload(option: CommandOption): Record<string, unknown> {
   const entry: Record<string, unknown> = {
     name: option.name,
     description: option.description,
     type: TYPE_MAP[option.type ?? "string"],
   };
+  // Subcommands and groups accept localizations too, so set them before the
+  // branch that returns early for the nested types.
+  const localizedNames = localizationMap(option.nameLocalizations);
+  if (localizedNames) entry["name_localizations"] = localizedNames;
+  const localizedDescriptions = localizationMap(option.descriptionLocalizations);
+  if (localizedDescriptions) entry["description_localizations"] = localizedDescriptions;
   if (isSubcommandType(option.type)) {
     // Discord nests a subcommand's own options under it; required, choices and
     // autocomplete are rejected on subcommands by validate.
@@ -63,6 +83,8 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
     throw new TypeError(`Invalid command type: ${String(type)}`);
   }
   const payload: Record<string, unknown> = { name: command.name };
+  const localizedNames = localizationMap(command.nameLocalizations);
+  if (localizedNames) payload["name_localizations"] = localizedNames;
   if (type === "chat") {
     // `description` became optional for context menu commands, but Discord
     // still rejects a CHAT_INPUT command without one: fail loudly here rather
@@ -71,6 +93,8 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
       throw new TypeError(`Chat input command ${String(command.name)} needs a description`);
     }
     payload["description"] = command.description;
+    const localizedDescriptions = localizationMap(command.descriptionLocalizations);
+    if (localizedDescriptions) payload["description_localizations"] = localizedDescriptions;
     payload["options"] = optionsPayload(command.options);
   } else {
     // Discord's USER (2) and MESSAGE (3) context menu commands carry a name
