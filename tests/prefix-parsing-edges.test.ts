@@ -56,6 +56,18 @@ describe("prefix numeric coercion", () => {
     expect(checkPrefixInvocation(["1", "1e30"], spec).issues).toEqual([
       "Option ratio must be within Discord's number range (-2^53..2^53)",
     ]);
+    // A NUMBER token that only rounds onto the boundary is still out of range.
+    expect(optionsFromPrefix(["1", "9007199254740993"], spec)).toEqual({
+      minutes: 1,
+      ratio: "9007199254740993",
+    });
+    expect(checkPrefixInvocation(["1", "9007199254740993"], spec).issues).toEqual([
+      "Option ratio must be within Discord's number range (-2^53..2^53)",
+    ]);
+    // Exponent and hex tokens are whole numbers too: report the range, not the type.
+    expect(checkPrefixInvocation(["1e30"], spec).issues).toEqual([
+      "Option minutes must be within Discord's safe integer range",
+    ]);
     // The documented boundary itself is still accepted.
     expect(optionsFromPrefix(["1", String(2 ** 53)], spec)).toEqual({ minutes: 1, ratio: 2 ** 53 });
   });

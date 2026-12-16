@@ -323,9 +323,16 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
         // checkPrefixInvocation() report it instead of silently rounding.
         setOption(out, option.name, Number.isSafeInteger(n) ? n : raw);
       } else {
-        // Discord's NUMBER is a double bounded by ±2^53, so anything outside
-        // that range is reported from its raw text instead of being rounded.
-        setOption(out, option.name, Number.isFinite(n) && Math.abs(n) <= 2 ** 53 ? n : raw);
+        // Discord's NUMBER is a double bounded by ±2^53. Number() rounds an
+        // integer literal beyond the boundary onto it, so compare those
+        // exactly; anything outside the range is reported from its raw text.
+        let inRange = Number.isFinite(n) && Math.abs(n) <= 2 ** 53;
+        const trimmed = raw.trim();
+        if (inRange && /^-?\d+$/.test(trimmed)) {
+          const exact = BigInt(trimmed);
+          inRange = exact >= -(2n ** 53n) && exact <= 2n ** 53n;
+        }
+        setOption(out, option.name, inRange ? n : raw);
       }
       return;
     }
@@ -521,8 +528,10 @@ export function checkPrefixInvocation(
       if (typeof value !== "number" || !Number.isInteger(value)) {
         // A whole-number token that stayed a string was kept raw because it
         // is outside the safe-integer range optionsFromPrefix() accepts.
+        const numeric =
+          typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value));
         const message =
-          typeof value === "string" && /^-?\d+$/.test(value.trim())
+          numeric && Number.isInteger(Number(value))
             ? `Option ${name} must be within Discord's safe integer range`
             : `Option ${name} must be an integer (got ${showChoiceValue(value)})`;
         issues.push(message);

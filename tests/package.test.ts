@@ -44,5 +44,11 @@ describe("package contract", () => {
     // `gitignore` and `init` restores the dot name.
     expect(paths).toContain("templates/basic/gitignore");
     expect(paths.some((path) => path.startsWith("templates/"))).toBe(true);
+    // The README links to these, so the tarball must keep shipping them.
+    expect(paths).toContain("docs/API.md");
+    expect(paths).toContain("assets/banner.svg");
+    expect(paths).toContain("examples/basic-bot/index.js");
+    expect(paths).toContain("CONTRIBUTING.md");
+    expect(paths).toContain("SECURITY.md");
   }, 30_000);
 });

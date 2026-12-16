@@ -132,8 +132,9 @@ function describeError(error: unknown): string {
 /**
  * Discord's name rule: the documented character set plus the lowercase
  * requirement ("if there is a lowercase variant of any letters used, you must
- * use those"). CHAT_INPUT command names, option names and every localized name
- * share it; USER/MESSAGE command names are free-form titles instead.
+ * use those"). Option names and every localized command name share it (the
+ * canonical command name keeps the stricter ASCII rule); USER/MESSAGE command
+ * names are free-form titles instead.
  */
 function isDiscordName(value: string): boolean {
   return DISCORD_NAME_PATTERN.test(value) && value === value.toLowerCase();
