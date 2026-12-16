@@ -193,6 +193,10 @@ interface CommandOption {
   required?: boolean;
   choices?: Array<{ name: string; value: string | number }>;
   autocomplete?: boolean;
+  minValue?: number;
+  maxValue?: number;
+  minLength?: number;
+  maxLength?: number;
   options?: CommandOption[];
 }
 ```
@@ -200,6 +204,14 @@ interface CommandOption {
 One entry of `CommandDefinition.options`. `type` defaults to `"string"`.
 `autocomplete` is only valid on `string`, `integer` and `number` options, and
 cannot be combined with `choices`.
+
+`minValue` / `maxValue` are Discord's `min_value` / `max_value` for
+`integer` and `number` options; `minLength` / `maxLength` are `min_length` /
+`max_length` for `string` options (`maxLength` at most 6000). They are sent in
+the slash payload only when set, enforced by `validate` (right option type,
+whole numbers where Discord requires them, safe-integer range, `min <= max`,
+not on subcommands), and applied to prefix arguments by
+[`checkPrefixInvocation`](#checkprefixinvocation).
 
 `subcommandGroup` and `subcommand` build Discord's nested commands
 (`/admin member ban`): a group may only contain subcommands and only appears at

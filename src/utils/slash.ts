@@ -38,6 +38,12 @@ function optionPayload(option: CommandOption): Record<string, unknown> {
   // Discord only sends autocomplete interactions for options registered
   // with this flag, so it must reach the payload.
   if (option.autocomplete === true) entry["autocomplete"] = true;
+  // Value/length bounds are optional per field: only send the ones the
+  // command actually declares, so Discord keeps its own defaults otherwise.
+  if (option.minValue !== undefined) entry["min_value"] = option.minValue;
+  if (option.maxValue !== undefined) entry["max_value"] = option.maxValue;
+  if (option.minLength !== undefined) entry["min_length"] = option.minLength;
+  if (option.maxLength !== undefined) entry["max_length"] = option.maxLength;
   return entry;
 }
 
@@ -440,6 +446,23 @@ export function checkPrefixInvocation(
         issues.push(
           `Option ${name} must be a boolean (true/false/yes/no/on/off/1/0), got ${showChoiceValue(value)}`,
         );
+      }
+    }
+    // Same bounds Discord enforces for slash options, applied to the mapped
+    // prefix value: a string's length or a number's range.
+    if (typeof value === "string") {
+      if (typeof option.minLength === "number" && value.length < option.minLength) {
+        issues.push(`Option ${name} must be at least ${option.minLength} characters`);
+      }
+      if (typeof option.maxLength === "number" && value.length > option.maxLength) {
+        issues.push(`Option ${name} must be at most ${option.maxLength} characters`);
+      }
+    } else if (typeof value === "number") {
+      if (typeof option.minValue === "number" && value < option.minValue) {
+        issues.push(`Option ${name} must be at least ${option.minValue}`);
+      }
+      if (typeof option.maxValue === "number" && value > option.maxValue) {
+        issues.push(`Option ${name} must be at most ${option.maxValue}`);
       }
     }
   }
