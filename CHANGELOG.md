@@ -13,6 +13,37 @@ All notable changes to this project are documented here. The format follows
   instead. A cross-drive Windows target also gets an absolute `file:`
   dependency spec instead of a `./C:/...` path resolved against the wrong
   drive.
+- CommonJS command, event, plugin and interaction-handler modules that assign
+  a named export (`exports.command = ...`, `exports.event = ...`) now load:
+  Node exposes them both as a named export and inside the synthetic `default`
+  (`module.exports`), and the default-first unwrapping returned that wrapper
+  instead. A `default` export still wins when it is a real definition.
+- `validate` now enforces Discord's 8000-character budget for one chat-input
+  command: the combined length of the command's, options' and choices' names
+  and descriptions plus string choice values, counting only the longest
+  localization of each field (the default included). A command over it made
+  `commands.set()` fail with 50035 and dropped the whole bulk overwrite.
+- Option and localized names now follow Discord's actual name rule: Unicode
+  letters are accepted (lowercase where a lowercase variant exists), U+02BC is
+  allowed, and an uppercase name is reported instead of passing validation and
+  failing registration. The canonical command name keeps the documented ASCII
+  `[a-z0-9_-]` rule.
+- NUMBER option bounds and choice values allow Discord's full ±2^53 range
+  (INTEGER keeps the tighter safe-integer range), so a legal value at the
+  boundary is no longer rejected and an out-of-range choice is caught.
+- Prefix argument parsing keeps apostrophes inside words: `!poll What's the
+  plan?` now yields `["What's", "the", "plan?"]` instead of one merged argument
+  with every apostrophe stripped. A single quote still opens a quoted argument
+  at the start of a token, double quotes still work mid-word (`key="a b"`), and
+  an unterminated quote at token start keeps its documented behaviour.
+- An empty quoted prefix argument (`!timeout "" 5m`) is no longer coerced to
+  `0` for an `integer`/`number` option; it stays `""` so usage validation
+  reports it. Integer tokens outside Discord's safe-integer range and number
+  tokens outside ±2^53 are kept as text and reported instead of being silently
+  rounded.
+- `parsePrefixInvocation()` no longer throws on a non-string token after a
+  subcommand-group name (`second.toLowerCase is not a function`); the group is
+  parsed and the missing subcommand is reported.
 
 ## [1.2.0] - 2026-12-16
 

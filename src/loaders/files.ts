@@ -74,8 +74,23 @@ export function unwrapModule<T>(
       break;
     }
   }
-  if (candidate && typeof candidate === "object" && "default" in (candidate as object)) {
-    return (candidate as { default: T }).default;
+  if (candidate && typeof candidate === "object") {
+    const record = candidate as Record<string, unknown>;
+    // CommonJS interop: `exports.command = ...` arrives both as a named export
+    // and inside the synthetic default (module.exports), so the default-first
+    // chain would return the wrapper object instead of the command. When the
+    // default is that wrapper, prefer the named export the caller asked for.
+    if (candidate === mod["default"]) {
+      for (const key of keys) {
+        if (key === "default") continue;
+        if (record[key] !== undefined && record[key] !== null && record[key] === mod[key]) {
+          return record[key] as T;
+        }
+      }
+    }
+    if ("default" in record) {
+      return record["default"] as T;
+    }
   }
   return candidate as T;
 }
