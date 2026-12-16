@@ -8,6 +8,16 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Prefix usage validation: `checkPrefixInvocation()` (with the exported
+  `PrefixInvocationCheck` type) parses a prefix invocation exactly like
+  `parsePrefixInvocation()` and additionally reports a missing required option
+  of the invoked subcommand branch, a value outside the declared `choices`, a
+  non-integer `integer`, a non-number `number`, a `boolean` token that is not
+  true/false/yes/no/on/off/1/0, an unknown subcommand, or a subcommand group
+  used without its subcommand. `SparkBot` applies it to every prefix command:
+  an invalid invocation replies with the aggregated message (unless
+  `denyReplies: false`) and resolves to `{ ok: false, reason: "usage" }`
+  before a cooldown is consumed.
 - Plugin system: `plugins` / `pluginsDir` options, `bot.use(plugin)`, and a
   `bot.plugins` registry. A plugin is
   `{ name, setup?, onReady?, onInteraction?, onMessage?, onCommand? }`:
@@ -100,6 +110,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Prefix commands now enforce their declared option rules. An invocation that
+  omits a `required` option, uses a value outside `choices`, passes a
+  non-numeric value to an `integer`/`number` option, or names no valid
+  subcommand is refused instead of running with incomplete data. The reply can
+  be suppressed with `denyReplies: false`.
+- `optionsFromPrefix()` keeps an unrecognised `boolean` token as the written
+  string (e.g. `"maybe"`) instead of silently coercing it to `false`; `0`,
+  `false`, `no`, and `off` are now recognised as `false`.
 - `CommandContext` now carries `commandType` and `targetId`, and
   `HelpCommand` reports `type`. Code that builds these objects by hand needs
   the new fields; contexts produced by the framework always set them.
