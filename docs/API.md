@@ -809,12 +809,16 @@ interface ComponentContext extends HandlerContextBase {
   raw: unknown;
   customId: string;
   args: string[];
+  values: string[];
+  fields: Record<string, string>;
   bot: unknown;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
 }
 ```
 
 `args` is everything after the first `customId` segment, split on `_`.
+`values` holds a select menu's chosen values (`[]` for buttons and modals) and
+`fields` maps a modal's submitted text inputs by customId (`{}` otherwise).
 `reply` goes through the same never-throwing helper as the command context, so
 a handler never needs a try/catch around it.
 
@@ -836,6 +840,7 @@ interface AutocompleteContext extends HandlerContextBase {
   subcommand: string | null;
   subcommandGroup: string | null;
   focused: string;
+  focusedOption: { name: string; type: number | null; value: string } | null;
   bot: unknown;
   respond: (choices: unknown[]) => Promise<unknown>;
 }
@@ -845,7 +850,9 @@ interface AutocompleteContext extends HandlerContextBase {
 `subcommandGroup` name the invoked branch (both `null` for a flat command), so
 one handler per command can branch on `/admin ban` vs `/admin kick`.
 `focused` is the text typed into the focused option (`""` when Discord omits
-it). `run` may return an array of choices and sparkcord acknowledges the
+it), and `focusedOption` adds that option's name, Discord type number and typed
+value when the resolver exposes the full option object (`null` otherwise).
+`run` may return an array of choices and sparkcord acknowledges the
 interaction with it; returning nothing still closes the picker with an empty
 list, and a handler that answered through `raw.respond()` itself keeps working
 even though the fallback acknowledgement then fails. `respond()` acknowledges
