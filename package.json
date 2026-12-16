@@ -52,11 +52,13 @@
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "discord.js": "^14.28.1",
+    "marked": "^18.4.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
+    "docs:build": "node scripts/build-docs.mjs",
     "prepare": "node ./scripts/prepare.mjs",
     "test": "npm run typecheck && vitest run --coverage",
     "typecheck": "tsc -p tsconfig.json --noEmit && npm run typecheck:src",
