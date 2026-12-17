@@ -3,7 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { SparkBot } from "../src/client.js";
-import { customIdHead, interactionKind } from "../src/utils/interactions.js";
+import {
+  InteractionRouter,
+  customIdHead,
+  interactionKind,
+  normalizeAutocompleteChoices,
+} from "../src/utils/interactions.js";
 import { optionsFromSlash, subcommandsFromSlash } from "../src/utils/slash.js";
 
 const commandsDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-malformed-"));
@@ -164,5 +169,84 @@ describe("throwing interaction getters", () => {
     expect(result).toEqual({ ok: false, reason: "malformed-message" });
     expect(logs.some((line) => line.includes("message routing failed"))).toBe(true);
     expect(logs.some((line) => line.includes("content exploded"))).toBe(true);
+  });
+
+  it("drops an unreadable choice instead of the whole autocomplete response", async () => {
+    expect(normalizeAutocompleteChoices([throwing("name")], 3)).toEqual([]);
+    expect(normalizeAutocompleteChoices([throwing("value")], 3)).toEqual([]);
+    expect(normalizeAutocompleteChoices([throwing("name_localizations")], 3)).toEqual([]);
+
+    const bot = new SparkBot({ commandsDir: commandsDir(), autoRegister: false });
+    bot.interactions.onAutocomplete({
+      command: "ban",
+      run: () => [throwing("name"), { name: "ok", value: "v" }, throwing("value")],
+    });
+    const sent: unknown[] = [];
+    const raw = {
+      type: 4,
+      commandName: "ban",
+      user: { id: "u1" },
+      options: { getFocused: () => "x", data: [] },
+      respond: async (choices: unknown[]) => {
+        sent.push(choices);
+      },
+    };
+    const { result, logs } = await capture(() => bot.handleInteraction(raw));
+    expect(result.ok).toBe(true);
+    expect(sent).toEqual([[{ name: "ok", value: "v" }]]);
+    expect(logs).toEqual([]);
+  });
+
+  it("runs a component handler when every context field is unreadable", async () => {
+    const router = new InteractionRouter();
+    let seen: Record<string, unknown> | null = null;
+    router.onComponent({
+      customId: "ticket",
+      run: (ctx) => {
+        seen = {
+          values: ctx.values,
+          fields: ctx.fields,
+          guildId: ctx.guildId,
+          channelId: ctx.channelId,
+          userId: ctx.userId,
+          memberPermissions: ctx.memberPermissions,
+        };
+      },
+    });
+    const raw = {
+      type: 3,
+      customId: "ticket",
+      get values(): never {
+        throw new Error("values exploded");
+      },
+      get fields(): never {
+        throw new Error("fields exploded");
+      },
+      get guildId(): never {
+        throw new Error("guildId exploded");
+      },
+      get channelId(): never {
+        throw new Error("channelId exploded");
+      },
+      get user(): never {
+        throw new Error("user exploded");
+      },
+      get member(): never {
+        throw new Error("member exploded");
+      },
+      get memberPermissions(): never {
+        throw new Error("memberPermissions exploded");
+      },
+    };
+    const result = await router.dispatch(raw, {});
+    expect(result).toEqual({ ok: true, value: undefined });
+    expect(seen).toEqual({
+      values: [],
+      fields: {},
+      guildId: null,
+      channelId: null,
+      userId: null,
+      memberPermissions: new Set(),
+    });
   });
 });

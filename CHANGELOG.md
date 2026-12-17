@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Autocomplete responses and component/autocomplete contexts tolerate
+  unreadable payload fields: a choice entry with a throwing getter is dropped
+  like any other invalid one instead of aborting the whole response (losing
+  every valid choice), and a `values`, `fields`, `guildId`, `channelId`,
+  `user`, `member` or `memberPermissions` getter that throws is treated as a
+  missing field instead of rejecting the handler.
 - Prefix option parsing stays total for unreadable spec entries:
   `optionsFromPrefix()`, `parsePrefixInvocation()` and
   `checkPrefixInvocation()` treat a throwing option getter as a missing field
