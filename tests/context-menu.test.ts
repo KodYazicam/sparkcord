@@ -114,7 +114,7 @@ describe("context menu validation", () => {
   it("still enforces the chat-input name pattern and description", () => {
     expect(
       messages({ name: "Bad Name", run: () => "ok" } as unknown as CommandDefinition).some((m) =>
-        m.includes("[a-z0-9_-]"),
+        m.includes("Discord name"),
       ),
     ).toBe(true);
     expect(

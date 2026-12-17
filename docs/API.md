@@ -122,8 +122,9 @@ type CommandDefinition<Ctx = CommandContext> =
   | (CommandDefinitionBase<Ctx> & { type: "user" | "message"; description?: string });
 ```
 
-The default export of a command module. For chat-input commands `name` is
-1-32 chars of `[a-z0-9_-]` and `description` is required (1-100 chars);
+The default export of a command module. For chat-input commands `name` follows
+Discord's naming rule (1-32 lowercase letters, numbers, `-`, `_` or `ʼ`) and
+`description` is required (1-100 chars);
 context menu commands may use spaces and capitals in `name`, and Discord never
 displays their `description`, so it is optional there. `type` defaults to
 `"chat"` - see [`CommandType`](#commandtype-type). `cooldown` is seconds,
