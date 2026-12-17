@@ -726,7 +726,11 @@ are coerced only within Discord's range (safe integers; ±2^53 for numbers) and
 otherwise stay strings, `boolean` accepts `1`, `true`, `yes`, `on` (and `0`,
 `false`, `no`, `off`), and everything else stays a string - an unrecognised
 boolean token is kept as written instead of silently becoming `false`, so
-[`checkPrefixInvocation`](#checkprefixinvocation) can report it. Missing
+[`checkPrefixInvocation`](#checkprefixinvocation) can report it. `user`,
+`role`, `channel` and `mentionable` options resolve a Discord mention to its id
+(`<@123>` / `<@!123>` / `<@&123>` / `<#123>` -> `"123"`), the same value Discord
+sends for that option on slash; `mentionable` accepts a user or role mention,
+and anything that is not a matching mention stays exactly as typed. Missing
 arguments are omitted. Like [`optionsFromSlash`](#optionsfromslash), every
 option name (even `__proto__`) is stored as an own property of a normal object.
 

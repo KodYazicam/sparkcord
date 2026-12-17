@@ -33,6 +33,15 @@ All notable changes to this project are documented here. The format follows
   normalises a hand-built context the same way.
   ([#236](https://github.com/KodYazicam/sparkcord/issues/236))
 
+### Changed
+
+- Prefix `user`, `role`, `channel` and `mentionable` options resolve a Discord
+  mention to its id (`<@123>` / `<@!123>` / `<@&123>` / `<#123>` -> `"123"`),
+  the same value Discord sends for that option on a slash invocation.
+  `mentionable` accepts a user or role mention; anything that is not a matching
+  mention stays exactly as typed, and string options are never rewritten.
+  ([#242](https://github.com/KodYazicam/sparkcord/issues/242))
+
 ### Fixed
 
 - Exported helpers no longer throw for hostile collections. A `Proxy` around
