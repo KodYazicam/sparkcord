@@ -10,6 +10,8 @@ export interface HelpCommand {
   kind: "slash" | "prefix" | "both";
   /** `"user"` / `"message"` for context menu commands, `"chat"` for typed ones. */
   type: CommandType;
+  /** Invoked subcommand paths under this command, e.g. `["ban", "member ban"]`. */
+  subcommands: string[];
 }
 
 export interface HelpSection {
@@ -28,6 +30,8 @@ export interface HelpOptions {
   categoryOrder?: readonly string[];
   /** List aliases next to each command. Defaults to `true`. */
   aliases?: boolean;
+  /** List subcommand paths next to each command. Defaults to `true`. */
+  subcommands?: boolean;
   /** Text returned when there are no commands. */
   emptyText?: string;
 }
@@ -80,6 +84,47 @@ function categoryOf(
   const raw = typeof command.category === "string" ? command.category.trim() : "";
   const label = raw || fallback;
   return { key: label.toLowerCase(), label };
+}
+
+/**
+ * Invoked subcommand paths under one command, e.g. `["ban", "member ban"]` for
+ * `/admin ban` and `/admin member ban`.
+ *
+ * Command modules are untyped at runtime: the options tree is read entry by
+ * entry behind a guard, so one unreadable entry is skipped instead of hiding
+ * the command from the help.
+ */
+function subcommandPaths(definition: CommandDefinition): string[] {
+  let options: unknown;
+  try {
+    options = definition.options;
+  } catch {
+    return [];
+  }
+  const paths: string[] = [];
+  try {
+    for (const option of Array.isArray(options) ? options : []) {
+      try {
+        const name = option?.name;
+        if (typeof name !== "string" || !name) continue;
+        if (option.type === "subcommand") {
+          paths.push(name);
+        } else if (option.type === "subcommandGroup") {
+          for (const child of Array.isArray(option.options) ? option.options : []) {
+            const childName = child?.name;
+            if (child?.type === "subcommand" && typeof childName === "string" && childName) {
+              paths.push(`${name} ${childName}`);
+            }
+          }
+        }
+      } catch {
+        // Unreadable entry: nothing to list for it.
+      }
+    }
+  } catch {
+    // Throwing iterator: keep the paths read so far.
+  }
+  return paths;
 }
 
 /**
@@ -138,6 +183,7 @@ export function groupCommandsByCategory(
           // A context menu command is always an interaction, never a typed command.
           kind: type === "chat" ? definition.kind ?? "both" : "slash",
           type,
+          subcommands: subcommandPaths(definition),
         });
       } catch {
         // Unreadable entry: nothing useful to render for it.
@@ -202,6 +248,7 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
   const prefixRaw = optionField<string>(opts, "prefix");
   const prefix = typeof prefixRaw === "string" && prefixRaw ? ` (prefix: \`${prefixRaw}\`)` : "";
   const showAliases = optionField<boolean>(opts, "aliases") !== false;
+  const showSubcommands = optionField<boolean>(opts, "subcommands") !== false;
   const lines = [`**${title}**${prefix}`];
 
   for (const section of sections) {
@@ -230,7 +277,15 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
         command.type !== "chat" || !showAliases || !command.aliases.length
           ? ""
           : ` (aliases: ${command.aliases.map((alias) => `\`${alias}\``).join(", ")})`;
-      lines.push(`- \`${command.name}\` - ${command.description}${menu}${mode}${aliases}`);
+      // A command that only runs through subcommands is unusable when the help
+      // hides them; the same list serves slash and prefix invocations.
+      const subcommands =
+        !showSubcommands || !command.subcommands.length
+          ? ""
+          : ` (subcommands: ${command.subcommands.map((name) => `\`${name}\``).join(", ")})`;
+      lines.push(
+        `- \`${command.name}\` - ${command.description}${menu}${mode}${aliases}${subcommands}`,
+      );
     }
   }
 
