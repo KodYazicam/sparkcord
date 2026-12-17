@@ -84,7 +84,7 @@ npm install
 npm start
 ```
 
-`init` refuses to overwrite an existing `package.json` unless you pass `--force`. Existing files are skipped, not clobbered. The generated `package.json` points its `sparkcord` dependency at this checkout with a relative `file:` path, so `npm install` works without editing it.
+`init` refuses to overwrite an existing `package.json` unless you pass `--force`. Existing files are skipped, not clobbered. Symlinked entries are kept untouched as well - `init` never writes through a link - and it refuses to target the sparkcord checkout itself. The generated `package.json` points its `sparkcord` dependency at this checkout with a relative `file:` path, so `npm install` works without editing it.
 
 What you get:
 

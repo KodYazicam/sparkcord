@@ -51,7 +51,7 @@ npm install
 npm start
 ```
 
-`init` überschreibt eine vorhandene `package.json` nur mit `--force`. Die erzeugte `package.json` verweist mit einem relativen `file:`-Pfad auf dieses Checkout, sodass `npm install` ohne manuelle Anpassung funktioniert. Der erzeugte Bot verbindet in `src/index.ts` `Client` + `createSparkBot` + `attach` + `login`; `.env` lädt `src/load-env.ts`, unter Node 22.6+ sind `dotenv` und `tsx` nicht nötig.
+`init` überschreibt eine vorhandene `package.json` nur mit `--force`. Vorhandene Dateien bleiben erhalten, durch Symlinks wird nie geschrieben, und das sparkcord-Checkout selbst wird als Ziel abgelehnt. Die erzeugte `package.json` verweist mit einem relativen `file:`-Pfad auf dieses Checkout, sodass `npm install` ohne manuelle Anpassung funktioniert. Der erzeugte Bot verbindet in `src/index.ts` `Client` + `createSparkBot` + `attach` + `login`; `.env` lädt `src/load-env.ts`, unter Node 22.6+ sind `dotenv` und `tsx` nicht nötig.
 
 Lieber pures JavaScript? [`examples/basic-bot`](./examples/basic-bot) ist ein lauffähiger Node-20+-Bot mit einem Slash- und einem Prefix-Befehl und ohne Build-Schritt.
 

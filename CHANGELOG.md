@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- `sparkcord init` no longer writes through symlinks inside the target
+  directory: a link to an outside directory (or a dangling file link) is kept
+  untouched instead of being followed, and the command refuses to target the
+  sparkcord package checkout itself, where it would have scaffolded over the
+  framework and pointed its dependency at `file:.`.
+
 ## [1.4.1] - 2026-12-17
 
 A hardening patch for the framework runtime. Module discovery is confined to
