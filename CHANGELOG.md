@@ -4,7 +4,16 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.3.0] - 2026-12-17
+
+A commands and interactions release with two hardening fixes. A command can
+declare Discord's `nsfw` flag, interaction handlers receive a select menu's
+values, a modal's fields, and the focused autocomplete option directly,
+`validate` now reports the aliases the registry rejects at load time, and the
+exported helpers stay total for malformed untyped input instead of throwing
+native `TypeError`s.
+
+Related: [#185 - fix(validate): report aliases the registry rejects](https://github.com/KodYazicam/sparkcord/pull/185), [#186 - feat(interactions): expose select values, modal fields and the focused option](https://github.com/KodYazicam/sparkcord/pull/186), [#187 - fix: keep exported helpers total for malformed untyped input](https://github.com/KodYazicam/sparkcord/pull/187), [#188 - feat(commands): support Discord's nsfw flag](https://github.com/KodYazicam/sparkcord/pull/188).
 
 ### Added
 
@@ -12,12 +21,16 @@ All notable changes to this project are documented here. The format follows
   it for chat-input commands, and `validate` rejects a non-boolean value or
   `nsfw: true` on a context menu command (Discord only accepts it for
   CHAT_INPUT).
+  ([#188](https://github.com/KodYazicam/sparkcord/pull/188), closes
+  [#183](https://github.com/KodYazicam/sparkcord/issues/183))
 - Component handlers now receive `values` (a select menu's chosen values) and
   `fields` (a modal's submitted text inputs by customId), and autocomplete
   handlers receive `focusedOption` with the focused option's name, Discord type
   number and typed value when the resolver exposes the full option object.
   Every new field tolerates mocks, older discord.js versions and malformed
   payloads.
+  ([#186](https://github.com/KodYazicam/sparkcord/pull/186), closes
+  [#184](https://github.com/KodYazicam/sparkcord/issues/184))
 
 ### Fixed
 
@@ -30,10 +43,16 @@ All notable changes to this project are documented here. The format follows
   `InteractionRouter#dispatch()` ignores a non-string `commandName`, and
   `CommandRegistry#resolve()` returns `undefined` for a non-string name.
   `SparkBot#attach()` also rejects a client without `on()` / `once()`.
+  ([#187](https://github.com/KodYazicam/sparkcord/pull/187), closes
+  [#182](https://github.com/KodYazicam/sparkcord/issues/182))
 - `validate` now reports an alias that repeats its command's own name or a
   duplicate alias (case-insensitively), matching what `CommandRegistry` already
   rejected at load time. Previously such a file passed `sparkcord validate` and
   then failed startup with `Duplicate alias`.
+  ([#185](https://github.com/KodYazicam/sparkcord/pull/185), closes
+  [#181](https://github.com/KodYazicam/sparkcord/issues/181))
+
+**Full changelog:** [v1.2.3...v1.3.0](https://github.com/KodYazicam/sparkcord/compare/v1.2.3...v1.3.0)
 
 ## [1.2.3] - 2026-12-16
 
