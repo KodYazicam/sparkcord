@@ -1,9 +1,9 @@
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { SparkBot } from "../src/client.js";
-import { interactionKind } from "../src/utils/interactions.js";
+import { customIdHead, interactionKind } from "../src/utils/interactions.js";
 import { optionsFromSlash, subcommandsFromSlash } from "../src/utils/slash.js";
 
 const commandsDir = (): string => mkdtempSync(join(tmpdir(), "sparkcord-malformed-"));
@@ -95,5 +95,74 @@ describe("throwing interaction predicates", () => {
       user: { id: "u1" },
     });
     expect(result).toEqual({ ok: false, reason: "not-slash" });
+  });
+});
+
+describe("throwing interaction getters", () => {
+  const throwing = (key: string): Record<string, unknown> =>
+    Object.defineProperty({}, key, {
+      get(): never {
+        throw new Error(`${key} exploded`);
+      },
+      enumerable: true,
+      configurable: true,
+    });
+
+  /** An object with `key` as a throwing getter and the given working fields. */
+  const throwingOn = (key: string, fields: Record<string, unknown>): Record<string, unknown> =>
+    Object.defineProperty({ ...fields }, key, {
+      get(): never {
+        throw new Error(`${key} exploded`);
+      },
+      enumerable: true,
+      configurable: true,
+    });
+
+  /** Runs `fn` with console.error captured, so expected logs stay out of the report. */
+  async function capture<T>(fn: () => Promise<T>): Promise<{ result: T; logs: string[] }> {
+    const logs: string[] = [];
+    const spy = vi.spyOn(console, "error").mockImplementation((...args: unknown[]) => {
+      logs.push(args.map((arg) => (arg instanceof Error ? arg.message : String(arg))).join(" "));
+    });
+    try {
+      return { result: await fn(), logs };
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it("classifies a payload whose property getter throws", () => {
+    expect(interactionKind(throwing("isChatInputCommand"))).toBe("unknown");
+    expect(interactionKind(throwing("type"))).toBe("unknown");
+    // A broken flavour getter must not hide a working generic predicate.
+    expect(interactionKind(throwingOn("isStringSelectMenu", { isAnySelectMenu: () => true }))).toBe(
+      "select",
+    );
+  });
+
+  it("returns null from customIdHead when the custom id getter throws", () => {
+    expect(customIdHead(throwing("customId"))).toBeNull();
+  });
+
+  it("resolves handleInteraction for a payload the router cannot read", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), autoRegister: false });
+
+    const { result, logs } = await capture(() => bot.handleInteraction(throwing("commandName")));
+
+    expect(result).toEqual({ ok: false, reason: "malformed-interaction" });
+    expect(logs.some((line) => line.includes("interaction routing failed"))).toBe(true);
+    expect(logs.some((line) => line.includes("commandName exploded"))).toBe(true);
+  });
+
+  it("resolves handleMessage for a message the router cannot read", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir(), autoRegister: false });
+
+    const { result, logs } = await capture(() =>
+      bot.handleMessage(throwingOn("content", { author: { id: "u1" } })),
+    );
+
+    expect(result).toEqual({ ok: false, reason: "malformed-message" });
+    expect(logs.some((line) => line.includes("message routing failed"))).toBe(true);
+    expect(logs.some((line) => line.includes("content exploded"))).toBe(true);
   });
 });

@@ -23,6 +23,21 @@ function predicateMatches(target: object, predicate: unknown): boolean {
   }
 }
 
+/**
+ * Reads one property without letting a malformed payload escape.
+ *
+ * Interactions arrive typed as `unknown`; a mock (or a Proxy) can expose a
+ * getter that throws, and a classifier documented to accept any payload must
+ * treat that like a missing field instead of rejecting the router.
+ */
+function readProperty(target: object, key: string): unknown {
+  try {
+    return (target as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
 export function interactionKind(raw: unknown): InteractionKind {
   // A nullish or primitive payload is simply not a known interaction; reading
   // a predicate off it used to throw before the caller could report anything.
@@ -40,15 +55,16 @@ export function interactionKind(raw: unknown): InteractionKind {
     isAutocomplete?: () => boolean;
     type?: number;
   };
-  if (predicateMatches(ix, ix.isChatInputCommand)) return "slash";
-  if (predicateMatches(ix, ix.isButton)) return "button";
+  if (predicateMatches(ix, readProperty(ix, "isChatInputCommand"))) return "slash";
+  if (predicateMatches(ix, readProperty(ix, "isButton"))) return "button";
   if (isAnySelectMenu(ix)) return "select";
-  if (predicateMatches(ix, ix.isModalSubmit)) return "modal";
-  if (predicateMatches(ix, ix.isAutocomplete)) return "autocomplete";
-  if (ix.type === 2) return "slash";
-  if (ix.type === 3) return "button";
-  if (ix.type === 4) return "autocomplete";
-  if (ix.type === 5) return "modal";
+  if (predicateMatches(ix, readProperty(ix, "isModalSubmit"))) return "modal";
+  if (predicateMatches(ix, readProperty(ix, "isAutocomplete"))) return "autocomplete";
+  const type = readProperty(ix, "type");
+  if (type === 2) return "slash";
+  if (type === 3) return "button";
+  if (type === 4) return "autocomplete";
+  if (type === 5) return "modal";
   return "unknown";
 }
 
@@ -66,19 +82,19 @@ function isAnySelectMenu(ix: {
   isChannelSelectMenu?: () => boolean;
 }): boolean {
   const predicates = [
-    ix.isStringSelectMenu,
-    ix.isUserSelectMenu,
-    ix.isRoleSelectMenu,
-    ix.isMentionableSelectMenu,
-    ix.isChannelSelectMenu,
+    readProperty(ix, "isStringSelectMenu"),
+    readProperty(ix, "isUserSelectMenu"),
+    readProperty(ix, "isRoleSelectMenu"),
+    readProperty(ix, "isMentionableSelectMenu"),
+    readProperty(ix, "isChannelSelectMenu"),
   ];
   if (predicates.some((predicate) => predicateMatches(ix, predicate))) return true;
-  return predicateMatches(ix, ix.isAnySelectMenu);
+  return predicateMatches(ix, readProperty(ix, "isAnySelectMenu"));
 }
 
 export function customIdHead(raw: unknown): string | null {
   if (raw === null || typeof raw !== "object") return null;
-  const id = (raw as { customId?: unknown }).customId;
+  const id = readProperty(raw, "customId");
   if (!id || typeof id !== "string") return null;
   const [head = ""] = id.split("_");
   if (!/^[a-zA-Z0-9-]{1,64}$/.test(head)) return null;
