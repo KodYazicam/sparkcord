@@ -12,7 +12,7 @@ const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url),
   main: string;
   types: string;
   exports: Record<string, { types?: string; import?: string } | string>;
-  publishConfig?: { access?: string; provenance?: boolean };
+  publishConfig?: { access?: string };
 };
 
 describe("package contract", () => {
@@ -21,8 +21,6 @@ describe("package contract", () => {
     // release must not be blocked by a flag that crept back in.
     expect(pkg.private).not.toBe(true);
     expect(pkg.publishConfig?.access).toBe("public");
-    // Provenance ties the published tarball to this repository and workflow.
-    expect(pkg.publishConfig?.provenance).toBe(true);
     // Tools (and consumers) resolve the manifest through the exports map.
     expect(pkg.exports["./package.json"]).toBe("./package.json");
   });

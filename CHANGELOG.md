@@ -20,9 +20,9 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - The package is ready to publish to npm: `private` is gone, `publishConfig`
-  requests public access with provenance, `./package.json` is exported, and a
-  tag-triggered Release workflow verifies that the tag matches the package
-  version, runs the suite and publishes to npm (skipping the publish with a
+  requests public access, `./package.json` is exported, and a tag-triggered
+  Release workflow verifies that the tag matches the package version, runs
+  the suite and publishes with provenance (skipping the publish with a
   warning until the `NPM_TOKEN` secret or npm trusted publishing is
   configured).
 

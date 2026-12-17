@@ -21,8 +21,7 @@
     "url": "https://github.com/KodYazicam/sparkcord/issues"
   },
   "publishConfig": {
-    "access": "public",
-    "provenance": true
+    "access": "public"
   },
   "type": "module",
   "bin": {
