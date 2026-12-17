@@ -1,6 +1,16 @@
 #!/usr/bin/env node
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, sep } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { validateCommands } from "./validate.js";
 import { invokedDirectly } from "./main.js";
@@ -47,6 +57,40 @@ function isDirectory(path: string): boolean {
   }
 }
 
+/**
+ * True when `path` itself is a symbolic link, dangling ones included.
+ *
+ * `existsSync()` follows links, so it is false for a dangling one and
+ * `cpSync()` would then create the file at the link target - outside the
+ * directory the user pointed init at.
+ */
+function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** Canonical location of an existing path, or its resolved form otherwise. */
+function canonicalLocation(path: string): string {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+}
+
+/**
+ * True when `target` is the sparkcord package itself.
+ *
+ * Initialising there would scaffold the starter into the framework checkout
+ * and point its own dependency at itself (`"sparkcord": "file:."`).
+ */
+export function isPackageTarget(target: string, packageRoot: string): boolean {
+  return canonicalLocation(target) === canonicalLocation(packageRoot);
+}
+
 /** The slice of node:path the dependency spec needs; injectable for win32 tests. */
 type PathApi = Pick<typeof import("node:path"), "relative" | "sep" | "isAbsolute">;
 
@@ -90,6 +134,10 @@ function scaffoldTemplate(sourceDir: string, targetDir: string, prefix = ""): st
     const destName = name === "gitignore" ? ".gitignore" : name;
     const source = join(sourceDir, name);
     const dest = join(targetDir, destName);
+    // A link is an existing entry: keep it and never write through it. This
+    // also covers a dangling link, which existsSync() reports as missing and
+    // cpSync() would resolve to its target outside the project.
+    if (isSymlink(dest)) continue;
     if (existsSync(dest)) {
       // --force only bypasses the package.json refusal. It must not replace
       // files the user already has: the CLI promises existing files are kept.
@@ -188,6 +236,14 @@ export function run(argv: string[] = [], cwd = process.cwd()): number {
   const force = argv.includes("--force");
   const requested = argv.find((a, i) => i >= 1 && !a.startsWith("-")) ?? ".";
   const target = isAbsolute(requested) ? requested : join(cwd, requested);
+  const here = dirname(fileURLToPath(import.meta.url));
+  const packageRoot = dirname(here);
+  // Scaffolding into the framework checkout would copy the starter over it and
+  // rewrite its own dependency to "file:.": refuse before touching anything.
+  if (isPackageTarget(target, packageRoot)) {
+    console.error(`refusing to initialise ${target}: it is the sparkcord package itself`);
+    return 1;
+  }
   // mkdirSync({ recursive: true }) throws EEXIST for a file target, which used
   // to surface as an unhandled stack trace instead of a CLI error.
   if (existsSync(target) && !isDirectory(target)) {
@@ -208,8 +264,6 @@ export function run(argv: string[] = [], cwd = process.cwd()): number {
     console.error(`refusing to overwrite existing project in ${target} (pass --force)`);
     return 1;
   }
-  const here = dirname(fileURLToPath(import.meta.url));
-  const packageRoot = dirname(here);
   const template = join(packageRoot, "templates", "basic");
   if (!existsSync(template)) {
     console.error("sparkcord template is missing from the package (templates/basic). Reinstall sparkcord.");
