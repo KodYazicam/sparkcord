@@ -4,6 +4,26 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Interaction helpers treat unreadable payload fields as missing instead of
+  throwing: `messageMemberPermissions()` accepts a nullish or hostile source
+  and falls back to member-level permissions when `permissionsFor` cannot be
+  read, `focusedFrom()` / `focusedOptionType()` return no focused option for an
+  unreadable `options`, `getFocused`, `value`, `name` or `type`, and
+  `InteractionRouter#dispatch()` reads `commandName`, `customId` and `respond`
+  through the same guard. A stateful `customId` that turns unreadable on the
+  second read is reported as `bad-custom-id`.
+  ([#228](https://github.com/KodYazicam/sparkcord/issues/228))
+- A command gated only with `botPermissions` is registered with
+  `dm_permission: false`, exactly like `permissions` and `guildOnly`: Discord
+  no longer offers it in DMs, where `checkCommandAccess()` always denies it
+  because guild permissions do not exist. `toSlashPayload()` also rejects a
+  malformed `botPermissions` value instead of registering the command as
+  DM-visible. ([#226](https://github.com/KodYazicam/sparkcord/issues/226))
+
 ## [1.6.0] - 2026-12-17
 
 A validation and permission minor. `sparkcord validate` now lints components, events, and plugins with the same loader and registry the runtime uses, a command can declare the permissions the bot itself must hold, and chat-input command names follow Discord's Unicode rule instead of an ASCII-only pattern.
@@ -32,12 +52,6 @@ Related: [#221 - feat(cli): validate components, events and plugins too](https:/
 
 ### Fixed
 
-- A command gated only with `botPermissions` is registered with
-  `dm_permission: false`, exactly like `permissions` and `guildOnly`: Discord
-  no longer offers it in DMs, where `checkCommandAccess()` always denies it
-  because guild permissions do not exist. `toSlashPayload()` also rejects a
-  malformed `botPermissions` value instead of registering the command as
-  DM-visible. ([#226](https://github.com/KodYazicam/sparkcord/issues/226))
 - Chat-input command names follow Discord's documented Unicode rule instead of
   an ASCII-only pattern: names such as `yardım`, `помощь`, `नमस्ते` or `ทดสอบ`
   now validate, reach the slash payload, and are no longer skipped at

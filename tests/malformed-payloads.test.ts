@@ -6,7 +6,9 @@ import { SparkBot } from "../src/client.js";
 import {
   InteractionRouter,
   customIdHead,
+  focusedOptionType,
   interactionKind,
+  messageMemberPermissions,
   normalizeAutocompleteChoices,
 } from "../src/utils/interactions.js";
 import { optionsFromSlash, subcommandsFromSlash } from "../src/utils/slash.js";
@@ -248,5 +250,84 @@ describe("throwing interaction getters", () => {
       userId: null,
       memberPermissions: new Set(),
     });
+  });
+
+  it("treats unreadable message permission sources as missing", () => {
+    const hostile = new Proxy(
+      {},
+      {
+        get(): never {
+          throw new Error("get exploded");
+        },
+      },
+    );
+    expect(messageMemberPermissions(undefined as never)).toEqual(new Set());
+    expect(messageMemberPermissions(null as never)).toEqual(new Set());
+    expect(messageMemberPermissions(hostile as never)).toEqual(new Set());
+    expect(messageMemberPermissions(throwing("channel") as never)).toEqual(new Set());
+    expect(messageMemberPermissions(throwing("member") as never)).toEqual(new Set());
+    expect(messageMemberPermissions(throwing("memberPermissions") as never)).toEqual(new Set());
+  });
+
+  it("falls back to member permissions when permissionsFor is unreadable", () => {
+    const channel = throwing("permissionsFor");
+    const member = { permissions: { toArray: () => ["BanMembers"] } };
+    expect(messageMemberPermissions({ channel, member } as never)).toEqual(new Set(["BanMembers"]));
+  });
+
+  it("reads the focused option through unreadable fields", () => {
+    const hostile = new Proxy(
+      {},
+      {
+        get(): never {
+          throw new Error("get exploded");
+        },
+      },
+    );
+    expect(focusedOptionType(throwing("options"))).toBeNull();
+    expect(focusedOptionType(hostile)).toBeNull();
+    expect(focusedOptionType({ options: throwing("getFocused") })).toBeNull();
+    expect(
+      focusedOptionType({ options: { getFocused: () => throwingOn("type", { value: "x" }) } }),
+    ).toBeNull();
+    // The readable full object still provides the option type.
+    expect(
+      focusedOptionType({ options: { getFocused: () => ({ name: "user", type: 6, value: "42" }) } }),
+    ).toBe(6);
+  });
+
+  it("dispatches autocomplete with an unreadable command name", async () => {
+    const router = new InteractionRouter();
+    router.onAutocomplete({ command: "ping", run: () => [] });
+    const raw = throwingOn("commandName", { type: 4, options: { getFocused: () => "x" } });
+    expect(await router.dispatch(raw, {})).toEqual({ ok: false, reason: "no-autocomplete" });
+  });
+
+  it("acknowledges autocomplete through an unreadable respond field", async () => {
+    const router = new InteractionRouter();
+    router.onAutocomplete({
+      command: "ping",
+      run: (ctx) => ctx.respond([{ name: "x", value: "y" }]),
+    });
+    const raw = throwingOn("respond", {
+      type: 4,
+      commandName: "ping",
+      options: { getFocused: () => "x", data: [] },
+    });
+    expect(await router.dispatch(raw, {})).toEqual({ ok: true, value: undefined });
+  });
+
+  it("rejects a component whose custom id turns unreadable on the second read", async () => {
+    const router = new InteractionRouter();
+    router.onComponent({ customId: "ticket", run: () => "ok" });
+    let reads = 0;
+    const raw = Object.defineProperty({ type: 3 }, "customId", {
+      get(): string {
+        reads += 1;
+        if (reads === 1) return "ticket_1";
+        throw new Error("customId exploded");
+      },
+    });
+    expect(await router.dispatch(raw, {})).toEqual({ ok: false, reason: "bad-custom-id" });
   });
 });

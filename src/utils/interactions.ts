@@ -151,10 +151,20 @@ export function messageMemberPermissions(source: {
   member?: { permissions?: { toArray?: () => string[] } } | null;
   memberPermissions?: { toArray?: () => string[] } | null;
 }): Set<string> {
-  const { channel, member } = source;
-  if (member && typeof channel?.permissionsFor === "function") {
+  // The source arrives from an untyped payload exactly like the one
+  // memberPermissionsOf() reads: every field goes through readProperty() so a
+  // throwing channel/member/memberPermissions getter is a missing field
+  // instead of a native TypeError.
+  const channel = readProperty(source as object, "channel") as
+    | { permissionsFor?: (member: unknown) => { toArray?: () => string[] } | null }
+    | undefined;
+  const member = readProperty(source as object, "member");
+  const permissionsFor = readProperty(channel as object, "permissionsFor");
+  if (member && typeof permissionsFor === "function") {
     try {
-      const names = channel.permissionsFor(member)?.toArray?.();
+      const names = (
+        permissionsFor.call(channel, member) as { toArray?: () => string[] } | null | undefined
+      )?.toArray?.();
       // A hand-built mock can return anything: keep only real permission names.
       if (Array.isArray(names)) {
         return new Set(names.filter((name): name is string => typeof name === "string"));
@@ -167,8 +177,13 @@ export function messageMemberPermissions(source: {
   // is compiled with exactOptionalPropertyTypes, so `member: undefined` is not
   // assignable to an optional property.
   const fallback: Parameters<typeof memberPermissionsOf>[0] = {};
-  if (source.memberPermissions !== undefined) fallback.memberPermissions = source.memberPermissions;
-  if (member !== undefined && member !== null) fallback.member = member;
+  const memberPermissions = readProperty(source as object, "memberPermissions");
+  if (memberPermissions !== undefined) {
+    fallback.memberPermissions = memberPermissions as { toArray?: () => string[] } | null;
+  }
+  if (member !== undefined && member !== null) {
+    fallback.member = member as { permissions?: { toArray?: () => string[] } };
+  }
   return memberPermissionsOf(fallback);
 }
 
@@ -400,7 +415,8 @@ async function respondTo(
   choices: unknown[],
   optionType?: number | null,
 ): Promise<unknown> {
-  const respond = (raw as { respond?: (value: unknown[]) => unknown } | null)?.respond;
+  // The payload is untyped: an unreadable respond getter is a missing method.
+  const respond = readProperty(raw as object, "respond");
   if (typeof respond !== "function") return undefined;
   try {
     return await respond.call(raw, normalizeAutocompleteChoices(choices, optionType));
@@ -419,14 +435,21 @@ async function respondTo(
  * value. Accept both shapes: wrapper resolvers in tests and older versions may
  * return either, and discord.js throws when no option is focused.
  */
-function focusedFrom(raw: unknown): { value: string; option: { name: string; type: number | null; value: string } | null } {  const options = (raw as { options?: { getFocused?: (getFull?: boolean) => unknown } } | null)?.options;
-  if (typeof options?.getFocused !== "function") return { value: "", option: null };
+function focusedFrom(raw: unknown): { value: string; option: { name: string; type: number | null; value: string } | null } {
+  // Every field is read through readProperty(): a hostile payload getter is a
+  // missing field, not a reason to abort the autocomplete response.
+  const options = readProperty(raw as object, "options") as
+    | { getFocused?: (getFull?: boolean) => unknown }
+    | null
+    | undefined;
+  const getFocused = readProperty(options as object, "getFocused");
+  if (typeof getFocused !== "function") return { value: "", option: null };
 
   const coerce = (value: unknown): string | undefined => {
     if (typeof value === "string") return value;
     if (typeof value === "number") return String(value);
-    if (value && typeof value === "object" && "value" in value) {
-      const nested = (value as { value?: unknown }).value;
+    if (value && typeof value === "object") {
+      const nested = readProperty(value, "value");
       if (typeof nested === "string") return nested;
       if (typeof nested === "number") return String(nested);
     }
@@ -438,13 +461,14 @@ function focusedFrom(raw: unknown): { value: string; option: { name: string; typ
     const text = coerce(value);
     if (text === undefined) return null;
     if (!value || typeof value !== "object") return { value: text, option: null };
-    const record = value as { name?: unknown; type?: unknown };
+    const name = readProperty(value, "name");
+    const type = readProperty(value, "type");
     return {
       value: text,
       option: {
-        name: typeof record.name === "string" ? record.name : "",
+        name: typeof name === "string" ? name : "",
         // Only a real Discord option type number is useful to a handler.
-        type: typeof record.type === "number" && Number.isFinite(record.type) ? record.type : null,
+        type: typeof type === "number" && Number.isFinite(type) ? type : null,
         value: text,
       },
     };
@@ -452,14 +476,15 @@ function focusedFrom(raw: unknown): { value: string; option: { name: string; typ
 
   // Prefer the full object because it carries the option name and type, then
   // fall back to the argument-less call for resolvers with only the value form.
+  // The method keeps `options` as its receiver: discord.js reads its own state.
   try {
-    const full = read(options.getFocused(true));
+    const full = read(getFocused.call(options, true));
     if (full) return full;
   } catch {
     // No focused option, or a resolver with only the value form.
   }
   try {
-    const plain = read(options.getFocused());
+    const plain = read(getFocused.call(options));
     if (plain) return plain;
   } catch {
     // No focused option.
@@ -589,7 +614,8 @@ export class InteractionRouter {
     if (kind === "autocomplete") {
       // commandName comes from an untyped payload: a non-string used to throw
       // from toLowerCase(), and only a string can name a registered handler.
-      const rawName = (raw as { commandName?: unknown }).commandName;
+      // readProperty() also treats a throwing getter as a missing name.
+      const rawName = readProperty(raw as object, "commandName");
       const commandName = typeof rawName === "string" ? rawName : "";
       const handler = this.autocomplete.get(commandName.toLowerCase());
       if (!handler) return { ok: false, reason: "no-autocomplete" };
@@ -620,7 +646,11 @@ export class InteractionRouter {
       if (!head) return { ok: false, reason: "bad-custom-id" };
       const handler = this.components.get(head);
       if (!handler) return { ok: false, reason: "no-component" };
-      const customId = String((raw as { customId: string }).customId);
+      // customIdHead() read the id once; a stateful getter can still return
+      // something else on the second read, so keep the string contract here.
+      const customIdRaw = readProperty(raw as object, "customId");
+      if (typeof customIdRaw !== "string") return { ok: false, reason: "bad-custom-id" };
+      const customId = customIdRaw;
       const args = customId.split("_").slice(1);
       const value = await handler.run({
         raw,
