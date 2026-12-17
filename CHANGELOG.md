@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format follows
 - The migration guide notes that a command's own `contexts` list replaces the
   deprecated `dm_permission` flag.
 
+### Fixed
+
+- `CommandRegistry` rejects a command whose `kind` is not `slash`, `prefix` or
+  `both`, or whose `guildOnly`, `ownerOnly` or `nsfw` flag is not a boolean,
+  instead of registering a command whose routing and access checks disagree.
+
 ## [1.4.0] - 2026-12-17
 
 A commands and packaging minor. A command can declare Discord's `contexts` and
