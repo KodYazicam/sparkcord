@@ -158,7 +158,7 @@ On Node 20, command files must be `.js` (or you must run with a TypeScript loade
 
 ## Command modules
 
-One command per file: a default export, a `command` named export, or a module namespace with `name` and `run`. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, `*.test.mts`, `*.test.cts`, the matching `*.spec.*` forms, and `*.d.ts` / `*.d.mts` / `*.d.cts`. A command named `latest.js` or `contest.js` still loads.
+One command per file: a default export, a `command` named export, or a module namespace with `name` and `run`. Nested folders are loaded. Colocated tests and declarations are skipped: `*.test.js`, `*.test.mjs`, `*.test.cjs`, `*.test.ts`, `*.test.mts`, `*.test.cts`, the matching `*.spec.*` forms, and `*.d.ts` / `*.d.mts` / `*.d.cts`. A command named `latest.js` or `contest.js` still loads. Symlinks are followed only while they stay inside the directory: a link that points elsewhere is ignored, so the loader never imports code from outside `commandsDir`.
 
 ```ts
 import type { CommandDefinition } from "sparkcord";
