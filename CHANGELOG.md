@@ -17,6 +17,15 @@ All notable changes to this project are documented here. The format follows
   an unknown value, and a DM context on a `guildOnly` or permission-gated
   command (the runtime always denies those in DMs).
 
+### Changed
+
+- The package is ready to publish to npm: `private` is gone, `publishConfig`
+  requests public access with provenance, `./package.json` is exported, and a
+  tag-triggered Release workflow verifies that the tag matches the package
+  version, runs the suite and publishes to npm (skipping the publish with a
+  warning until the `NPM_TOKEN` secret or npm trusted publishing is
+  configured).
+
 ## [1.3.0] - 2026-12-17
 
 A commands and interactions release with two hardening fixes. A command can

@@ -1,7 +1,6 @@
 {
   "name": "sparkcord",
   "version": "1.3.0",
-  "private": true,
   "description": "File-based Discord.js v14 framework. Slash, prefix, events, cooldowns, permissions.",
   "keywords": [
     "discord",
@@ -18,6 +17,13 @@
     "type": "git",
     "url": "https://github.com/KodYazicam/sparkcord.git"
   },
+  "bugs": {
+    "url": "https://github.com/KodYazicam/sparkcord/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
   "type": "module",
   "bin": {
     "sparkcord": "./dist/cli.js"
@@ -28,7 +34,8 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",

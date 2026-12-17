@@ -6,14 +6,27 @@ import { describe, expect, it } from "vitest";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
 const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+  private?: boolean;
   scripts: Record<string, string>;
   files: string[];
   main: string;
   types: string;
-  exports: Record<string, { types?: string; import?: string }>;
+  exports: Record<string, { types?: string; import?: string } | string>;
+  publishConfig?: { access?: string; provenance?: boolean };
 };
 
 describe("package contract", () => {
+  it("stays publishable to npm", () => {
+    // `private: true` makes `npm publish` refuse to run: the roadmap's npm
+    // release must not be blocked by a flag that crept back in.
+    expect(pkg.private).not.toBe(true);
+    expect(pkg.publishConfig?.access).toBe("public");
+    // Provenance ties the published tarball to this repository and workflow.
+    expect(pkg.publishConfig?.provenance).toBe(true);
+    // Tools (and consumers) resolve the manifest through the exports map.
+    expect(pkg.exports["./package.json"]).toBe("./package.json");
+  });
+
   it("declares a prepare build so git dependencies ship dist", () => {
     expect(pkg.scripts.prepare).toBe("node ./scripts/prepare.mjs");
     // A tarball installed as another project's file: dependency runs prepare
@@ -22,7 +35,8 @@ describe("package contract", () => {
     expect(pkg.files).toContain("dist");
     expect(pkg.main).toBe("./dist/index.js");
     expect(pkg.types).toBe("./dist/index.d.ts");
-    expect(pkg.exports["."]?.import).toBe("./dist/index.js");
+    const rootExport = pkg.exports["."];
+    expect(typeof rootExport === "object" ? rootExport.import : rootExport).toBe("./dist/index.js");
   });
 
   it("ships dist in the packed tarball", () => {
