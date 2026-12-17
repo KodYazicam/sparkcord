@@ -8,6 +8,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `sparkcord init` refuses to touch a `package.json` that is a symbolic link
+  instead of writing through it: an existing link rewrote the file it points
+  at, and a dangling one made the fallback write create that file outside the
+  directory the user pointed init at.
+  ([#230](https://github.com/KodYazicam/sparkcord/issues/230))
 - Interaction helpers treat unreadable payload fields as missing instead of
   throwing: `messageMemberPermissions()` accepts a nullish or hostile source
   and falls back to member-level permissions when `permissionsFor` cannot be
