@@ -1,10 +1,12 @@
 import type { CommandDefinition } from "../types.js";
-import { commandPermissionNames, permissionBits } from "./discord-permissions.js";
+import { botPermissionNames, commandPermissionNames, permissionBits } from "./discord-permissions.js";
 
 export interface PermissionContext {
   userId: string;
   inGuild: boolean;
   memberPermissions?: Set<string>;
+  /** Permission names held by the bot itself, e.g. from `interaction.appPermissions`. */
+  botPermissions?: Set<string>;
 }
 
 /**
@@ -208,6 +210,25 @@ export function checkCommandAccess(
     if (!readField(context, "inGuild")) return "This command can only be used in a server.";
     const missing = permissions.filter((p) => !hasPermission(context, p));
     if (missing.length) return `Missing permission: ${missing.join(", ")}`;
+  }
+  // The bot's own permissions are checked exactly like the member's: the same
+  // name table, the same Administrator implication, and guild only (Discord
+  // has no guild permissions in DMs). A malformed field fails closed here too.
+  let botPermissions: string[];
+  try {
+    botPermissions = botPermissionNames(command);
+  } catch {
+    return "This command has an invalid permission configuration.";
+  }
+  if (botPermissions.length) {
+    if (!readField(context, "inGuild")) return "This command can only be used in a server.";
+    const held = readField(context, "botPermissions");
+    // hasPermission() reads the set like any other untyped value; rebuild the
+    // shape without an explicit undefined for exactOptionalPropertyTypes.
+    const botContext: Pick<PermissionContext, "inGuild" | "memberPermissions"> = { inGuild: true };
+    if (held !== undefined) botContext.memberPermissions = held as Set<string>;
+    const missing = botPermissions.filter((p) => !hasPermission(botContext, p));
+    if (missing.length) return `I am missing permission: ${missing.join(", ")}`;
   }
   return null;
 }

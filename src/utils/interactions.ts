@@ -172,6 +172,61 @@ export function messageMemberPermissions(source: {
   return memberPermissionsOf(fallback);
 }
 
+/**
+ * Permissions held by the bot itself for one interaction.
+ *
+ * discord.js computes `appPermissions` from the interaction payload (the bot's
+ * permissions in the channel, overwrites included) for guild interactions and
+ * leaves it null in DMs. Same tolerance as [`memberPermissionsOf`](#memberpermissionsof):
+ * an unreadable field is an empty set.
+ */
+export function appPermissionsOf(source: {
+  appPermissions?: { toArray?: () => string[] } | null;
+}): Set<string> {
+  const field = readProperty(source as object, "appPermissions");
+  try {
+    const names = (field as { toArray?: () => string[] } | null | undefined)?.toArray?.();
+    return new Set(
+      Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [],
+    );
+  } catch {
+    // A malformed toArray() must not crash the router; fail closed instead.
+    return new Set();
+  }
+}
+
+/**
+ * Permissions held by the bot itself for one prefix message.
+ *
+ * \`guild.members.me\` is the bot's own member, and the channel-scoped set honours
+ * overwrites exactly like [`messageMemberPermissions`](#messagememberpermissions).
+ * DMs, partial messages and mocks without a guild have no guild permissions,
+ * so the set is empty.
+ */
+export function messageBotPermissions(source: {
+  guild?: { members?: { me?: unknown } | null } | null;
+  channel?: { permissionsFor?: (member: unknown) => { toArray?: () => string[] } | null };
+}): Set<string> {
+  const guild = readProperty(source as object, "guild");
+  const members = readProperty(guild as object, "members");
+  const me = readProperty(members as object, "me");
+  const channel = readProperty(source as object, "channel");
+  const permissionsFor = readProperty(channel as object, "permissionsFor");
+  if (me && typeof permissionsFor === "function") {
+    try {
+      const names = (
+        permissionsFor.call(channel, me) as { toArray?: () => string[] } | null | undefined
+      )?.toArray?.();
+      if (Array.isArray(names)) {
+        return new Set(names.filter((name): name is string => typeof name === "string"));
+      }
+    } catch {
+      // A malformed permissionsFor() must not crash the router; fail closed.
+    }
+  }
+  return new Set();
+}
+
 /** One autocomplete choice, shaped like Discord's ApplicationCommandOptionChoice. */
 export interface AutocompleteChoice {
   name: string;

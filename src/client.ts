@@ -16,9 +16,11 @@ import {
 } from "./utils/slash.js";
 import {
   InteractionRouter,
+  appPermissionsOf,
   focusedOptionType,
   interactionKind,
   memberPermissionsOf,
+  messageBotPermissions,
   messageMemberPermissions,
   normalizeAutocompleteChoices,
 } from "./utils/interactions.js";
@@ -44,6 +46,8 @@ type InvocationContext = {
   channelId?: string | null;
   inGuild: boolean;
   memberPermissions: Set<string>;
+  /** Permissions held by the bot itself; absent means none are known. */
+  botPermissions?: Set<string>;
   raw: unknown;
   args?: string[];
   kind: "slash" | "prefix";
@@ -468,6 +472,7 @@ export class SparkBot {
       channelId?: string | null;
       memberPermissions?: { toArray?: () => string[] } | null;
       member?: { permissions?: { toArray?: () => string[] } };
+      appPermissions?: { toArray?: () => string[] } | null;
       respond?: (choices: unknown[]) => unknown;
     };
     const kind = interactionKind(interaction);
@@ -487,6 +492,7 @@ export class SparkBot {
             userId: ix.user?.id ?? "",
             inGuild: Boolean(ix.guildId),
             memberPermissions: memberPermissionsOf(ix),
+            botPermissions: appPermissionsOf(ix),
           },
           this.options.owners ?? [],
         );
@@ -551,6 +557,7 @@ export class SparkBot {
         channelId: ix.channelId ?? null,
         inGuild: Boolean(ix.guildId),
         memberPermissions: memberPermissionsOf(ix),
+        botPermissions: appPermissionsOf(ix),
         raw: interaction,
         kind: "slash",
         commandType,
@@ -585,6 +592,7 @@ export class SparkBot {
       channelId: ix.channelId ?? null,
       inGuild: Boolean(ix.guildId),
       memberPermissions: memberPermissionsOf(ix),
+      botPermissions: appPermissionsOf(ix),
       raw: interaction,
       kind: "slash",
       commandType: "chat",
@@ -635,6 +643,8 @@ export class SparkBot {
       guildId?: string | null;
       channelId?: string | null;
       member?: { permissions?: { toArray?: () => string[] } };
+      guild?: { members?: { me?: unknown } | null } | null;
+      channel?: { permissionsFor?: (member: unknown) => { toArray?: () => string[] } | null };
     };
     if (msg.author?.bot) return { ok: false, reason: "bot" };
     const content = typeof msg.content === "string" ? msg.content : "";
@@ -659,6 +669,7 @@ export class SparkBot {
       // set discord.js computes from the message, which honours overwrites,
       // and fall back to member.permissions for mocks, DMs and partials.
       memberPermissions: messageMemberPermissions(msg),
+      botPermissions: messageBotPermissions(msg),
       raw: message,
       args: parsed.args,
       kind: "prefix",

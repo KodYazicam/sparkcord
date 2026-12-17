@@ -67,13 +67,15 @@ export class CommandRegistry {
     }
     // Same reasoning as aliases: a string or Set would disable the permission
     // gate or throw later in the access check, so reject it at startup with
-    // the command name attached.
-    const permissions: unknown = command.definition.permissions;
-    if (
-      permissions !== undefined &&
-      (!Array.isArray(permissions) || permissions.some((entry) => typeof entry !== "string"))
-    ) {
-      throw new Error(`Invalid permissions for ${name}: expected an array of permission names`);
+    // the command name attached. `botPermissions` is checked the same way.
+    for (const field of ["permissions", "botPermissions"] as const) {
+      const value: unknown = command.definition[field];
+      if (
+        value !== undefined &&
+        (!Array.isArray(value) || value.some((entry) => typeof entry !== "string"))
+      ) {
+        throw new Error(`Invalid ${field} for ${name}: expected an array of permission names`);
+      }
     }
     // `options` is read by both the slash payload builder and the prefix parser.
     // A non-array value (an object, a string) used to register fine and then

@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `botPermissions` on a command definition: the Discord permissions the bot
+  itself must hold, checked at runtime like `permissions` (guild only,
+  `Administrator` satisfies every entry) from `interaction.appPermissions` or
+  the channel-scoped `guild.members.me` permissions of a prefix message. A
+  missing one replies `I am missing permission: ...` instead of letting the
+  command fail inside the discord.js call. `validate` and `register()` reject
+  malformed values, and a DM context combined with it is reported.
 - `sparkcord validate` accepts `--components`, `--events` and `--plugins` to
   lint the other module kinds the bot loads. Each directory goes through the
   same loader and registry/router the runtime uses, so a handler without

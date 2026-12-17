@@ -141,6 +141,11 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
    */
   integrationTypes?: IntegrationType[];
   permissions?: string[];
+  /**
+   * Permissions the bot itself must hold to run this command, checked like
+   * `permissions` (guild only, `Administrator` satisfies every entry).
+   */
+  botPermissions?: string[];
   options?: CommandOption[];
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
