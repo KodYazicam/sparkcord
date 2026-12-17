@@ -196,8 +196,16 @@ function choiceLocalizations(value: unknown): Record<string, string> | undefined
  * and the rest truncated, so a slightly wrong list still shows the picker
  * instead of failing it silently. Both the returned array and `ctx.respond()`
  * go through this, so a handler cannot bypass it.
+ *
+ * When the focused option's Discord type is known (3 string, 4 integer,
+ * 10 number), the value must also match it: the autocomplete callback schema
+ * has a separate choice shape per option type, so a string for an INTEGER
+ * option or a fraction for an INTEGER one rejects the response as well.
  */
-export function normalizeAutocompleteChoices(value: unknown): AutocompleteChoice[] {
+export function normalizeAutocompleteChoices(
+  value: unknown,
+  optionType?: number | null,
+): AutocompleteChoice[] {
   if (!Array.isArray(value)) return [];
   const out: AutocompleteChoice[] = [];
   for (const entry of value) {
@@ -218,6 +226,14 @@ export function normalizeAutocompleteChoices(value: unknown): AutocompleteChoice
     } else {
       continue;
     }
+    // Discord types each choice after the focused option: a string choice for
+    // STRING, an int53 for INTEGER, a double for NUMBER. Drop a mismatched
+    // value instead of sending a response the API rejects as a whole.
+    if (optionType === 3 && typeof choiceValue !== "string") continue;
+    if (optionType === 4 && (typeof choiceValue !== "number" || !Number.isSafeInteger(choiceValue))) {
+      continue;
+    }
+    if (optionType === 10 && typeof choiceValue !== "number") continue;
     const choice: AutocompleteChoice = { name, value: choiceValue };
     const localized = choiceLocalizations(localizations);
     if (localized) choice.name_localizations = localized;
@@ -316,11 +332,15 @@ export type AutocompleteHandler = {
 };
 
 /** Never-throwing autocomplete acknowledgement. */
-async function respondTo(raw: unknown, choices: unknown[]): Promise<unknown> {
+async function respondTo(
+  raw: unknown,
+  choices: unknown[],
+  optionType?: number | null,
+): Promise<unknown> {
   const respond = (raw as { respond?: (value: unknown[]) => unknown } | null)?.respond;
   if (typeof respond !== "function") return undefined;
   try {
-    return await respond.call(raw, normalizeAutocompleteChoices(choices));
+    return await respond.call(raw, normalizeAutocompleteChoices(choices, optionType));
   } catch {
     // Expired or already acknowledged: nothing left to answer.
     return undefined;
@@ -336,8 +356,7 @@ async function respondTo(raw: unknown, choices: unknown[]): Promise<unknown> {
  * value. Accept both shapes: wrapper resolvers in tests and older versions may
  * return either, and discord.js throws when no option is focused.
  */
-function focusedFrom(raw: unknown): { value: string; option: { name: string; type: number | null; value: string } | null } {
-  const options = (raw as { options?: { getFocused?: (getFull?: boolean) => unknown } } | null)?.options;
+function focusedFrom(raw: unknown): { value: string; option: { name: string; type: number | null; value: string } | null } {  const options = (raw as { options?: { getFocused?: (getFull?: boolean) => unknown } } | null)?.options;
   if (typeof options?.getFocused !== "function") return { value: "", option: null };
 
   const coerce = (value: unknown): string | undefined => {
@@ -383,6 +402,14 @@ function focusedFrom(raw: unknown): { value: string; option: { name: string; typ
     // No focused option.
   }
   return { value: "", option: null };
+}
+
+/**
+ * Discord type number of the focused autocomplete option (3 string, 4 integer,
+ * 10 number), or null when the payload does not expose the full option object.
+ */
+export function focusedOptionType(raw: unknown): number | null {
+  return focusedFrom(raw).option?.type ?? null;
 }
 
 /** Selected values of a select menu submission, or [] for the other kinds. */
@@ -494,6 +521,7 @@ export class InteractionRouter {
       // slash invocation: one handler per command still needs to know which
       // branch the focused option belongs to.
       const { subcommand, subcommandGroup } = subcommandsFromSlash(raw);
+      const optionType = focused.option?.type ?? null;
       const value = await handler.run({
         raw,
         focused: focused.value,
@@ -503,8 +531,11 @@ export class InteractionRouter {
         subcommand,
         subcommandGroup,
         ...handlerContextOf(raw),
-        respond: (choices) => respondTo(raw, Array.isArray(choices) ? choices : []),
+        respond: (choices) =>
+          respondTo(raw, Array.isArray(choices) ? choices : [], optionType),
       });
+      // The value is returned untouched: routeInteraction() normalises it
+      // against focusedOptionType() before acknowledging it.
       return { ok: true, value };
     }
     if (kind === "button" || kind === "select" || kind === "modal") {

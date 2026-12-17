@@ -16,6 +16,7 @@ import {
 } from "./utils/slash.js";
 import {
   InteractionRouter,
+  focusedOptionType,
   interactionKind,
   memberPermissionsOf,
   messageMemberPermissions,
@@ -493,7 +494,9 @@ export class SparkBot {
       const acknowledgeAutocomplete = async (choices: unknown = []): Promise<void> => {
         if (kind !== "autocomplete") return;
         try {
-          await ix.respond?.(normalizeAutocompleteChoices(choices));
+          await ix.respond?.(
+            normalizeAutocompleteChoices(choices, focusedOptionType(interaction)),
+          );
         } catch {
           // Expired or already acknowledged: nothing left to answer.
         }

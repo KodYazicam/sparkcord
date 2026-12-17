@@ -170,4 +170,57 @@ describe("autocomplete return values", () => {
 
     expect(sent[0]).toHaveLength(25);
   });
+
+  /** An interaction whose focused option is exposed with a Discord type number. */
+  function focusedInteraction(respond: Respond, type: number): unknown {
+    return {
+      ...(interaction(respond) as Record<string, unknown>),
+      options: {
+        getFocused: (full?: boolean) =>
+          full ? { name: "pick", type, value: "1", focused: true } : "1",
+      },
+    };
+  }
+
+  it("drops returned choices the focused INTEGER option cannot accept", async () => {
+    const sent: unknown[][] = [];
+    const bot = makeBot(() => [
+      { name: "fraction", value: 1.5 },
+      { name: "huge", value: 2 ** 60 },
+      { name: "whole", value: 2 },
+      { name: "text", value: "2" },
+    ]);
+
+    await bot.handleInteraction(focusedInteraction((value) => sent.push(value), 4));
+
+    // Discord types INTEGER choices as an int53: only a safe whole number.
+    expect(sent).toEqual([[{ name: "whole", value: 2 }]]);
+  });
+
+  it("drops NUMBER choices that are not numbers", async () => {
+    const sent: unknown[][] = [];
+    const bot = makeBot(() => [
+      { name: "decimal", value: 1.5 },
+      { name: "text", value: "1" },
+    ]);
+
+    await bot.handleInteraction(focusedInteraction((value) => sent.push(value), 10));
+
+    expect(sent).toEqual([[{ name: "decimal", value: 1.5 }]]);
+  });
+
+  it("drops STRING choices that are not strings in ctx.respond", async () => {
+    const sent: unknown[][] = [];
+    const bot = makeBot(({ respond }) => {
+      void respond([
+        { name: "text", value: "abc" },
+        { name: "number", value: 3 },
+      ]);
+      return undefined;
+    });
+
+    await bot.handleInteraction(focusedInteraction((value) => sent.push(value), 3));
+
+    expect(sent[0]).toEqual([{ name: "text", value: "abc" }]);
+  });
 });
