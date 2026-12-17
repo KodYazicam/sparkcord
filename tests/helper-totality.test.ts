@@ -8,7 +8,13 @@ import {
   isOwner,
 } from "../src/utils/permissions.js";
 import { CooldownStore, cooldownKey } from "../src/utils/cooldown.js";
-import { optionsFromPrefix, optionsFromSlash, subcommandsFromSlash } from "../src/utils/slash.js";
+import {
+  checkPrefixInvocation,
+  optionsFromPrefix,
+  optionsFromSlash,
+  parsePrefixInvocation,
+  subcommandsFromSlash,
+} from "../src/utils/slash.js";
 import { groupCommandsByCategory, renderHelp } from "../src/utils/help.js";
 import { validateDefinition } from "../src/validate.js";
 import type { CommandOption } from "../src/types.js";
@@ -64,6 +70,63 @@ describe("slash option helpers", () => {
     const spec: CommandOption[] = [{ name: "reason", description: "why" }];
     expect(() => optionsFromPrefix(args, spec)).not.toThrow();
     expect(optionsFromPrefix(args, spec)).toEqual({ reason: "" });
+  });
+
+  it("skips an unreadable option entry in a prefix spec", () => {
+    for (const spec of [[throwing("name") as never], [hostileProxy as never]]) {
+      expect(optionsFromPrefix(["5"], spec)).toEqual({});
+      expect(parsePrefixInvocation(["5"], spec)).toEqual({
+        subcommand: null,
+        subcommandGroup: null,
+        options: {},
+      });
+      expect(checkPrefixInvocation(["5"], spec)).toEqual({
+        subcommand: null,
+        subcommandGroup: null,
+        options: {},
+        issues: [],
+      });
+    }
+  });
+
+  it("keeps mapping and checking the rest of a prefix spec after an unreadable entry", () => {
+    const positional = [throwing("name") as never, { name: "reason", description: "why" }];
+    // The unreadable entry consumes no positional word, exactly like a
+    // nameless one: the next option still receives the first argument.
+    expect(optionsFromPrefix(["a", "b"], positional)).toEqual({ reason: "a" });
+
+    const checked = [
+      throwing("type") as never,
+      { name: "count", description: "how many", type: "integer", required: true } satisfies CommandOption,
+    ];
+    expect(checkPrefixInvocation([], checked).issues).toEqual(["Missing required option: count"]);
+  });
+
+  it("reads a subcommand branch whose options field is unreadable as empty", () => {
+    const group = {
+      name: "member",
+      description: "member tools",
+      type: "subcommandGroup",
+      get options(): never {
+        throw new Error("options exploded");
+      },
+    } as unknown as CommandOption;
+    expect(parsePrefixInvocation(["member", "ban"], [group])).toEqual({
+      subcommand: null,
+      subcommandGroup: "member",
+      options: {},
+    });
+    const sub: CommandOption = {
+      name: "ban",
+      description: "ban",
+      type: "subcommand",
+      options: [{ name: "user", description: "who", type: "user", required: true }],
+    };
+    expect(parsePrefixInvocation(["ban", "42"], [throwing("options") as never, sub])).toEqual({
+      subcommand: "ban",
+      subcommandGroup: null,
+      options: { user: "42" },
+    });
   });
 });
 
