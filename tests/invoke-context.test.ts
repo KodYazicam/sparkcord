@@ -138,6 +138,27 @@ describe("invoke context normalisation", () => {
     expect(seen?.memberPermissions).toEqual(new Set());
   });
 
+  it("treats an unreadable args array as no words", async () => {
+    let seen: CommandContext | undefined;
+    const bot = botWith((ctx) => {
+      seen = ctx;
+      return "ok";
+    });
+    const args = new Proxy([], {
+      get(): never {
+        throw new Error("args exploded");
+      },
+    });
+    await bot.invoke("ctx", {
+      userId: "u1",
+      inGuild: true,
+      raw: {},
+      kind: "prefix",
+      args,
+    } as never);
+    expect(seen?.args).toBeUndefined();
+  });
+
   it("treats unreadable context fields as missing", async () => {
     let seen: CommandContext | undefined;
     const bot = botWith((ctx) => {

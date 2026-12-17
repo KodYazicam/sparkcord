@@ -47,17 +47,80 @@ function readField(target: unknown, key: string): unknown {
 }
 
 /**
+ * Visits the entries of an untyped permission iterable, stopping quietly when
+ * the collection itself is malformed.
+ *
+ * `for...of` is not used here: it calls the caller's `next()` for every entry
+ * and `return()` when the visitor stops early, and both can throw. An iterable
+ * that yields usable names and then breaks must keep the names read so far
+ * instead of escaping from a boolean helper.
+ */
+function eachPermission(permissions: unknown, visit: (name: unknown) => boolean | void): void {
+  let iterator: unknown;
+  try {
+    iterator = (permissionEntries(permissions) as {
+      [Symbol.iterator](): unknown;
+    })[Symbol.iterator]();
+  } catch {
+    return;
+  }
+  if (!iterator || typeof iterator !== "object") return;
+  let next: unknown;
+  try {
+    next = (iterator as { next?: unknown }).next;
+  } catch {
+    return;
+  }
+  if (typeof next !== "function") return;
+  for (;;) {
+    let step: unknown;
+    try {
+      step = (next as () => unknown).call(iterator);
+    } catch {
+      return;
+    }
+    if (!step || typeof step !== "object") return;
+    let done: unknown;
+    let value: unknown;
+    try {
+      done = (step as { done?: unknown }).done;
+      value = (step as { value?: unknown }).value;
+    } catch {
+      return;
+    }
+    if (done) return;
+    if (visit(value) === true) {
+      // Stopping early normally closes the iterator; keep that cleanup for
+      // generators, but a throwing return() must not undo the answer that was
+      // already read.
+      try {
+        const close = (iterator as { return?: unknown }).return;
+        if (typeof close === "function") close.call(iterator);
+      } catch {
+        // Ignored: the visitor already decided the result.
+      }
+      return;
+    }
+  }
+}
+
+/**
  * Discord's ADMINISTRATOR bit implies every other guild permission and
  * bypasses channel overwrites. discord.js reports exactly that flag for a
  * guild owner, so the check must be case-insensitive and explicit.
  */
 function administratorOf(permissions: unknown): boolean {
-  for (const name of permissionEntries(permissions)) {
+  let administrator = false;
+  eachPermission(permissions, (name) => {
     // Downstream code builds these sets by hand; a raw flag or a nullish entry
     // is a caller mistake, not a reason for a boolean helper to throw.
-    if (typeof name === "string" && name.toLowerCase() === "administrator") return true;
-  }
-  return false;
+    if (typeof name === "string" && name.toLowerCase() === "administrator") {
+      administrator = true;
+      return true;
+    }
+    return false;
+  });
+  return administrator;
 }
 
 export function isAdministrator(permissions?: Set<string>): boolean {
@@ -67,11 +130,11 @@ export function isAdministrator(permissions?: Set<string>): boolean {
 /** OR of every permission name the member holds that sparkcord can resolve. */
 function memberBits(permissions: unknown): bigint {
   let bits = 0n;
-  for (const name of permissionEntries(permissions)) {
-    if (typeof name !== "string") continue;
+  eachPermission(permissions, (name) => {
+    if (typeof name !== "string") return;
     const value = permissionBits(name);
     if (value !== undefined) bits |= value;
-  }
+  });
   return bits;
 }
 
@@ -86,10 +149,15 @@ function grants(permission: string, permissions: unknown, bits: bigint): boolean
   // Not in the table (a future flag): stay fail-closed, but match the name
   // case-insensitively like the rest of the permission API.
   const wanted = typeof permission === "string" ? permission.toLowerCase() : "";
-  for (const name of permissionEntries(permissions)) {
-    if (typeof name === "string" && name.toLowerCase() === wanted) return true;
-  }
-  return false;
+  let held = false;
+  eachPermission(permissions, (name) => {
+    if (typeof name === "string" && name.toLowerCase() === wanted) {
+      held = true;
+      return true;
+    }
+    return false;
+  });
+  return held;
 }
 
 /** True when `userId` is listed in the bot's owner ids. */

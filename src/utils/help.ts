@@ -104,41 +104,47 @@ export function groupCommandsByCategory(
     typeof fallbackRaw === "string" && fallbackRaw.trim() ? fallbackRaw.trim() : "general";
   const groups = new Map<string, { category: string; commands: HelpCommand[] }>();
 
-  for (const entry of commandIterable(commands)) {
-    // One unreadable entry (a proxy or a getter that throws) is skipped like a
-    // nullish or nameless one instead of aborting the whole help render.
-    try {
-      const definition = definitionOf(entry);
-      if (!definition || typeof definition.name !== "string" || !definition.name) continue;
-      const { key, label } = categoryOf(definition, fallback);
-      let group = groups.get(key);
-      if (!group) {
-        group = { category: label, commands: [] };
-        groups.set(key, group);
+  // A malformed iterable (its iterator throws from next()) stops the walk
+  // instead of escaping: the sections read so far are still a usable result.
+  try {
+    for (const entry of commandIterable(commands)) {
+      // One unreadable entry (a proxy or a getter that throws) is skipped like a
+      // nullish or nameless one instead of aborting the whole help render.
+      try {
+        const definition = definitionOf(entry);
+        if (!definition || typeof definition.name !== "string" || !definition.name) continue;
+        const { key, label } = categoryOf(definition, fallback);
+        let group = groups.get(key);
+        if (!group) {
+          group = { category: label, commands: [] };
+          groups.set(key, group);
+        }
+        const type: CommandType =
+          definition.type === "user" || definition.type === "message" ? definition.type : "chat";
+        group.commands.push({
+          name: definition.name,
+          description:
+            typeof definition.description === "string" && definition.description
+              ? definition.description
+              : "No description.",
+          // Aliases are prefix-only, so a context menu command can never use the
+          // ones it declares (the registry rejects them anyway): do not list them.
+          aliases:
+            type === "chat" && Array.isArray(definition.aliases)
+              ? definition.aliases.filter(
+                  (alias): alias is string => typeof alias === "string" && Boolean(alias),
+                )
+              : [],
+          // A context menu command is always an interaction, never a typed command.
+          kind: type === "chat" ? definition.kind ?? "both" : "slash",
+          type,
+        });
+      } catch {
+        // Unreadable entry: nothing useful to render for it.
       }
-      const type: CommandType =
-        definition.type === "user" || definition.type === "message" ? definition.type : "chat";
-      group.commands.push({
-        name: definition.name,
-        description:
-          typeof definition.description === "string" && definition.description
-            ? definition.description
-            : "No description.",
-        // Aliases are prefix-only, so a context menu command can never use the
-        // ones it declares (the registry rejects them anyway): do not list them.
-        aliases:
-          type === "chat" && Array.isArray(definition.aliases)
-            ? definition.aliases.filter(
-                (alias): alias is string => typeof alias === "string" && Boolean(alias),
-              )
-            : [],
-        // A context menu command is always an interaction, never a typed command.
-        kind: type === "chat" ? definition.kind ?? "both" : "slash",
-        type,
-      });
-    } catch {
-      // Unreadable entry: nothing useful to render for it.
     }
+  } catch {
+    // Throwing iterator: keep the groups read before it failed.
   }
 
   const fallbackKey = fallback.toLowerCase();
