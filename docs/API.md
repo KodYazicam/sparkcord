@@ -594,8 +594,10 @@ command definitions or registry entries, so
 directly. Sections and command names are sorted deterministically; `title`,
 `prefix`, `aliases`, `emptyText`, `categoryOrder` and `fallbackCategory`
 customise the output. Chat-input commands with `kind: "slash"` / `"prefix"` are
-tagged `(slash only)` / `(prefix only)`, and context menu commands are labelled
-`(user menu)` / `(message menu)`.
+tagged `(slash only)` / `(prefix only)`, context menu commands are labelled
+`(user menu)` / `(message menu)`, and a command with subcommands lists their
+invoked paths (`(subcommands: \`ban\`, \`member ban\`)`) unless
+`subcommands: false` is passed.
 
 ### `groupCommandsByCategory`
 
@@ -624,13 +626,16 @@ interface HelpCommand {
   aliases: string[];
   kind: "slash" | "prefix" | "both";
   type: CommandType;
+  subcommands: string[];
 }
 ```
 
 One command inside a rendered section. `type` is `"chat"` for typed commands and
 `"user"` / `"message"` for context menu commands; their `kind` is normalised to
 `"slash"` and `renderHelp()` tags them `(user menu)` / `(message menu)` instead
-of listing aliases.
+of listing aliases. `subcommands` holds the invoked subcommand paths under the
+command (`["ban", "member ban"]`), so a command that only runs through them is
+still discoverable.
 
 ### `HelpSection` **type**
 
@@ -652,11 +657,13 @@ interface HelpOptions {
   fallbackCategory?: string;
   categoryOrder?: readonly string[];
   aliases?: boolean;
+  subcommands?: boolean;
   emptyText?: string;
 }
 ```
 
-Options accepted by both help helpers.
+Options accepted by both help helpers. `aliases` and `subcommands` default to
+`true`; set either to `false` to keep the rendered lines short.
 
 ## Slash and prefix helpers
 

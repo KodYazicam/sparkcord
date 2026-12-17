@@ -61,6 +61,7 @@ describe("help category grouping", () => {
       aliases: ["b", "banhammer"],
       kind: "both",
       type: "chat",
+      subcommands: [],
     });
   });
 
@@ -202,5 +203,52 @@ describe("malformed command lists", () => {
       expect(groupCommandsByCategory(malformed as never)).toEqual([]);
       expect(renderHelp(malformed as never)).toBe("No commands loaded.");
     }
+  });
+});
+
+describe("help subcommands", () => {
+  const admin = command({
+    name: "admin",
+    options: [
+      { name: "ban", description: "ban a member", type: "subcommand" },
+      {
+        name: "member",
+        description: "member tools",
+        type: "subcommandGroup",
+        options: [{ name: "kick", description: "kick a member", type: "subcommand" }],
+      },
+    ],
+  });
+
+  it("lists the invoked subcommand paths of a command", () => {
+    const [section] = groupCommandsByCategory([admin]);
+    expect(section.commands[0]?.subcommands).toEqual(["ban", "member kick"]);
+  });
+
+  it("renders them next to the command and can hide them", () => {
+    expect(renderHelp([admin])).toContain(
+      "- `admin` - admin command (subcommands: `ban`, `member kick`)",
+    );
+    expect(renderHelp([admin], { subcommands: false })).not.toContain("subcommands:");
+  });
+
+  it("skips unreadable entries and an unreadable options tree", () => {
+    const malformed = {
+      ...command({ name: "admin" }),
+      options: [null, { name: "sub", type: "subcommand" }, { get name(): never { throw new Error("name exploded"); } }],
+    } as unknown as CommandDefinition;
+    expect(groupCommandsByCategory([malformed])[0]?.commands[0]?.subcommands).toEqual(["sub"]);
+
+    const unreadable = Object.defineProperty(command({ name: "admin" }), "options", {
+      get(): never {
+        throw new Error("options exploded");
+      },
+      enumerable: true,
+      configurable: true,
+    });
+    expect(groupCommandsByCategory([unreadable])[0]?.commands[0]).toMatchObject({
+      name: "admin",
+      subcommands: [],
+    });
   });
 });

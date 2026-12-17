@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `renderHelp()` lists a command's subcommands: `HelpCommand.subcommands` holds
+  the invoked paths (`["ban", "member ban"]` for `/admin ban` and
+  `/admin member ban`) and the rendered line appends
+  `(subcommands: \`ban\`, \`member ban\`)`. `HelpOptions.subcommands: false`
+  turns it off, like `aliases`. A command that is only usable through
+  subcommands is no longer invisible in the help, and an unreadable options
+  tree contributes no paths instead of dropping the command.
+  ([#240](https://github.com/KodYazicam/sparkcord/issues/240))
 - `CommandContext` and `ComponentContext` expose `defer(extra?: { ephemeral?: boolean })`:
   acknowledges the interaction so Discord stops its loading state, resolving
   `false` instead of throwing when there is nothing to defer (a prefix
