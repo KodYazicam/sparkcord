@@ -14,15 +14,15 @@ export type CommandType = "chat" | "user" | "message";
 export type CooldownScope = "user" | "guild" | "channel";
 
 /**
- * One of Discord's interaction contexts (the \`contexts\` command field):
- * \`guild\` is a server, \`botDm\` a DM with the app's bot user, and
- * \`privateChannel\` a group DM.
+ * One of Discord's interaction contexts (the `contexts` command field):
+ * `guild` is a server, `botDm` a DM with the app's bot user, and
+ * `privateChannel` a group DM.
  */
 export type InteractionContext = "guild" | "botDm" | "privateChannel";
 
 /**
- * One of Discord's integration types (the \`integration_types\` command field):
- * \`guildInstall\` is a normal bot added to a server, \`userInstall\` an app
+ * One of Discord's integration types (the `integration_types` command field):
+ * `guildInstall` is a normal bot added to a server, `userInstall` an app
  * installed on a user account and usable wherever that user is.
  */
 export type IntegrationType = "guildInstall" | "userInstall";

@@ -10,14 +10,14 @@ import { defaultMemberPermissions } from "./discord-permissions.js";
 /** Discord's ApplicationCommandType values for the three command flavours. */
 const COMMAND_TYPE_MAP: Record<CommandType, number> = { chat: 1, user: 2, message: 3 };
 
-/** Discord's InteractionContextType values for the \`contexts\` command field. */
+/** Discord's InteractionContextType values for the `contexts` command field. */
 const CONTEXT_TYPE_MAP: Record<InteractionContext, number> = {
   guild: 0,
   botDm: 1,
   privateChannel: 2,
 };
 
-/** Discord's ApplicationIntegrationType values for \`integration_types\`. */
+/** Discord's ApplicationIntegrationType values for `integration_types`. */
 const INTEGRATION_TYPE_MAP: Record<IntegrationType, number> = {
   guildInstall: 0,
   userInstall: 1,
@@ -148,9 +148,9 @@ function optionsPayload(
  * Numeric Discord payload for one enum-like command field, or undefined when
  * there is nothing valid to send.
  *
- * Command modules are untyped \`.js\` at runtime: unknown entries are dropped
+ * Command modules are untyped `.js` at runtime: unknown entries are dropped
  * (validate already reported them) and duplicates collapse, so a malformed
- * value can never reach \`commands.set()\` and fail the whole bulk overwrite.
+ * value can never reach `commands.set()` and fail the whole bulk overwrite.
  */
 function enumListPayload(value: unknown, map: Readonly<Record<string, number>>): number[] | undefined {
   if (!Array.isArray(value)) return undefined;
