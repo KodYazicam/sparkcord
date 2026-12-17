@@ -481,6 +481,11 @@ export class InteractionRouter {
     if (!handler || typeof handler !== "object") {
       throw new Error("Invalid component handler: expected an object with customId and run");
     }
+    // A handler without a callable run can never answer its interaction; fail
+    // at registration like a duplicate or a malformed customId does.
+    if (typeof handler.run !== "function") {
+      throw new Error("Invalid component handler: run must be a function");
+    }
     const head = customIdHead({ customId: handler.customId });
     if (!head) {
       throw new Error(`Invalid component customId: ${JSON.stringify(handler.customId)}`);
@@ -508,6 +513,11 @@ export class InteractionRouter {
     // used to fail later with `toLowerCase is not a function`.
     if (typeof handler?.command !== "string" || !handler.command) {
       throw new Error("Autocomplete command must be a non-empty string");
+    }
+    // Same reasoning as onComponent(): a handler without a callable run would
+    // register and then fail when its picker opens.
+    if (typeof handler.run !== "function") {
+      throw new Error("Invalid autocomplete handler: run must be a function");
     }
     const command = handler.command.toLowerCase();
     // Same shadowing problem as components, and command names are matched
