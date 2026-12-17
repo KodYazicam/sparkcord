@@ -1,5 +1,5 @@
 import { replyTo, subcommandsFromSlash } from "./slash.js";
-import { isDiscordLocale } from "./locales.js";
+import { isDiscordLocale, type DiscordLocale } from "./locales.js";
 
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
@@ -328,6 +328,10 @@ export interface HandlerContextBase {
   inGuild: boolean;
   /** Channel the interaction happened in, or null when the payload has none. */
   channelId: string | null;
+  /** Discord locale of the interacting user, or null when absent or unknown. */
+  locale: DiscordLocale | null;
+  /** Discord locale of the guild, or null in DMs and when absent or unknown. */
+  guildLocale: DiscordLocale | null;
   /** Permission names of the member, already including channel overwrites. */
   memberPermissions: Set<string>;
   /** Id of the member who triggered the interaction, or null when absent. */
@@ -341,6 +345,8 @@ function handlerContextOf(raw: unknown): HandlerContextBase {
       guildId: null,
       inGuild: false,
       channelId: null,
+      locale: null,
+      guildLocale: null,
       memberPermissions: new Set(),
       userId: null,
     };
@@ -354,10 +360,16 @@ function handlerContextOf(raw: unknown): HandlerContextBase {
   const guildId = typeof guildIdRaw === "string" && guildIdRaw ? guildIdRaw : null;
   const channelIdRaw = readProperty(raw, "channelId");
   const userIdRaw = readProperty(readProperty(raw, "user") as object, "id");
+  const localeRaw = readProperty(raw, "locale");
+  const guildLocaleRaw = readProperty(raw, "guildLocale");
   return {
     guildId,
     inGuild: guildId !== null,
     channelId: typeof channelIdRaw === "string" && channelIdRaw ? channelIdRaw : null,
+    // Same normalisation as the command context: only a locale this package
+    // knows reaches a handler, an unknown or malformed one is null.
+    locale: isDiscordLocale(localeRaw) ? localeRaw : null,
+    guildLocale: isDiscordLocale(guildLocaleRaw) ? guildLocaleRaw : null,
     memberPermissions: memberPermissionsOf(raw as PermissionSource),
     userId: typeof userIdRaw === "string" && userIdRaw ? userIdRaw : null,
   };

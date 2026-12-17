@@ -96,6 +96,8 @@ describe("InteractionRouter results", () => {
       guildId: null,
       inGuild: false,
       channelId: null,
+      locale: null,
+      guildLocale: null,
       memberPermissions: new Set(),
       userId: null,
       values: [],
