@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `SparkBot#invoke()` keeps its documented context contract for untyped
+  callers: a nullish, primitive or array context is rejected with a clear error
+  instead of a native `TypeError` (or running the command with no user, guild
+  or raw payload), and the handler receives normalised `userId`, `guildId`,
+  `channelId`, `kind`, `commandType`, `options`, `args`, `subcommand` and
+  permission fields instead of whatever plain JavaScript put there.
+  ([#232](https://github.com/KodYazicam/sparkcord/issues/232))
 - `sparkcord init` refuses to touch a `package.json` that is a symbolic link
   instead of writing through it: an existing link rewrote the file it points
   at, and a dangling one made the fallback write create that file outside the
