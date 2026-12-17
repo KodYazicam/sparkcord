@@ -35,7 +35,7 @@ call `load()` (or use `createSparkBot`) and then `attach(client)`. Throws when
 | `attach(client?)` | Wires `interactionCreate`, `messageCreate`, loaded events, and slash registration on `clientReady` (or the event named by `readyEvent`). Registration is skipped with a warning when there is nothing slashable, so an empty payload never wipes the command list. Returns `this`. Attaching the same client twice is a no-op. |
 | `handleInteraction(raw)` | Routes one interaction. Resolves to an [`InvokeResult`](#invokeresult-type). Autocomplete interactions are answered with an empty choice list when no handler is registered or the handler fails. A payload it cannot read resolves to `{ ok: false, reason: "malformed-interaction" }` instead of rejecting. |
 | `handleMessage(raw)` | Parses one message as a prefix command. Resolves to an [`InvokeResult`](#invokeresult-type). Permission checks use the channel-scoped member permissions discord.js exposes on the message (`channel.permissionsFor(member)`, so overwrites are honoured), falling back to `member.permissions` for mocks, DMs, and partial messages. A payload it cannot read resolves to `{ ok: false, reason: "malformed-message" }` instead of rejecting. |
-| `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. |
+| `invoke(name, ctx)` | Runs a command after the permission and cooldown checks. Used by both entry points. The context is normalised to the documented `CommandContext` shape; a nullish, primitive or array context is rejected with an error. |
 
 ```ts
 import { Client, GatewayIntentBits } from "discord.js";

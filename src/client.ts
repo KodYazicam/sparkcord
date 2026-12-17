@@ -59,6 +59,89 @@ type InvocationContext = {
 };
 
 /**
+ * Permission names of an untyped invoke context as a Set.
+ *
+ * The context is built by plain JavaScript callers as well as the two entry
+ * points. A bare string used to iterate as single characters, a Map yields
+ * pairs, and a hostile iterable can throw halfway: keep only string names from
+ * a real iterable, like the permission helpers already do.
+ */
+function permissionNameSet(value: unknown): Set<string> {
+  if (value instanceof Set) return value as Set<string>;
+  const names = new Set<string>();
+  if (!value || typeof value === "string") return names;
+  let factory: unknown;
+  try {
+    factory = (value as { [Symbol.iterator]?: unknown })[Symbol.iterator];
+  } catch {
+    return names;
+  }
+  if (typeof factory !== "function") return names;
+  try {
+    for (const name of value as Iterable<unknown>) {
+      if (typeof name === "string") names.add(name);
+    }
+  } catch {
+    // A malformed iterable keeps the names read before it failed.
+  }
+  return names;
+}
+
+/**
+ * Keeps the declared InvocationContext shape for an untyped caller.
+ *
+ * `invoke()` is public and its context reaches it from plain JavaScript, so a
+ * number where `CommandContext` declares a string used to run the command and
+ * crash inside the handler on its first `.startsWith()`. Every field is read
+ * once through a guard (a throwing getter is a missing field) and mapped to the
+ * documented empty value when it has the wrong type.
+ */
+function normalizeInvocationContext(source: object): InvocationContext {
+  const read = (key: string): unknown => {
+    try {
+      return (source as Record<string, unknown>)[key];
+    } catch {
+      return undefined;
+    }
+  };
+  const userId = read("userId");
+  const guildId = read("guildId");
+  const channelId = read("channelId");
+  const botPermissions = read("botPermissions");
+  const args = read("args");
+  const kind = read("kind");
+  const commandType = read("commandType");
+  const targetId = read("targetId");
+  const subcommand = read("subcommand");
+  const subcommandGroup = read("subcommandGroup");
+  const options = read("options");
+  const normalized: InvocationContext = {
+    userId: typeof userId === "string" ? userId : "",
+    guildId: typeof guildId === "string" ? guildId : null,
+    channelId: typeof channelId === "string" ? channelId : null,
+    inGuild: Boolean(read("inGuild")),
+    memberPermissions: permissionNameSet(read("memberPermissions")),
+    raw: read("raw"),
+    kind: kind === "prefix" ? "prefix" : "slash",
+    options:
+      options && typeof options === "object" && !Array.isArray(options)
+        ? (options as Record<string, unknown>)
+        : {},
+  };
+  if (botPermissions !== undefined) normalized.botPermissions = permissionNameSet(botPermissions);
+  if (Array.isArray(args)) {
+    normalized.args = args.filter((arg): arg is string => typeof arg === "string");
+  }
+  if (commandType === "chat" || commandType === "user" || commandType === "message") {
+    normalized.commandType = commandType;
+  }
+  if (typeof targetId === "string") normalized.targetId = targetId;
+  if (typeof subcommand === "string") normalized.subcommand = subcommand;
+  if (typeof subcommandGroup === "string") normalized.subcommandGroup = subcommandGroup;
+  return normalized;
+}
+
+/**
  * Discord application-command type of an interaction.
  *
  * discord.js exposes one predicate per flavour plus a `commandType` field;
@@ -680,16 +763,33 @@ export class SparkBot {
   }
 
   async invoke(name: string, ctx: InvocationContext): Promise<InvokeResult> {
+    // InvocationContext is untyped at the edges, like SparkOptions: plain
+    // JavaScript can pass null, a number, or hostile fields. Reject what cannot
+    // be a context with a clear error (instead of a native TypeError, or
+    // running the command with no user, guild or raw payload), then keep the
+    // declared shape for the access check, the cooldown key and the handler.
+    if (!ctx || typeof ctx !== "object" || Array.isArray(ctx)) {
+      throw new Error("invoke requires a context object");
+    }
+    const context = normalizeInvocationContext(ctx);
     // commandType is optional on this public method, and an untyped caller may
     // pass null or garbage: only the two real context menu types survive.
     const commandType: CommandType =
-      ctx.commandType === "user" || ctx.commandType === "message" ? ctx.commandType : "chat";
-    const result = await this.invokeCommand(name, ctx, commandType);
+      context.commandType === "user" || context.commandType === "message"
+        ? context.commandType
+        : "chat";
+    const result = await this.invokeCommand(name, context, commandType);
     // Observational hook: runs for every outcome (unknown, denied, cooldown,
     // success, error) and cannot change the result.
     await this.plugins.command(
       result,
-      { name, kind: ctx.kind, userId: ctx.userId, guildId: ctx.guildId ?? null, raw: ctx.raw },
+      {
+        name,
+        kind: context.kind,
+        userId: context.userId,
+        guildId: context.guildId ?? null,
+        raw: context.raw,
+      },
       this,
     );
     return result;
