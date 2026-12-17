@@ -67,6 +67,8 @@ export type {
   CommandOption,
   CommandType,
   CooldownScope,
+  IntegrationType,
+  InteractionContext,
   EventDefinition,
   SparkOptions,
   SparkClientLike,

@@ -108,6 +108,8 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
   guildOnly?: boolean;
   ownerOnly?: boolean;
   nsfw?: boolean;
+  contexts?: InteractionContext[];
+  integrationTypes?: IntegrationType[];
   permissions?: string[];
   options?: CommandOption[];
   aliases?: string[];
@@ -127,7 +129,12 @@ displays their `description`, so it is optional there. `type` defaults to
 `aliases` are prefix-only, and `permissions` are Discord permission names such
 as `"BanMembers"`. `kind` defaults to `"both"`. `nsfw: true` marks a chat-input
 command as age-restricted (Discord's `nsfw` field); context menu commands
-cannot set it.
+cannot set it. `contexts` and `integrationTypes` are sent as Discord's
+`contexts` / `integration_types` fields (see
+[`InteractionContext`](#interactioncontext-type) and
+[`IntegrationType`](#integrationtype-type)); declaring `contexts` replaces the
+derived `dm_permission`, and `validate` rejects a DM context on a `guildOnly`
+or permission-gated command because the runtime always denies it there.
 
 `nameLocalizations` / `descriptionLocalizations` map a
 [`DiscordLocale`](#discordlocale-type) to the text Discord shows for that
@@ -186,6 +193,20 @@ options or aliases, and their handler receives `ctx.commandType` and
 `ctx.targetId`. Context menu commands accept names with spaces and capitals,
 and their description is optional because Discord does not display one. Names
 are unique per type, so a chat `report` and a USER `Report` can coexist.
+
+### `InteractionContext` **type**
+
+`"guild" | "botDm" | "privateChannel"` - one of Discord's interaction contexts
+for the `contexts` command field: a server, a DM with the app's bot user, or a
+group DM. A command that declares `contexts` no longer sends the deprecated
+`dm_permission` field, so list the DM contexts explicitly to stay available
+there.
+
+### `IntegrationType` **type**
+
+`"guildInstall" | "userInstall"` - one of Discord's installation contexts for
+the `integration_types` command field: a bot installed in a server, or an app
+installed on a user account that works wherever that user is.
 
 ### `CommandOption` **type**
 
@@ -631,12 +652,15 @@ toSlashPayload(command: CommandDefinition): Record<string, unknown>
 
 The Discord application-command payload for one command. It maps option types,
 keeps `autocomplete` when set, sends a choice's `name_localizations` when set,
-sets `dm_permission: false` for `guildOnly` or a
-non-empty `permissions` list, and sets `default_member_permissions` from
-`permissions` (throwing on an unknown permission name). Context menu commands
-(`type: "user"` / `"message"`) become Discord types 2 / 3 with just a name and
-type - description, options and subcommands are omitted - while keeping the
-`dm_permission` / `default_member_permissions` rules above.
+maps `contexts` / `integrationTypes` to Discord's numeric `contexts` /
+`integration_types` when set, sets `dm_permission: false` for `guildOnly` or a
+non-empty `permissions` list (unless the command declares its own `contexts`,
+which supersede the deprecated field), and sets `default_member_permissions`
+from `permissions` (throwing on an unknown permission name). Context menu
+commands (`type: "user"` / `"message"`) become Discord types 2 / 3 with just a
+name and type - description, options and subcommands are omitted - while
+keeping the `contexts` / `dm_permission` / `default_member_permissions` rules
+above.
 
 ### `parsePrefixArgs`
 

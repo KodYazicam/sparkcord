@@ -13,6 +13,20 @@ export type CommandType = "chat" | "user" | "message";
 /** Bucket a command cooldown by member (default), whole guild, or channel. */
 export type CooldownScope = "user" | "guild" | "channel";
 
+/**
+ * One of Discord's interaction contexts (the `contexts` command field):
+ * `guild` is a server, `botDm` a DM with the app's bot user, and
+ * `privateChannel` a group DM.
+ */
+export type InteractionContext = "guild" | "botDm" | "privateChannel";
+
+/**
+ * One of Discord's integration types (the `integration_types` command field):
+ * `guildInstall` is a normal bot added to a server, `userInstall` an app
+ * installed on a user account and usable wherever that user is.
+ */
+export type IntegrationType = "guildInstall" | "userInstall";
+
 export interface CommandOption {
   name: string;
   description: string;
@@ -115,6 +129,17 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
   ownerOnly?: boolean;
   /** Marks a CHAT_INPUT command as age-restricted (Discord's `nsfw`). */
   nsfw?: boolean;
+  /**
+   * Interaction contexts Discord offers the command in (Discord's
+   * `contexts`). When set it replaces the derived `dm_permission` field, so
+   * list a DM context explicitly to keep the command available there.
+   */
+  contexts?: InteractionContext[];
+  /**
+   * Installation contexts of the app (Discord's `integration_types`):
+   * `guildInstall` by default, add `userInstall` for user-installable apps.
+   */
+  integrationTypes?: IntegrationType[];
   permissions?: string[];
   options?: CommandOption[];
   aliases?: string[];
