@@ -1,5 +1,5 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, join, extname, relative, resolve } from "node:path";
+import { isAbsolute, join, extname, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
 import type { AutocompleteHandler, ComponentHandler } from "../utils/interactions.js";
@@ -24,7 +24,11 @@ function realPath(path: string): string | null {
 /** True when `candidate` is `root` itself or lives below it, on every platform. */
 function isInside(root: string, candidate: string): boolean {
   const rel = relative(root, candidate);
-  return rel === "" || (!rel.startsWith("..") && !isAbsolute(rel));
+  if (rel === "") return true;
+  // A different Windows drive comes back absolute; ".." (or a ".." segment)
+  // means the candidate is above the root. A sibling merely *named* "..foo"
+  // is still inside, so compare whole segments instead of a prefix.
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
 }
 
 export function listModules(dir: string): string[] {
