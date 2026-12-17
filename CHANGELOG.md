@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.1] - 2026-12-17
+
+A contract and CLI-safety patch. `invoke()` keeps its documented context contract for untyped callers, `sparkcord init` refuses to write through a symlinked `package.json`, interaction helpers treat unreadable payload fields as missing, and a command gated only with `botPermissions` is registered as unavailable in DMs.
+
+Related: [#233 - fix(client): keep invoke's context contract for untyped callers](https://github.com/KodYazicam/sparkcord/pull/233), [#231 - fix(cli): refuse to write through a package.json symlink](https://github.com/KodYazicam/sparkcord/pull/231), [#229 - fix(interactions): keep helper reads total for unreadable payloads](https://github.com/KodYazicam/sparkcord/pull/229), [#227 - fix(slash): hide bot-permission-gated commands from DMs](https://github.com/KodYazicam/sparkcord/pull/227).
 
 ### Fixed
 

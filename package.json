@@ -1,6 +1,6 @@
 {
   "name": "sparkcord",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "description": "File-based Discord.js v14 framework. Slash, prefix, events, cooldowns, permissions.",
   "keywords": [
     "discord",
