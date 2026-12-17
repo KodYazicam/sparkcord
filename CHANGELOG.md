@@ -16,6 +16,11 @@ All notable changes to this project are documented here. The format follows
 - The ready handler builds the slash payload once and reuses it, so an invalid
   command file is no longer reported twice, and the skip warning now says that
   no *valid* slashable command was loaded instead of claiming none were.
+- Autocomplete choices are filtered against the focused option's Discord type
+  as well: a STRING option only keeps string values, an INTEGER option whole
+  safe integers, and a NUMBER option numbers. Discord validates each choice
+  against that type and rejects the whole response otherwise, which closed the
+  picker with no suggestions.
 
 ## [1.4.1] - 2026-12-17
 
