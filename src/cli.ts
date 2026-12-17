@@ -12,7 +12,10 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { validateCommands } from "./validate.js";
+import { loadEvents, loadInteractionHandlers, loadPlugins } from "./loaders/files.js";
+import { InteractionRouter } from "./utils/interactions.js";
+import { PluginRegistry } from "./plugins.js";
+import { validateCommands, type ValidationIssue } from "./validate.js";
 import { invokedDirectly } from "./main.js";
 import { packageVersion } from "./version.js";
 
@@ -26,6 +29,9 @@ are wired for you. Tests never need a Discord token.
 Usage:
   node dist/cli.js init [dir]     Scaffold a starter bot (Node 22.6+)
   node dist/cli.js validate [dir] Load + lint command definitions, no token needed
+      --components <dir>          Also lint component/autocomplete handler modules
+      --events <dir>              Also lint event modules
+      --plugins <dir>             Also lint plugin modules
   node dist/cli.js --help
   node dist/cli.js --version
 
@@ -37,8 +43,10 @@ The starter uses --experimental-strip-types, so it needs Node 22.6+.
 validate checks every command file the same way the bot loads them,
 then reports name/description/option/cooldown problems, duplicate command
 and option names, option ordering, choice value types, and Discord's
-25-option/25-choice/100-char limits.
-Exit code 0 means the directory is ready to run.
+25-option/25-choice/100-char limits. --components, --events and --plugins
+extend the same run to the other module kinds the bot loads, so CI can catch
+a duplicate customId or a plugin without a name before deploy.
+Exit code 0 means every checked directory is ready to run.
 
 Existing files are never overwritten. If the directory already has a
 package.json, init refuses unless you pass --force.
@@ -167,33 +175,165 @@ function pointAtPackage(packagePath: string, target: string, packageRoot: string
   writeFileSync(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
 }
 
-export async function validateDir(requested: string | undefined, cwd: string): Promise<number> {
+export interface ValidateExtras {
+  /** Directory of component/autocomplete handler modules (like `componentsDir`). */
+  components?: string;
+  /** Directory of event modules (like `eventsDir`). */
+  events?: string;
+  /** Directory of plugin modules (like `pluginsDir`). */
+  plugins?: string;
+}
+
+/** Formats a thrown value for an error line without ever throwing itself. */
+function describeError(error: unknown): string {
+  try {
+    if (error instanceof Error) return error.message || error.name || "unknown error";
+    return String(error) || "unknown error";
+  } catch {
+    return "unknown error";
+  }
+}
+
+interface ModuleValidation {
+  /** Modules that loaded; the valid and invalid ones are separated by issues. */
+  count: number;
+  issues: ValidationIssue[];
+  /** Human label for the summary line. */
+  label: string;
+}
+
+/**
+ * Loads a module directory with the runtime loader and keeps going after one
+ * bad file, exactly like validateCommands() does for commands.
+ */
+async function loadForValidation<T>(
+  dir: string,
+  load: (
+    dir: string,
+    importer: undefined,
+    onError: (file: string, error: unknown) => void,
+  ) => Promise<T[]>,
+  issues: ValidationIssue[],
+): Promise<T[]> {
+  try {
+    return await load(dir, undefined, (file, error) => {
+      issues.push({ path: file, message: describeError(error) });
+    });
+  } catch (error) {
+    issues.push({ path: dir, message: describeError(error) });
+    return [];
+  }
+}
+
+/** Same checks SparkBot.load() runs for `componentsDir`, reported per file. */
+async function validateComponents(dir: string): Promise<ModuleValidation> {
+  const issues: ValidationIssue[] = [];
+  const handlers = await loadForValidation(dir, loadInteractionHandlers, issues);
+  // Registering mirrors the runtime: it catches a handler without a run
+  // function, an invalid or multi-segment customId, and two files for the
+  // same id or command.
+  const router = new InteractionRouter();
+  for (const loaded of handlers) {
+    try {
+      if (loaded.kind === "component") router.onComponent(loaded.handler);
+      else router.onAutocomplete(loaded.handler);
+    } catch (error) {
+      issues.push({ path: loaded.path, message: describeError(error) });
+    }
+  }
+  return { count: handlers.length, issues, label: "component handler(s)" };
+}
+
+/** Same checks SparkBot.load() runs for `eventsDir`, reported per file. */
+async function validateEvents(dir: string): Promise<ModuleValidation> {
+  const issues: ValidationIssue[] = [];
+  const events = await loadForValidation(dir, loadEvents, issues);
+  return { count: events.length, issues, label: "event module(s)" };
+}
+
+/** Same checks SparkBot.load() runs for `pluginsDir`, reported per file. */
+async function validatePlugins(dir: string): Promise<ModuleValidation> {
+  const issues: ValidationIssue[] = [];
+  const plugins = await loadForValidation(dir, loadPlugins, issues);
+  const registry = new PluginRegistry();
+  for (const loaded of plugins) {
+    try {
+      registry.use(loaded.plugin);
+    } catch (error) {
+      issues.push({ path: loaded.path, message: describeError(error) });
+    }
+  }
+  return { count: plugins.length, issues, label: "plugin(s)" };
+}
+
+export async function validateDir(
+  requested: string | undefined,
+  cwd: string,
+  extras: ValidateExtras = {},
+): Promise<number> {
   const candidates = requested
     ? [isAbsolute(requested) ? requested : join(cwd, requested)]
     : [join(cwd, "src", "commands"), join(cwd, "commands")];
   const dir = candidates.find(isDirectory);
+  const hasExtras =
+    extras.components !== undefined || extras.events !== undefined || extras.plugins !== undefined;
+  let failed = false;
   if (!dir) {
     // A path that exists but is a file used to reach loadCommands(), where the
     // readdir error was swallowed: validate printed "0 command(s) OK" for e.g.
     // a single command file. Report it instead of a false success.
     const notDirectory = candidates.find((c) => existsSync(c));
-    console.error(
-      notDirectory
-        ? `not a directory: ${notDirectory}`
-        : `no commands directory found (looked at: ${candidates.join(", ")})`,
-    );
-    return 1;
+    // A caller that only asked for another module kind did not request a
+    // commands directory, so the default one simply being absent is not an
+    // error; an explicit path that does not exist still is.
+    if (requested || !hasExtras) {
+      console.error(
+        notDirectory
+          ? `not a directory: ${notDirectory}`
+          : `no commands directory found (looked at: ${candidates.join(", ")})`,
+      );
+      failed = true;
+    }
+  } else {
+    const { issues, commands } = await validateCommands(dir);
+    for (const issue of issues) {
+      console.error(`error  ${issue.path}: ${issue.message}`);
+    }
+    if (issues.length) {
+      console.error(`validate  ${commands} command(s), ${issues.length} issue(s) in ${dir}`);
+      failed = true;
+    } else {
+      console.log(`validate  ${commands} command(s) OK in ${dir}`);
+    }
   }
-  const { issues, commands } = await validateCommands(dir);
-  for (const issue of issues) {
-    console.error(`error  ${issue.path}: ${issue.message}`);
+  for (const kind of ["components", "events", "plugins"] as const) {
+    const value = extras[kind];
+    if (value === undefined) continue;
+    const target = isAbsolute(value) ? value : join(cwd, value);
+    if (!isDirectory(target)) {
+      console.error(`not a directory: ${target}`);
+      failed = true;
+      continue;
+    }
+    const result =
+      kind === "components"
+        ? await validateComponents(target)
+        : kind === "events"
+          ? await validateEvents(target)
+          : await validatePlugins(target);
+    for (const issue of result.issues) {
+      console.error(`error  ${issue.path}: ${issue.message}`);
+    }
+    if (result.issues.length) {
+      console.error(
+        `validate  ${result.count} ${result.label}, ${result.issues.length} issue(s) in ${target}`,
+      );
+      failed = true;
+    } else {
+      console.log(`validate  ${result.count} ${result.label} OK in ${target}`);
+    }
   }
-  if (issues.length) {
-    console.error(`validate  ${commands} command(s), ${issues.length} issue(s) in ${dir}`);
-    return 1;
-  }
-  console.log(`validate  ${commands} command(s) OK in ${dir}`);
-  return 0;
+  return failed ? 1 : 0;
 }
 
 export function run(argv: string[] = [], cwd = process.cwd()): number {
@@ -223,8 +363,31 @@ export function run(argv: string[] = [], cwd = process.cwd()): number {
     return 0;
   }
   if (cmd === "validate") {
-    const requested = argv.find((a, i) => i >= 1 && !a.startsWith("-"));
-    void validateDir(requested, cwd).then((code) => {
+    // The positional argument stays the commands directory; --components,
+    // --events and --plugins add the other module kinds. Parse them here so a
+    // flag value is never mistaken for the positional directory.
+    const extras: ValidateExtras = {};
+    const positional: string[] = [];
+    const rest = argv.slice(1);
+    for (let index = 0; index < rest.length; index += 1) {
+      const arg = rest[index] as string;
+      const kind =
+        arg === "--components" || arg === "--events" || arg === "--plugins"
+          ? (arg.slice(2) as keyof ValidateExtras)
+          : null;
+      if (!kind) {
+        if (!arg.startsWith("-")) positional.push(arg);
+        continue;
+      }
+      const value = rest[index + 1];
+      if (!value || value.startsWith("-")) {
+        console.error(`missing value for ${arg}`);
+        return 1;
+      }
+      extras[kind] = value;
+      index += 1;
+    }
+    void validateDir(positional[0], cwd, extras).then((code) => {
       process.exitCode = code;
     });
     return 0;

@@ -431,7 +431,7 @@ When a command declares `guildOnly: true` or a non-empty `permissions` list, the
 
 ```bash
 node dist/cli.js init [dir] [--force]
-node dist/cli.js validate [dir]
+node dist/cli.js validate [dir] [--components <dir>] [--events <dir>] [--plugins <dir>]
 node dist/cli.js --help
 node dist/cli.js --version
 ```
@@ -450,6 +450,8 @@ node dist/cli.js validate src/commands
 ```
 
 Checks: `name` is 1-32 chars of `[a-z0-9_-]` (or a 1-32 char title for context menu commands), `description` is 1-100 chars (required for chat-input commands, optional for context menus), `type` / `kind` / `cooldown` / `cooldownScope` / `guildOnly` / `ownerOnly` / `options` types, the `aliases` array (each entry a lowercase name of 1-32 chars, chat-input only, with no duplicates and none equal to the command name), option names and `type` values, choice shapes, permission names, duplicate command names and aliases (names are unique per command type), duplicate option names within one command, non-boolean `required` flags, and module import failures. It also enforces the limits Discord applies to command options: required options must come before optional ones, at most 25 options, at most 25 choices (only on `string`, `integer`, and `number`), option descriptions/choice names/choice values 1-100 characters, each choice `value` typed after its option (`string`, a whole `integer` within the safe-integer range, or a `number` within ±2^53), the `minValue` / `maxValue` / `minLength` / `maxLength` bounds (only on the matching option type, whole and non-negative where required, `minLength` / `maxLength` at most 6000, `maxLength` at least 1, `min <= max`), localization maps on commands, options and choices (known Discord locale codes, name values of 1-32 chars following Discord's lowercase name rule, description values of 1-100 chars, no description localizations on context menu commands), and the 8000-character combined budget Discord applies to one chat-input command's names, descriptions and choice values. Violating any of them would make `commands.set()` fail with `50035 Invalid Form Body` and drop every command, so `validate` reports it before the bot starts. With no `dir` argument it tries `src/commands` then `commands`. Exit `0` = ready to run, `1` = issues (each printed as `error <file>: <message>`). Works in CI: run it before deploying, after pulling, or in a pre-push hook.
+
+`--components`, `--events` and `--plugins` extend the same run to the other module kinds the bot loads: component/autocomplete handler files are registered into a router exactly like `load()` does (catching a handler without `run`, an invalid or multi-segment `customId`, and two files for the same id or command), event modules are loaded like `eventsDir`, and plugin modules are registered like `pluginsDir` (catching duplicate names and non-function hooks). Each kind prints its own summary line, any issue sets the exit code to `1`, and a requested directory that does not exist is an error. When you only ask for extra kinds, a missing default `src/commands`/`commands` directory is not an error; an explicit commands path that does not exist still is.
 
 ## Intents
 

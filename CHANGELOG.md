@@ -4,6 +4,17 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `sparkcord validate` accepts `--components`, `--events` and `--plugins` to
+  lint the other module kinds the bot loads. Each directory goes through the
+  same loader and registry/router the runtime uses, so a handler without
+  `run`, an invalid or duplicate `customId`, a malformed event module, or a
+  plugin with a duplicate name or non-function hook is reported in CI instead
+  of at startup. The positional argument (and its output) is unchanged.
+
 ## [1.5.0] - 2026-12-17
 
 A prefix and interaction-hardening minor. A mention of the bot now works as a
