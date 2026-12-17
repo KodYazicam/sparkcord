@@ -223,7 +223,7 @@ const banUser: CommandDefinition = {
 
 Slash: `ctx.options` is filled from `interaction.options.data`.
 
-Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integer and number words are coerced within Discord's range; booleans accept true/false/yes/no/on/off/1/0. `ctx.args` keeps every word after the command name; mapping options does not consume them. Quote an argument to keep spaces in it: `!say "hello world"` → `args: ["hello world"]` (single quotes work at the start of an argument, and `\"` escapes inside double quotes).
+Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integer and number words are coerced within Discord's range; booleans accept true/false/yes/no/on/off/1/0. User, role, channel and mentionable options resolve a Discord mention to its id (`!ban @user` → `options.user = "123"`, exactly what `/ban user:@user` sends; `<@&role>` and `<#channel>` work for role and channel options, mentionable accepts either), and a word that is not a matching mention stays as typed. `ctx.args` keeps every word after the command name; mapping options does not consume them. Quote an argument to keep spaces in it: `!say "hello world"` → `args: ["hello world"]` (single quotes work at the start of an argument, and `\"` escapes inside double quotes).
 
 A message that starts with a mention of the bot is routed like a prefix invocation too: `<@id> ping` (and the legacy `<@!id>` nickname form) works next to the configured prefix. Only a mention of this bot counts, and `mentionPrefix: false` turns it off.
 

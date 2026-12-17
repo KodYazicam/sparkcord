@@ -119,3 +119,33 @@ describe("prefix option mapping", () => {
     });
   });
 });
+
+describe("prefix mention resolution", () => {
+  it("maps a mention to the id Discord sends for the same slash option", () => {
+    const spec: CommandOption[] = [
+      { name: "user", description: "who", type: "user" },
+      { name: "role", description: "which", type: "role" },
+      { name: "channel", description: "where", type: "channel" },
+      { name: "target", description: "any", type: "mentionable" },
+    ];
+    expect(
+      optionsFromPrefix(["<@123>", "<@&456>", "<#789>", "<@!012>"], spec),
+    ).toEqual({ user: "123", role: "456", channel: "789", target: "012" });
+    // mentionable accepts a role mention as well.
+    expect(optionsFromPrefix(["<@&456>"], [spec[3]!])).toEqual({ target: "456" });
+  });
+
+  it("keeps anything that is not a matching mention exactly as typed", () => {
+    const user: CommandOption = { name: "user", description: "who", type: "user" };
+    const channel: CommandOption = { name: "channel", description: "where", type: "channel" };
+    expect(optionsFromPrefix(["123"], [user])).toEqual({ user: "123" });
+    expect(optionsFromPrefix(["alice"], [user])).toEqual({ user: "alice" });
+    // A role mention is not a user, and a user mention is not a channel.
+    expect(optionsFromPrefix(["<@&456>"], [user])).toEqual({ user: "<@&456>" });
+    expect(optionsFromPrefix(["<@123>"], [channel])).toEqual({ channel: "<@123>" });
+    // String options are never rewritten.
+    expect(
+      optionsFromPrefix(["<@123>"], [{ name: "text", description: "text", type: "string" }]),
+    ).toEqual({ text: "<@123>" });
+  });
+});

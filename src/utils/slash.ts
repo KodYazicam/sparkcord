@@ -451,6 +451,32 @@ function asText(value: unknown): string {
   }
 }
 
+/** Discord's mention forms, per option type. */
+const MENTION_PATTERNS = {
+  user: /^<@!?(\d+)>$/,
+  role: /^<@&(\d+)>$/,
+  channel: /^<#(\d+)>$/,
+} as const;
+
+/**
+ * Id inside a Discord mention for one option type, or null.
+ *
+ * Discord sends the bare id for USER / ROLE / CHANNEL options on a slash
+ * invocation, while a member typing a prefix command writes the mention form:
+ * resolving it keeps one handler working for both entry points. `mentionable`
+ * accepts a user or a role mention, and a word that is not a matching mention
+ * (a plain id, a name, a mention of another type) stays exactly as typed.
+ */
+function mentionId(text: string, type: unknown): string | null {
+  if (type === "mentionable") {
+    return MENTION_PATTERNS.user.exec(text)?.[1] ?? MENTION_PATTERNS.role.exec(text)?.[1] ?? null;
+  }
+  if (type === "user" || type === "role" || type === "channel") {
+    return MENTION_PATTERNS[type].exec(text)?.[1] ?? null;
+  }
+  return null;
+}
+
 export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   // Same reasoning as toSlashPayload: keep the helper total for callers that
@@ -511,7 +537,9 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
       else setOption(out, name, raw);
       continue;
     }
-    setOption(out, name, raw);
+    // A mention is the prefix spelling of the id Discord sends for a
+    // USER/ROLE/CHANNEL option on slash; anything else stays the typed word.
+    setOption(out, name, mentionId(raw, type) ?? raw);
   }
   return out;
 }
