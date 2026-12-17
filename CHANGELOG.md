@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.5.0] - 2026-12-17
+
+A prefix and interaction-hardening minor. A mention of the bot now works as a
+prefix alongside the configured one, and seven fixes make the router, the
+registry, the prefix parser, the autocomplete response and the init command
+total for unreadable or hostile input instead of failing halfway. `sparkcord
+init` also stays inside its target directory.
+
+Related: [#208 - fix(cli): keep init inside its target and refuse the package root](https://github.com/KodYazicam/sparkcord/pull/208), [#209 - fix(client): build the slash payload once per ready](https://github.com/KodYazicam/sparkcord/pull/209), [#210 - fix(autocomplete): match choice values to the focused option type](https://github.com/KodYazicam/sparkcord/pull/210), [#211 - fix: keep exported helpers total for unreadable input](https://github.com/KodYazicam/sparkcord/pull/211), [#213 - feat(prefix): accept a mention of the bot as a prefix](https://github.com/KodYazicam/sparkcord/pull/213), [#217 - fix(prefix): keep option-spec helpers total for unreadable entries](https://github.com/KodYazicam/sparkcord/pull/217), [#218 - fix(interactions): tolerate unreadable payload fields in autocomplete and component contexts](https://github.com/KodYazicam/sparkcord/pull/218), [#219 - fix(registry): reject handlers without a run function at registration](https://github.com/KodYazicam/sparkcord/pull/219).
 
 ### Added
 
@@ -12,6 +20,8 @@ All notable changes to this project are documented here. The format follows
   `<@!id>` nickname form) is routed like a prefix command, next to the
   configured prefix. Only a mention of this bot counts; `mentionPrefix: false`
   disables it.
+  ([#213](https://github.com/KodYazicam/sparkcord/pull/213), closes
+  [#212](https://github.com/KodYazicam/sparkcord/issues/212))
 
 ### Fixed
 
@@ -19,30 +29,42 @@ All notable changes to this project are documented here. The format follows
   rejects a command without a `run` function, and `InteractionRouter#onComponent()`
   / `#onAutocomplete()` reject a handler without one, instead of accepting it
   and failing only when a user invokes the command or opens the picker.
+  ([#219](https://github.com/KodYazicam/sparkcord/pull/219), closes
+  [#216](https://github.com/KodYazicam/sparkcord/issues/216))
 - Autocomplete responses and component/autocomplete contexts tolerate
   unreadable payload fields: a choice entry with a throwing getter is dropped
   like any other invalid one instead of aborting the whole response (losing
   every valid choice), and a `values`, `fields`, `guildId`, `channelId`,
   `user`, `member` or `memberPermissions` getter that throws is treated as a
   missing field instead of rejecting the handler.
+  ([#218](https://github.com/KodYazicam/sparkcord/pull/218), closes
+  [#215](https://github.com/KodYazicam/sparkcord/issues/215))
 - Prefix option parsing stays total for unreadable spec entries:
   `optionsFromPrefix()`, `parsePrefixInvocation()` and
   `checkPrefixInvocation()` treat a throwing option getter as a missing field
   and skip that entry instead of aborting the whole invocation. An unreadable
   entry still consumes no positional word, exactly like a nameless one.
+  ([#217](https://github.com/KodYazicam/sparkcord/pull/217), closes
+  [#214](https://github.com/KodYazicam/sparkcord/issues/214))
 - `sparkcord init` no longer writes through symlinks inside the target
   directory: a link to an outside directory (or a dangling file link) is kept
   untouched instead of being followed, and the command refuses to target the
   sparkcord package checkout itself, where it would have scaffolded over the
   framework and pointed its dependency at `file:.`.
+  ([#208](https://github.com/KodYazicam/sparkcord/pull/208), closes
+  [#207](https://github.com/KodYazicam/sparkcord/issues/207))
 - The ready handler builds the slash payload once and reuses it, so an invalid
   command file is no longer reported twice, and the skip warning now says that
   no *valid* slashable command was loaded instead of claiming none were.
+  ([#209](https://github.com/KodYazicam/sparkcord/pull/209), closes
+  [#206](https://github.com/KodYazicam/sparkcord/issues/206))
 - Autocomplete choices are filtered against the focused option's Discord type
   as well: a STRING option only keeps string values, an INTEGER option whole
   safe integers, and a NUMBER option numbers. Discord validates each choice
   against that type and rejects the whole response otherwise, which closed the
   picker with no suggestions.
+  ([#210](https://github.com/KodYazicam/sparkcord/pull/210), closes
+  [#205](https://github.com/KodYazicam/sparkcord/issues/205))
 - Exported helpers stay total for unreadable input: `optionsFromSlash()` and
   `subcommandsFromSlash()` treat a throwing payload getter as a missing field,
   `cooldownKey()` and `CooldownStore#remaining()` tolerate Symbol, BigInt and
@@ -50,6 +72,9 @@ All notable changes to this project are documented here. The format follows
   or permission iterable, the help helpers ignore unreadable option fields and
   command entries, and `validateDefinition()` reports an unreadable definition
   as one issue instead of throwing.
+  ([#211](https://github.com/KodYazicam/sparkcord/pull/211))
+
+**Full changelog:** [v1.4.1...v1.5.0](https://github.com/KodYazicam/sparkcord/compare/v1.4.1...v1.5.0)
 
 ## [1.4.1] - 2026-12-17
 
