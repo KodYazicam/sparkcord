@@ -112,6 +112,7 @@ interface CommandDefinitionBase<Ctx = CommandContext> {
   contexts?: InteractionContext[];
   integrationTypes?: IntegrationType[];
   permissions?: string[];
+  botPermissions?: string[];
   options?: CommandOption[];
   aliases?: string[];
   run: (ctx: Ctx) => unknown | Promise<unknown>;
@@ -129,7 +130,8 @@ context menu commands may use spaces and capitals in `name`, and Discord never
 displays their `description`, so it is optional there. `type` defaults to
 `"chat"` - see [`CommandType`](#commandtype-type). `cooldown` is seconds,
 `aliases` are prefix-only, and `permissions` are Discord permission names such
-as `"BanMembers"`. `kind` defaults to `"both"`. `nsfw: true` marks a chat-input
+as `"BanMembers"`; `botPermissions` requires the same names of the bot itself
+(see [`checkCommandAccess`](#checkcommandaccess)). `kind` defaults to `"both"`. `nsfw: true` marks a chat-input
 command as age-restricted (Discord's `nsfw` field); context menu commands
 cannot set it. `contexts` and `integrationTypes` are sent as Discord's
 `contexts` / `integration_types` fields (see
@@ -406,16 +408,18 @@ an unhandled rejection.
 ```ts
 checkCommandAccess(
   command: CommandDefinition,
-  ctx: { userId: string; inGuild: boolean; memberPermissions?: Set<string> },
+  ctx: { userId: string; inGuild: boolean; memberPermissions?: Set<string>; botPermissions?: Set<string> },
   owners?: string[],
 ): string | null
 ```
 
 Returns `null` when the member may run the command, or a human-readable denial
-message. Checks `ownerOnly`, then `guildOnly`, then `permissions`.
-`Administrator` satisfies every permission. Unknown permission names fail
-closed. It only reads the fields above, so it is safe to call from component or
-autocomplete handlers.
+message. Checks `ownerOnly`, then `guildOnly`, then `permissions`, then
+`botPermissions` (the permissions the bot itself must hold: a missing one
+returns `I am missing permission: ...`).
+`Administrator` satisfies every permission on either side. Unknown permission
+names fail closed. It only reads the fields above, so it is safe to call from
+component or autocomplete handlers.
 
 ### `isAdministrator`
 
@@ -487,6 +491,7 @@ interface PermissionContext {
   userId: string;
   inGuild: boolean;
   memberPermissions?: Set<string>;
+  botPermissions?: Set<string>;
 }
 ```
 

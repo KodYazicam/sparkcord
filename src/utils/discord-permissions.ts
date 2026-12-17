@@ -123,6 +123,22 @@ export function commandPermissionNames(command: Pick<CommandDefinition, "permiss
   return value;
 }
 
+/**
+ * The command's bot-permission names as an array.
+ *
+ * Same normalisation as commandPermissionNames(): an untyped `.js` module can
+ * carry a string, a `Set` or a bitfield here too, and treating any truthy value
+ * as a list would disable the gate silently.
+ */
+export function botPermissionNames(command: Pick<CommandDefinition, "botPermissions">): string[] {
+  const value: unknown = command.botPermissions;
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.some((name) => typeof name !== "string")) {
+    throw new TypeError("Invalid botPermissions: expected an array of permission names");
+  }
+  return value;
+}
+
 /** `default_member_permissions` for a command, or undefined when it is public. */
 export function defaultMemberPermissions(command: CommandDefinition): string | undefined {
   const names = commandPermissionNames(command);

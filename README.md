@@ -394,7 +394,8 @@ Checked in this order:
 1. `ownerOnly` vs `options.owners`
 2. `guildOnly`
 3. `permissions` (guild only; names like `BanMembers`, `ManageMessages`)
-4. cooldown (`command:userId`, or `command:guild:guildId` with `cooldownScope: "guild"`)
+4. `botPermissions` (guild only; the same names, held by the bot itself)
+5. cooldown (`command:userId`, or `command:guild:guildId` with `cooldownScope: "guild"`)
 
 `Administrator` satisfies every entry in `permissions`, matching Discord's own
 rule that the flag implies all guild permissions. discord.js reports exactly
@@ -405,6 +406,8 @@ bit, the same way `default_member_permissions` is built, so `banmembers` and
 match `ManageGuildExpressions`. `Administrator` does **not** satisfy `ownerOnly`
 and does **not** make a guild-only command usable in DMs; import
 `isAdministrator` from `sparkcord` when you need the same test in your own code.
+
+`botPermissions` guards the other side of the same check: list the Discord permissions the command needs *the bot* to hold (for example `["ManageMessages"]`) and sparkcord verifies them before running - from `interaction.appPermissions` for slash and context menu invocations, and from the channel-scoped permissions of `guild.members.me` for prefix messages, so overwrites are honoured. A missing one replies `I am missing permission: ...` (ephemeral for interactions) instead of letting the command fail inside the discord.js call with the generic error. `Administrator` on the bot satisfies every entry, and like `permissions` it is guild-only.
 
 For your own button, select, modal, and autocomplete handlers, `hasPermission`,
 `hasAnyPermission`, `hasAllPermissions`, and `isOwner` are exported and follow

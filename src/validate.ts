@@ -830,7 +830,10 @@ function validateDefinitionUnchecked(definition: CommandDefinition, path: string
           message: `contexts ${dmContexts.map(show).join(", ")} include a DM context but guildOnly is true; the command would always be denied there`,
         });
       }
-      if (dmContexts.length && Array.isArray(definition.permissions) && definition.permissions.length) {
+      const guildOnlyGate =
+        (Array.isArray(definition.permissions) && definition.permissions.length > 0) ||
+        (Array.isArray(definition.botPermissions) && definition.botPermissions.length > 0);
+      if (dmContexts.length && guildOnlyGate) {
         issues.push({
           path,
           message: `contexts ${dmContexts.map(show).join(", ")} include a DM context but permissions are guild-only; the command would always be denied there`,
@@ -864,15 +867,20 @@ function validateDefinitionUnchecked(definition: CommandDefinition, path: string
       }
     }
   }
-  if (definition.permissions !== undefined && !Array.isArray(definition.permissions)) {
-    issues.push({ path, message: "permissions must be an array of permission names" });
-  } else if (Array.isArray(definition.permissions)) {
-    for (const name of definition.permissions) {
-      if (typeof name !== "string" || !isKnownPermission(name)) {
-        issues.push({
-          path,
-          message: `unknown Discord permission ${show(name)} in permissions`,
-        });
+  // `permissions` and `botPermissions` are both guild-only gates: a DM context
+  // combined with either would show a command that can never run there.
+  for (const field of ["permissions", "botPermissions"] as const) {
+    const value: unknown = definition[field];
+    if (value !== undefined && !Array.isArray(value)) {
+      issues.push({ path, message: `${field} must be an array of permission names` });
+    } else if (Array.isArray(value)) {
+      for (const name of value) {
+        if (typeof name !== "string" || !isKnownPermission(name)) {
+          issues.push({
+            path,
+            message: `unknown Discord permission ${show(name)} in ${field}`,
+          });
+        }
       }
     }
   }
