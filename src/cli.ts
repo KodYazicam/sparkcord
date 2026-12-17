@@ -425,6 +425,14 @@ export function run(argv: string[] = [], cwd = process.cwd()): number {
     return 1;
   }
   const packagePath = join(target, "package.json");
+  // scaffoldTemplate() keeps a symlink untouched, but the manifest handling
+  // below reads and writes it: an existing link would rewrite its target, and a
+  // dangling one is "missing" to existsSync(), so writeFileSync would create
+  // the target outside the directory the user pointed init at. Refuse instead.
+  if (isSymlink(packagePath)) {
+    console.error(`refusing to initialise ${target}: package.json is a symbolic link`);
+    return 1;
+  }
   const hadPackageJson = existsSync(packagePath);
   if (hadPackageJson && !force) {
     console.error(`refusing to overwrite existing project in ${target} (pass --force)`);
