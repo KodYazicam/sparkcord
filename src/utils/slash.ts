@@ -1,8 +1,27 @@
-import type { CommandDefinition, CommandOption, CommandType } from "../types.js";
+import type {
+  CommandDefinition,
+  CommandOption,
+  CommandType,
+  IntegrationType,
+  InteractionContext,
+} from "../types.js";
 import { defaultMemberPermissions } from "./discord-permissions.js";
 
 /** Discord's ApplicationCommandType values for the three command flavours. */
 const COMMAND_TYPE_MAP: Record<CommandType, number> = { chat: 1, user: 2, message: 3 };
+
+/** Discord's InteractionContextType values for the \`contexts\` command field. */
+const CONTEXT_TYPE_MAP: Record<InteractionContext, number> = {
+  guild: 0,
+  botDm: 1,
+  privateChannel: 2,
+};
+
+/** Discord's ApplicationIntegrationType values for \`integration_types\`. */
+const INTEGRATION_TYPE_MAP: Record<IntegrationType, number> = {
+  guildInstall: 0,
+  userInstall: 1,
+};
 
 const TYPE_MAP: Record<NonNullable<CommandOption["type"]>, number> = {
   subcommand: 1,
@@ -125,6 +144,25 @@ function optionsPayload(
     .map((option) => optionPayload(option, depth, ancestors));
 }
 
+/**
+ * Numeric Discord payload for one enum-like command field, or undefined when
+ * there is nothing valid to send.
+ *
+ * Command modules are untyped \`.js\` at runtime: unknown entries are dropped
+ * (validate already reported them) and duplicates collapse, so a malformed
+ * value can never reach \`commands.set()\` and fail the whole bulk overwrite.
+ */
+function enumListPayload(value: unknown, map: Readonly<Record<string, number>>): number[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const out: number[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") continue;
+    const mapped = map[entry];
+    if (mapped !== undefined && !out.includes(mapped)) out.push(mapped);
+  }
+  return out.length ? out : undefined;
+}
+
 export function toSlashPayload(command: CommandDefinition): Record<string, unknown> {
   // Exported to plain JavaScript: a nullish entry used to throw a bare
   // "Cannot read properties of null" instead of naming the argument.
@@ -140,6 +178,12 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   const payload: Record<string, unknown> = { name: command.name };
   const localizedNames = localizationMap(command.nameLocalizations);
   if (localizedNames) payload["name_localizations"] = localizedNames;
+  // Both fields are accepted for every command type but only apply to global
+  // registration; sending them for a guild command is harmless.
+  const contexts = enumListPayload(command.contexts, CONTEXT_TYPE_MAP);
+  if (contexts) payload["contexts"] = contexts;
+  const integrationTypes = enumListPayload(command.integrationTypes, INTEGRATION_TYPE_MAP);
+  if (integrationTypes) payload["integration_types"] = integrationTypes;
   if (type === "chat") {
     // `description` became optional for context menu commands, but Discord
     // still rejects a CHAT_INPUT command without one: fail loudly here rather
@@ -163,10 +207,12 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   // guild must opt out or it stays visible in the DM picker and is only
   // rejected at runtime. A permissions gate is guild-only too: guild
   // permissions do not exist in DMs, so checkCommandAccess always denies it.
+  // `contexts` supersedes the deprecated dm_permission field: when the command
+  // declares its own contexts, send them alone instead of a contradictory pair.
   // `defaultMemberPermissions` also normalises the field, so a malformed
   // `permissions` value throws here instead of registering the command public.
   const gated = defaultMemberPermissions(command);
-  if (command.guildOnly === true || gated !== undefined) {
+  if (!contexts && (command.guildOnly === true || gated !== undefined)) {
     payload["dm_permission"] = false;
   }
   if (gated !== undefined) {

@@ -195,6 +195,8 @@ Options also accept Discord's bounds: `minValue` / `maxValue` for `integer` and 
 
 Localize what Discord displays with `nameLocalizations` / `descriptionLocalizations` on the command, on any option, and (for the picker label) on each choice: the keys are Discord locale codes (`DISCORD_LOCALES` lists all of them, e.g. `tr`, `de`, `es-ES`) and the values are 1-32 char names / 1-100 char descriptions (choice labels are 1-100 chars). They are sent as `name_localizations` / `description_localizations`; `descriptionLocalizations` is chat-input only, and prefix invocations always use the canonical command name and choice values.
 
+Where Discord offers the command is controllable too: `contexts` lists the interaction contexts (`"guild"`, `"botDm"`, `"privateChannel"`) and `integrationTypes` the installation contexts (`"guildInstall"`, `"userInstall"` for user-installable apps). They are sent as Discord's `contexts` / `integration_types` fields; declaring `contexts` replaces the derived `dm_permission`, and `validate` rejects a DM context on a `guildOnly` or permission-gated command, which the runtime always denies in DMs.
+
 `kind: "slash"` will **not** respond to `!name`. `kind: "prefix"` is not registered as a slash command.
 
 ## Context menu commands

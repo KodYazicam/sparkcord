@@ -101,6 +101,12 @@ const MAX_NUMBER = 2 ** 53;
 // stage, directory, forum, media). A channel option may restrict its picker to
 // a subset; anything else makes commands.set() reject the payload.
 const CHANNEL_TYPES = new Set([0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16]);
+// Interaction contexts Discord accepts in `contexts` and the installation
+// contexts it accepts in `integration_types`.
+const CONTEXTS = new Set(["guild", "botDm", "privateChannel"]);
+const INTEGRATION_TYPES = new Set(["guildInstall", "userInstall"]);
+// Contexts that only exist outside a guild, where guild permissions do not.
+const DM_CONTEXTS = new Set(["botDm", "privateChannel"]);
 
 /**
  * Formats a value for an issue message without ever throwing. Command modules
@@ -772,6 +778,76 @@ export function validateDefinition(definition: CommandDefinition, path: string):
       path,
       message: "nsfw is only available for chat-input commands; Discord ignores it on context menu commands",
     });
+  }
+  // `contexts` supersedes `dm_permission`. Discord rejects an empty or
+  // duplicated list, and a DM context combined with a gate the runtime only
+  // applies inside a guild would show a command that can never run there.
+  if (definition.contexts !== undefined) {
+    if (!Array.isArray(definition.contexts)) {
+      issues.push({
+        path,
+        message: 'contexts must be an array of "guild", "botDm" or "privateChannel"',
+      });
+    } else if (!definition.contexts.length) {
+      issues.push({
+        path,
+        message: "contexts must list at least one context; Discord rejects an empty array",
+      });
+    } else {
+      const seen = new Set<unknown>();
+      for (const context of definition.contexts) {
+        if (typeof context !== "string" || !CONTEXTS.has(context)) {
+          issues.push({
+            path,
+            message: `unknown context ${show(context)} (allowed: guild, botDm, privateChannel)`,
+          });
+        } else if (seen.has(context)) {
+          issues.push({ path, message: `context ${show(context)} is duplicated` });
+        }
+        seen.add(context);
+      }
+      const dmContexts = definition.contexts.filter(
+        (context) => typeof context === "string" && DM_CONTEXTS.has(context),
+      );
+      if (dmContexts.length && definition.guildOnly === true) {
+        issues.push({
+          path,
+          message: `contexts ${dmContexts.map(show).join(", ")} include a DM context but guildOnly is true; the command would always be denied there`,
+        });
+      }
+      if (dmContexts.length && Array.isArray(definition.permissions) && definition.permissions.length) {
+        issues.push({
+          path,
+          message: `contexts ${dmContexts.map(show).join(", ")} include a DM context but permissions are guild-only; the command would always be denied there`,
+        });
+      }
+    }
+  }
+  if (definition.integrationTypes !== undefined) {
+    if (!Array.isArray(definition.integrationTypes)) {
+      issues.push({
+        path,
+        message: 'integrationTypes must be an array of "guildInstall" or "userInstall"',
+      });
+    } else if (!definition.integrationTypes.length) {
+      issues.push({
+        path,
+        message: "integrationTypes must list at least one type; Discord rejects an empty array",
+      });
+    } else {
+      const seen = new Set<unknown>();
+      for (const integrationType of definition.integrationTypes) {
+        if (typeof integrationType !== "string" || !INTEGRATION_TYPES.has(integrationType)) {
+          issues.push({
+            path,
+            message: `unknown integration type ${show(integrationType)} (allowed: guildInstall, userInstall)`,
+          });
+        } else if (seen.has(integrationType)) {
+          issues.push({ path, message: `integration type ${show(integrationType)} is duplicated` });
+        }
+        seen.add(integrationType);
+      }
+    }
   }
   if (definition.permissions !== undefined && !Array.isArray(definition.permissions)) {
     issues.push({ path, message: "permissions must be an array of permission names" });

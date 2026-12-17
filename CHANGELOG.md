@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `CommandDefinition` supports Discord's `contexts` and `integration_types`
+  fields: `contexts` lists the interaction contexts (`guild`, `botDm`,
+  `privateChannel`) and `integrationTypes` the installation contexts
+  (`guildInstall`, `userInstall`). `toSlashPayload()` sends them as Discord's
+  numeric arrays and stops sending the deprecated `dm_permission` when
+  `contexts` is declared, and `validate` rejects an empty or duplicated list,
+  an unknown value, and a DM context on a `guildOnly` or permission-gated
+  command (the runtime always denies those in DMs).
+
 ## [1.3.0] - 2026-12-17
 
 A commands and interactions release with two hardening fixes. A command can
