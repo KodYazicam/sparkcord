@@ -19,9 +19,29 @@ export interface PermissionContext {
 function permissionEntries(permissions: unknown): Iterable<unknown> {
   if (!permissions || typeof permissions === "string") return [];
   const iterable = permissions as { [Symbol.iterator]?: unknown };
-  return typeof iterable[Symbol.iterator] === "function"
-    ? (permissions as Iterable<unknown>)
-    : [];
+  // An object with a throwing Symbol.iterator getter must fail closed like a
+  // non-iterable one, not escape from a boolean helper.
+  let factory: unknown;
+  try {
+    factory = iterable[Symbol.iterator];
+  } catch {
+    return [];
+  }
+  return typeof factory === "function" ? (permissions as Iterable<unknown>) : [];
+}
+
+/**
+ * Reads one property of an untyped context, treating a throwing getter as a
+ * missing field. Permission helpers are exported to plain JavaScript and are
+ * called with interaction-shaped objects, which a mock can make unreadable.
+ */
+function readField(target: unknown, key: string): unknown {
+  if (target === null || typeof target !== "object") return undefined;
+  try {
+    return (target as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -29,7 +49,7 @@ function permissionEntries(permissions: unknown): Iterable<unknown> {
  * bypasses channel overwrites. discord.js reports exactly that flag for a
  * guild owner, so the check must be case-insensitive and explicit.
  */
-export function isAdministrator(permissions?: Set<string>): boolean {
+function administratorOf(permissions: unknown): boolean {
   for (const name of permissionEntries(permissions)) {
     // Downstream code builds these sets by hand; a raw flag or a nullish entry
     // is a caller mistake, not a reason for a boolean helper to throw.
@@ -38,8 +58,12 @@ export function isAdministrator(permissions?: Set<string>): boolean {
   return false;
 }
 
+export function isAdministrator(permissions?: Set<string>): boolean {
+  return administratorOf(permissions);
+}
+
 /** OR of every permission name the member holds that sparkcord can resolve. */
-function memberBits(permissions?: Set<string>): bigint {
+function memberBits(permissions: unknown): bigint {
   let bits = 0n;
   for (const name of permissionEntries(permissions)) {
     if (typeof name !== "string") continue;
@@ -54,7 +78,7 @@ function memberBits(permissions?: Set<string>): bigint {
  * same case-insensitive, alias-aware table so a name that validated and
  * registered cannot deny the member who actually holds that bit.
  */
-function grants(permission: string, permissions: Set<string> | undefined, bits: bigint): boolean {
+function grants(permission: string, permissions: unknown, bits: bigint): boolean {
   const value = permissionBits(permission);
   if (value !== undefined) return (bits & value) !== 0n;
   // Not in the table (a future flag): stay fail-closed, but match the name
@@ -72,7 +96,12 @@ export function isOwner(userId: string, owners: string[] = []): boolean {
   // includes(), so "4" would count as an owner when owners is "42". Only a
   // real list can grant owner access.
   if (!Array.isArray(owners)) return false;
-  return owners.includes(userId);
+  try {
+    return owners.includes(userId);
+  } catch {
+    // A malformed array-like (a proxy with a throwing includes) grants nothing.
+    return false;
+  }
 }
 
 /**
@@ -85,12 +114,13 @@ export function hasPermission(
   permission: string,
 ): boolean {
   // These helpers are exported to plain JavaScript and downstream code can
-  // hand them null or a primitive: fail closed instead of reading inGuild off
-  // it and throwing out of a boolean check.
+  // hand them null, a primitive, or an object with a throwing getter: fail
+  // closed instead of throwing out of a boolean check.
   if (!ctx || typeof ctx !== "object") return false;
-  if (!ctx.inGuild) return false;
-  if (isAdministrator(ctx.memberPermissions)) return true;
-  return grants(permission, ctx.memberPermissions, memberBits(ctx.memberPermissions));
+  if (!readField(ctx, "inGuild")) return false;
+  const permissions = readField(ctx, "memberPermissions");
+  if (administratorOf(permissions)) return true;
+  return grants(permission, permissions, memberBits(permissions));
 }
 
 /**
@@ -101,7 +131,12 @@ export function hasPermission(
  */
 function permissionNames(permissions: readonly string[]): string[] | null {
   if (!Array.isArray(permissions)) return null;
-  return permissions.filter((permission): permission is string => typeof permission === "string");
+  try {
+    return permissions.filter((permission): permission is string => typeof permission === "string");
+  } catch {
+    // A proxy array with a throwing getter is as malformed as a non-array.
+    return null;
+  }
 }
 
 /**
@@ -154,10 +189,10 @@ export function checkCommandAccess(
     ctx && typeof ctx === "object"
       ? ctx
       : { userId: "", inGuild: false, memberPermissions: new Set<string>() };
-  if (command.ownerOnly && !isOwner(context.userId, owners)) {
+  if (readField(command, "ownerOnly") && !isOwner(readField(context, "userId") as string, owners)) {
     return "This command is owner-only.";
   }
-  if (command.guildOnly && !context.inGuild) {
+  if (readField(command, "guildOnly") && !readField(context, "inGuild")) {
     return "This command can only be used in a server.";
   }
   // Fail closed on a malformed field: an untyped .js command with
@@ -170,7 +205,7 @@ export function checkCommandAccess(
     return "This command has an invalid permission configuration.";
   }
   if (permissions.length) {
-    if (!context.inGuild) return "This command can only be used in a server.";
+    if (!readField(context, "inGuild")) return "This command can only be used in a server.";
     const missing = permissions.filter((p) => !hasPermission(context, p));
     if (missing.length) return `Missing permission: ${missing.join(", ")}`;
   }

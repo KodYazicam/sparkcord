@@ -43,6 +43,21 @@ function definitionOf(entry: HelpInput): CommandDefinition {
 }
 
 /**
+ * Reads one HelpOptions field, treating a throwing getter as absent.
+ *
+ * HelpOptions arrives from untyped JavaScript callers, exactly like the
+ * values these helpers already normalise (a string categoryOrder, a numeric
+ * fallbackCategory, a null options object).
+ */
+function optionField<T>(opts: HelpOptions, key: keyof HelpOptions): T | undefined {
+  try {
+    return opts[key] as T | undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * HelpInputs arrive as an Iterable in the types, but these helpers are also
  * called from plain JavaScript: a number or null used to throw
  * "commands is not iterable". An object with a broken Symbol.iterator getter
@@ -84,43 +99,51 @@ export function groupCommandsByCategory(
   // throw before the first command was rendered. Normalise instead, keeping the
   // documented behaviour for every well-typed value.
   const opts: HelpOptions = options && typeof options === "object" ? options : {};
+  const fallbackRaw = optionField<string>(opts, "fallbackCategory");
   const fallback =
-    typeof opts.fallbackCategory === "string" && opts.fallbackCategory.trim()
-      ? opts.fallbackCategory.trim()
-      : "general";
+    typeof fallbackRaw === "string" && fallbackRaw.trim() ? fallbackRaw.trim() : "general";
   const groups = new Map<string, { category: string; commands: HelpCommand[] }>();
 
   for (const entry of commandIterable(commands)) {
-    const definition = definitionOf(entry);
-    if (!definition || typeof definition.name !== "string" || !definition.name) continue;
-    const { key, label } = categoryOf(definition, fallback);
-    let group = groups.get(key);
-    if (!group) {
-      group = { category: label, commands: [] };
-      groups.set(key, group);
+    // One unreadable entry (a proxy or a getter that throws) is skipped like a
+    // nullish or nameless one instead of aborting the whole help render.
+    try {
+      const definition = definitionOf(entry);
+      if (!definition || typeof definition.name !== "string" || !definition.name) continue;
+      const { key, label } = categoryOf(definition, fallback);
+      let group = groups.get(key);
+      if (!group) {
+        group = { category: label, commands: [] };
+        groups.set(key, group);
+      }
+      const type: CommandType =
+        definition.type === "user" || definition.type === "message" ? definition.type : "chat";
+      group.commands.push({
+        name: definition.name,
+        description:
+          typeof definition.description === "string" && definition.description
+            ? definition.description
+            : "No description.",
+        // Aliases are prefix-only, so a context menu command can never use the
+        // ones it declares (the registry rejects them anyway): do not list them.
+        aliases:
+          type === "chat" && Array.isArray(definition.aliases)
+            ? definition.aliases.filter(
+                (alias): alias is string => typeof alias === "string" && Boolean(alias),
+              )
+            : [],
+        // A context menu command is always an interaction, never a typed command.
+        kind: type === "chat" ? definition.kind ?? "both" : "slash",
+        type,
+      });
+    } catch {
+      // Unreadable entry: nothing useful to render for it.
     }
-    const type: CommandType =
-      definition.type === "user" || definition.type === "message" ? definition.type : "chat";
-    group.commands.push({
-      name: definition.name,
-      description:
-        typeof definition.description === "string" && definition.description
-          ? definition.description
-          : "No description.",
-      // Aliases are prefix-only, so a context menu command can never use the
-      // ones it declares (the registry rejects them anyway): do not list them.
-      aliases:
-        type === "chat" && Array.isArray(definition.aliases)
-          ? definition.aliases.filter((alias): alias is string => typeof alias === "string" && Boolean(alias))
-          : [],
-      // A context menu command is always an interaction, never a typed command.
-      kind: type === "chat" ? definition.kind ?? "both" : "slash",
-      type,
-    });
   }
 
   const fallbackKey = fallback.toLowerCase();
-  const order = (Array.isArray(opts.categoryOrder) ? opts.categoryOrder : [])
+  const rawOrder = optionField<readonly string[]>(opts, "categoryOrder");
+  const order = (Array.isArray(rawOrder) ? rawOrder : [])
     .filter((category): category is string => typeof category === "string")
     .map((category) => category.trim().toLowerCase())
     .filter(Boolean);
@@ -160,15 +183,19 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
   // object must not throw while building the text.
   const opts: HelpOptions = options && typeof options === "object" ? options : {};
   const sections = groupCommandsByCategory(commands, opts);
+  const emptyText = optionField<string>(opts, "emptyText");
   if (!sections.length) {
-    return typeof opts.emptyText === "string" ? opts.emptyText : "No commands loaded.";
+    return typeof emptyText === "string" ? emptyText : "No commands loaded.";
   }
 
-  const title = typeof opts.title === "string" ? opts.title : "Commands";
+  const titleRaw = optionField<string>(opts, "title");
+  const title = typeof titleRaw === "string" ? titleRaw : "Commands";
   // HelpOptions arrives from untyped JavaScript: only a real string can be
   // interpolated here, or a Symbol (or an object with a throwing toString)
   // aborts the whole render instead of being ignored like the other fields.
-  const prefix = typeof opts.prefix === "string" && opts.prefix ? ` (prefix: \`${opts.prefix}\`)` : "";
+  const prefixRaw = optionField<string>(opts, "prefix");
+  const prefix = typeof prefixRaw === "string" && prefixRaw ? ` (prefix: \`${prefixRaw}\`)` : "";
+  const showAliases = optionField<boolean>(opts, "aliases") !== false;
   const lines = [`**${title}**${prefix}`];
 
   for (const section of sections) {
@@ -194,7 +221,7 @@ export function renderHelp(commands: Iterable<HelpInput>, options: HelpOptions =
               ? " (prefix only)"
               : "";
       const aliases =
-        command.type !== "chat" || opts.aliases === false || !command.aliases.length
+        command.type !== "chat" || !showAliases || !command.aliases.length
           ? ""
           : ` (aliases: ${command.aliases.map((alias) => `\`${alias}\``).join(", ")})`;
       lines.push(`- \`${command.name}\` - ${command.description}${menu}${mode}${aliases}`);

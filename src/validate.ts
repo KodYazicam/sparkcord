@@ -660,8 +660,22 @@ function commandTotalLength(definition: CommandDefinition): number {
   return total;
 }
 
-/** Static checks on one command definition. No Discord token, no client, no run(). */
+/**
+ * Static checks on one command definition. No Discord token, no client, no run().
+ *
+ * Command modules are untyped `.js` at runtime, so a definition can carry a
+ * getter that throws. The checks read many fields one by one; report the
+ * unreadable definition as a single issue instead of aborting the whole run.
+ */
 export function validateDefinition(definition: CommandDefinition, path: string): ValidationIssue[] {
+  try {
+    return validateDefinitionUnchecked(definition, path);
+  } catch (error) {
+    return [{ path, message: `could not validate command: ${describeError(error)}` }];
+  }
+}
+
+function validateDefinitionUnchecked(definition: CommandDefinition, path: string): ValidationIssue[] {
   const issues: ValidationIssue[] = [];
   if (!definition || typeof definition !== "object") {
     return [{ path, message: "module must export a command object" }];

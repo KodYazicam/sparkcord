@@ -21,6 +21,13 @@ All notable changes to this project are documented here. The format follows
   safe integers, and a NUMBER option numbers. Discord validates each choice
   against that type and rejects the whole response otherwise, which closed the
   picker with no suggestions.
+- Exported helpers stay total for unreadable input: `optionsFromSlash()` and
+  `subcommandsFromSlash()` treat a throwing payload getter as a missing field,
+  `cooldownKey()` and `CooldownStore#remaining()` tolerate Symbol, BigInt and
+  hostile values, the permission helpers fail closed for an unreadable context
+  or permission iterable, the help helpers ignore unreadable option fields and
+  command entries, and `validateDefinition()` reports an unreadable definition
+  as one issue instead of throwing.
 
 ## [1.4.1] - 2026-12-17
 
