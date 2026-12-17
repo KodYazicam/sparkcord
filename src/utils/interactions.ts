@@ -111,13 +111,22 @@ export function customIdHead(raw: unknown): string | null {
  * carries a string bitfield without `toArray()` - and it ignores channel
  * overwrites, so it is only a fallback for mocks and older clients.
  */
-export function memberPermissionsOf(source: {
+/** Payload fields one permission set can be read from. */
+type PermissionSource = {
   memberPermissions?: { toArray?: () => string[] } | null;
   member?: { permissions?: { toArray?: () => string[] } };
-}): Set<string> {
-  const field = source.memberPermissions ?? source.member?.permissions;
+};
+
+export function memberPermissionsOf(source: PermissionSource): Set<string> {
+  // The source comes from an untyped payload: read both candidates through
+  // readProperty() so a throwing member/memberPermissions getter fails closed
+  // like a malformed toArray() already does.
+  const member = readProperty(source as object, "member");
+  const field =
+    readProperty(source as object, "memberPermissions") ??
+    readProperty(member as object, "permissions");
   try {
-    const names = field?.toArray?.();
+    const names = (field as { toArray?: () => string[] } | null | undefined)?.toArray?.();
     // A hand-built mock can return anything: keep only real permission names.
     return new Set(
       Array.isArray(names) ? names.filter((name): name is string => typeof name === "string") : [],
@@ -211,11 +220,12 @@ export function normalizeAutocompleteChoices(
   for (const entry of value) {
     if (out.length >= MAX_AUTOCOMPLETE_CHOICES) break;
     if (!entry || typeof entry !== "object") continue;
-    const { name, value: rawValue, name_localizations: localizations } = entry as {
-      name?: unknown;
-      value?: unknown;
-      name_localizations?: unknown;
-    };
+    // Entries are untyped at the edges: read each field through readProperty()
+    // so one entry with a throwing getter is dropped like any other invalid
+    // one instead of aborting the response and losing every valid choice.
+    const name = readProperty(entry, "name");
+    const rawValue = readProperty(entry, "value");
+    const localizations = readProperty(entry, "name_localizations");
     if (typeof name !== "string" || !name || name.length > MAX_CHOICE_LENGTH) continue;
     let choiceValue: string | number;
     if (typeof rawValue === "string") {
@@ -265,23 +275,21 @@ function handlerContextOf(raw: unknown): HandlerContextBase {
       userId: null,
     };
   }
-  const ix = raw as {
-    guildId?: unknown;
-    channelId?: unknown;
-    user?: { id?: unknown } | null;
-    memberPermissions?: { toArray?: () => string[] } | null;
-    member?: { permissions?: { toArray?: () => string[] } };
-  };
+  // Every field is read through readProperty(): a hostile payload getter is
+  // treated like a missing field instead of aborting the handler.
+  const guildIdRaw = readProperty(raw, "guildId");
   // A guild channel always carries a snowflake string: anything else (a
   // number, an empty string from a mock) is treated like a DM rather than
   // making hasPermission() answer for a guild that does not exist.
-  const guildId = typeof ix.guildId === "string" && ix.guildId ? ix.guildId : null;
+  const guildId = typeof guildIdRaw === "string" && guildIdRaw ? guildIdRaw : null;
+  const channelIdRaw = readProperty(raw, "channelId");
+  const userIdRaw = readProperty(readProperty(raw, "user") as object, "id");
   return {
     guildId,
     inGuild: guildId !== null,
-    channelId: typeof ix.channelId === "string" && ix.channelId ? ix.channelId : null,
-    memberPermissions: memberPermissionsOf(ix),
-    userId: typeof ix.user?.id === "string" && ix.user.id ? ix.user.id : null,
+    channelId: typeof channelIdRaw === "string" && channelIdRaw ? channelIdRaw : null,
+    memberPermissions: memberPermissionsOf(raw as PermissionSource),
+    userId: typeof userIdRaw === "string" && userIdRaw ? userIdRaw : null,
   };
 }
 
@@ -414,7 +422,9 @@ export function focusedOptionType(raw: unknown): number | null {
 
 /** Selected values of a select menu submission, or [] for the other kinds. */
 function selectValues(raw: unknown): string[] {
-  const values = (raw as { values?: unknown } | null)?.values;
+  // An unreadable `values` getter is treated like a missing field: the
+  // handler still runs with no values instead of being rejected.
+  const values = readProperty(raw as object, "values");
   return Array.isArray(values)
     ? values.filter((value): value is string => typeof value === "string")
     : [];
@@ -436,7 +446,9 @@ function setField(out: Record<string, string>, key: string, value: string): void
  */
 function modalFields(raw: unknown): Record<string, string> {
   const out: Record<string, string> = {};
-  const container = (raw as { fields?: unknown } | null)?.fields;
+  // Same rule as selectValues(): an unreadable fields getter is a missing
+  // field, not a reason to reject the handler.
+  const container = readProperty(raw as object, "fields");
   if (!container || typeof container !== "object") return out;
   let fields: unknown = container;
   try {
