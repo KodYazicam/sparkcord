@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows
 - The migration guide notes that a command's own `contexts` list replaces the
   deprecated `dm_permission` flag.
 
+### Fixed
+
+- `handleInteraction` and `handleMessage` resolve to `{ ok: false, reason }`
+  instead of rejecting when a malformed payload has a property getter that
+  throws, and `interactionKind` / `customIdHead` treat such a read as a missing
+  field.
+
 ## [1.4.0] - 2026-12-17
 
 A commands and packaging minor. A command can declare Discord's `contexts` and

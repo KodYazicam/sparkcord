@@ -392,6 +392,18 @@ export class SparkBot {
     if (!(await this.plugins.interaction(interaction, this))) {
       return { ok: false, reason: "plugin" };
     }
+    try {
+      return await this.routeInteraction(interaction);
+    } catch (error) {
+      // The payload comes from the gateway as `unknown` and this method is
+      // documented to resolve to InvokeResult: a throwing getter or another
+      // malformed shape must be reported, not escape as a rejection.
+      console.error("[sparkcord] interaction routing failed:", error);
+      return { ok: false, reason: "malformed-interaction" };
+    }
+  }
+
+  private async routeInteraction(interaction: unknown): Promise<InvokeResult> {
     // Public method typed `unknown`: a nullish or primitive payload is simply
     // not a slash command, not a reason to throw while reading its predicates.
     if (interaction === null || typeof interaction !== "object") {
@@ -541,6 +553,17 @@ export class SparkBot {
     if (!(await this.plugins.message(message, this))) {
       return { ok: false, reason: "plugin" };
     }
+    try {
+      return await this.routeMessage(message);
+    } catch (error) {
+      // Same contract as handleInteraction(): a malformed message is a result,
+      // never a rejected promise.
+      console.error("[sparkcord] message routing failed:", error);
+      return { ok: false, reason: "malformed-message" };
+    }
+  }
+
+  private async routeMessage(message: unknown): Promise<InvokeResult> {
     // Same reasoning as handleInteraction(): only a real message object can be
     // a prefix command, and a malformed payload must not throw here.
     if (message === null || typeof message !== "object") {

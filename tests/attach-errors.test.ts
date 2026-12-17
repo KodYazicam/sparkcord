@@ -72,7 +72,7 @@ describe("attach error containment", () => {
     expect(logs.some((line) => line.includes("missing access"))).toBe(true);
   });
 
-  it("contains an interactionCreate rejection from a malformed interaction", async () => {
+  it("contains a malformed interaction without rejecting the listener", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir(), autoRegister: false });
     const { client, listeners } = fakeClient();
     bot.attach(client);
@@ -87,11 +87,13 @@ describe("attach error containment", () => {
       await tick();
     });
 
-    expect(logs.some((line) => line.includes("interactionCreate failed"))).toBe(true);
+    // handleInteraction() contains the unreadable payload itself and resolves
+    // with a result; the listener stays rejection-free.
+    expect(logs.some((line) => line.includes("interaction routing failed"))).toBe(true);
     expect(logs.some((line) => line.includes("interaction exploded"))).toBe(true);
   });
 
-  it("contains a messageCreate rejection from a malformed message", async () => {
+  it("contains a malformed message without rejecting the listener", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir(), autoRegister: false });
     const { client, listeners } = fakeClient();
     bot.attach(client);
@@ -105,7 +107,7 @@ describe("attach error containment", () => {
       await tick();
     });
 
-    expect(logs.some((line) => line.includes("messageCreate failed"))).toBe(true);
+    expect(logs.some((line) => line.includes("message routing failed"))).toBe(true);
     expect(logs.some((line) => line.includes("message exploded"))).toBe(true);
   });
 });
