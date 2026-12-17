@@ -24,6 +24,10 @@ All notable changes to this project are documented here. The format follows
   choices, 1-100 character names, string or finite number values) instead of
   sending a handler's array verbatim, so one malformed entry no longer makes
   Discord reject the whole response and close the picker empty.
+- `new SparkBot(...)`, `runCli()` and `listModules()` name or tolerate a
+  nullish argument instead of throwing a native TypeError: the constructor
+  reports the options object it needs, the CLI treats a missing argv as an
+  empty one, and module discovery returns `[]` for a non-string path.
 - `handleInteraction` and `handleMessage` resolve to `{ ok: false, reason }`
   instead of rejecting when a malformed payload has a property getter that
   throws, and `interactionKind` / `customIdHead` treat such a read as a missing

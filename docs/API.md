@@ -16,7 +16,8 @@ new SparkBot(options: SparkOptions)
 
 The framework instance. It owns the command registry, the cooldown store, the
 interaction router, and the loaded events. Constructing it does nothing else:
-call `load()` (or use `createSparkBot`) and then `attach(client)`.
+call `load()` (or use `createSparkBot`) and then `attach(client)`. Throws when
+`options` is not an object (plain JavaScript callers reach it untyped).
 
 | Member | Description |
 | --- | --- |
@@ -350,7 +351,8 @@ listModules(dir: string): string[]
 ```
 
 Every loadable command/event file path under `dir`, sorted. Hidden files and
-directories are skipped, and a missing directory returns `[]`.
+directories are skipped, and a missing directory or a non-string path returns
+`[]`.
 
 ### `LoadedCommand` **type**
 
@@ -1078,6 +1080,7 @@ runCli(argv: string[], cwd?: string): number
 
 Runs the CLI without touching `process.argv`: `init [dir] [--force]`,
 `validate [dir]`, `--help`/`-h`, and `--version`/`-v`. Returns the exit code.
+A missing or non-array `argv` is treated as an empty one (help, exit code 0).
 `validate` runs asynchronously and sets `process.exitCode` when it finishes, so
 a programmatic caller that needs the result should use `validateCommands`
 directly.

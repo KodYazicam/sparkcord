@@ -100,6 +100,11 @@ export class SparkBot {
   private readonly readyHandled = new WeakSet<SparkClientLike>();
 
   constructor(options: SparkOptions) {
+    // SparkOptions is plain JavaScript at the edges: a nullish or primitive
+    // argument used to throw a native TypeError on the first property read.
+    if (!options || typeof options !== "object" || Array.isArray(options)) {
+      throw new Error("SparkBot requires an options object with commandsDir");
+    }
     this.options = {
       autoRegister: true,
       denyReplies: true,

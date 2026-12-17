@@ -32,6 +32,9 @@ function isInside(root: string, candidate: string): boolean {
 }
 
 export function listModules(dir: string): string[] {
+  // Exported to plain JavaScript: a non-string path has no entries, exactly
+  // like a directory that cannot be read.
+  if (typeof dir !== "string" || !dir) return [];
   const out: string[] = [];
   // Compare every entry against the canonical root: a commands directory that
   // is itself a symlink must still accept its own files, while a link inside

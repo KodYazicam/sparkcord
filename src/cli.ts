@@ -148,7 +148,10 @@ export async function validateDir(requested: string | undefined, cwd: string): P
   return 0;
 }
 
-export function run(argv: string[], cwd = process.cwd()): number {
+export function run(argv: string[] = [], cwd = process.cwd()): number {
+  // runCli is exported and argv can come from plain JavaScript: a nullish or
+  // string argument used to throw on argv[0] or be iterated as characters.
+  if (!Array.isArray(argv)) argv = [];
   const cmd = argv[0];
   if (!cmd || cmd === "-h" || cmd === "--help") {
     console.log(help());

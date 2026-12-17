@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createSparkBot } from "../src/client.js";
+import { SparkBot, createSparkBot } from "../src/client.js";
 
 /** An empty but real commands directory: load() only rejects malformed paths. */
 function commandsDir(): string {
@@ -10,6 +10,12 @@ function commandsDir(): string {
 }
 
 describe("SparkOptions validation", () => {
+  it("rejects a nullish or non-object options argument with a clear message", () => {
+    for (const malformed of [null, undefined, 42, "options", []]) {
+      expect(() => new SparkBot(malformed as never)).toThrow(/options object with commandsDir/);
+    }
+  });
+
   it("rejects a non-string prefix instead of silently disabling prefix commands", async () => {
     await expect(createSparkBot({ commandsDir: commandsDir(), prefix: 5 as never })).rejects.toThrow(
       /prefix must be a string/,

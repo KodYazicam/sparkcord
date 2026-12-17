@@ -751,6 +751,12 @@ describe("loader test/spec exclusion", () => {
 });
 
 describe("loader robustness", () => {
+  it("returns no modules for a non-string directory", () => {
+    for (const malformed of [null, undefined, 42, {}]) {
+      expect(listModules(malformed as never)).toEqual([]);
+    }
+  });
+
   it("skips a broken symlink instead of aborting the walk", () => {
     const dir = mkdtempSync(join(tmpdir(), "sparkcord-broken-link-"));
     writeFileSync(join(dir, "ping.js"), "export default {}");
