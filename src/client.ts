@@ -7,6 +7,7 @@ import { checkCommandAccess } from "./utils/permissions.js";
 import { CooldownStore, cooldownKey } from "./utils/cooldown.js";
 import {
   checkPrefixInvocation,
+  deferTo,
   parsePrefixArgs,
   parsePrefixInvocation,
   subcommandsFromSlash,
@@ -933,6 +934,7 @@ export class SparkBot {
         subcommandGroup: ctx.subcommandGroup ?? null,
         options: ctx.options ?? {},
         reply: (content, extra) => replyTo(ctx.raw, content, extra),
+        defer: (extra) => deferTo(ctx.raw, extra),
       });
       return { ok: true, value };
     } catch (error) {

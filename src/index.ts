@@ -36,6 +36,7 @@ export {
   optionsFromSlash,
   optionsFromPrefix,
   replyTo,
+  deferTo,
   type PrefixInvocation,
   type PrefixInvocationCheck,
 } from "./utils/slash.js";

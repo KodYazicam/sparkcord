@@ -171,6 +171,7 @@ interface CommandContext {
   subcommand: string | null;
   subcommandGroup: string | null;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
+  defer: (extra?: { ephemeral?: boolean }) => Promise<boolean>;
 }
 ```
 
@@ -186,7 +187,9 @@ subcommand branch (`/admin ban` -> `"ban"`, group `"admin"`) or are `null` for
 a flat command. `locale` and `guildLocale` are the invoking user's and the
 guild's Discord locales (values from [`DISCORD_LOCALES`](#discord_locales)),
 normalised to `null` for a prefix message, a DM, an unknown code, or an
-unreadable field.
+unreadable field. `defer()` acknowledges a slash interaction (see
+[`deferTo`](#deferto)): after it resolves `true`, the next `reply()` completes
+the deferred reply through `editReply()`.
 
 ### `CommandKind` **type**
 
@@ -793,6 +796,19 @@ deferred interaction, `followUp` after an acknowledgement, `reply` otherwise,
 and falls back to `channel.send`. Errors are swallowed, so callers never need a
 try/catch around a denial reply.
 
+### `deferTo`
+
+```ts
+deferTo(raw: unknown, extra?: { ephemeral?: boolean }): Promise<boolean>
+```
+
+Acknowledges an interaction so Discord stops its loading state, without
+throwing. Calls `deferReply()` when the payload has one and resolves `true` on
+success; a prefix message, an already acknowledged or expired interaction, and
+an unreadable payload resolve `false`, so the caller can still reply normally.
+The pair `await deferTo(raw); ...; await replyTo(raw, text)` completes the
+deferred reply with `editReply()`.
+
 ## Interactions
 
 ### `InteractionRouter`
@@ -855,6 +871,7 @@ interface ComponentContext extends HandlerContextBase {
   fields: Record<string, string>;
   bot: unknown;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
+  defer: (extra?: { ephemeral?: boolean }) => Promise<boolean>;
 }
 ```
 
@@ -862,7 +879,8 @@ interface ComponentContext extends HandlerContextBase {
 `values` holds a select menu's chosen values (`[]` for buttons and modals) and
 `fields` maps a modal's submitted text inputs by customId (`{}` otherwise).
 `reply` goes through the same never-throwing helper as the command context, so
-a handler never needs a try/catch around it.
+a handler never needs a try/catch around it; `defer` acknowledges the
+interaction first and resolves `false` when that is not possible.
 
 ### `AutocompleteHandler` **type**
 

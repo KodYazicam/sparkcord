@@ -8,6 +8,14 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- `CommandContext` and `ComponentContext` expose `defer(extra?: { ephemeral?: boolean })`:
+  acknowledges the interaction so Discord stops its loading state, resolving
+  `false` instead of throwing when there is nothing to defer (a prefix
+  message), it was already acknowledged, or it expired. The existing
+  `reply()` completes the deferred reply through `editReply()`, so
+  `await ctx.defer(); ...; await ctx.reply(text)` needs no access to `raw`.
+  The same helper is exported as `deferTo(raw, extra)` next to `replyTo`.
+  ([#238](https://github.com/KodYazicam/sparkcord/issues/238))
 - `CommandContext`, `ComponentContext` and `AutocompleteContext` expose
   `locale` and `guildLocale`: the invoking user's and the guild's Discord
   locales, typed as `DiscordLocale` or `null`. The runtime half of the

@@ -103,6 +103,7 @@ describe("InteractionRouter results", () => {
       values: [],
       fields: {},
       reply: expect.any(Function),
+      defer: expect.any(Function),
     });
   });
 

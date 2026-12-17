@@ -766,6 +766,43 @@ export function checkPrefixInvocation(
   return { ...parsed, issues };
 }
 
+/**
+ * Acknowledges an interaction so Discord stops its loading state, without
+ * throwing.
+ *
+ * Uses the payload's `deferReply()` when it has one: a slash command, button,
+ * select or modal can all be deferred that way, and the following
+ * [`replyTo`](#replyto) completes the deferred reply with `editReply()`. A
+ * prefix message has nothing to acknowledge. Resolves to `true` only when the
+ * defer succeeded; an already acknowledged, expired or malformed interaction
+ * resolves to `false` so the caller can still try a normal reply.
+ */
+export async function deferTo(raw: unknown, extra?: { ephemeral?: boolean }): Promise<boolean> {
+  const target = raw as { deferReply?: (payload?: unknown) => unknown } | null | undefined;
+  let deferReply: unknown;
+  try {
+    deferReply = target?.deferReply;
+  } catch {
+    return false;
+  }
+  if (typeof deferReply !== "function") return false;
+  // Same guard as replyTo(): an unreadable extra is no options.
+  let ephemeral = false;
+  try {
+    ephemeral = Boolean(extra?.ephemeral);
+  } catch {
+    ephemeral = false;
+  }
+  try {
+    await deferReply.call(target, ephemeral ? { ephemeral: true } : {});
+    return true;
+  } catch {
+    // Expired, already acknowledged, or a rejected API call: the caller can
+    // still reply, so this is a result and not an error.
+    return false;
+  }
+}
+
 export async function replyTo(raw: unknown, content: string, extra?: { ephemeral?: boolean }): Promise<unknown> {
   const target = raw as {
     reply?: (payload: unknown) => unknown;

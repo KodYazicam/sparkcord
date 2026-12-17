@@ -1,4 +1,4 @@
-import { replyTo, subcommandsFromSlash } from "./slash.js";
+import { deferTo, replyTo, subcommandsFromSlash } from "./slash.js";
 import { isDiscordLocale, type DiscordLocale } from "./locales.js";
 
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
@@ -388,6 +388,8 @@ export interface ComponentContext extends HandlerContextBase {
   bot: unknown;
   /** Replies through the same never-throwing helper as the command context. */
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
+  /** Acknowledges the interaction; false when it cannot (already acknowledged, expired). */
+  defer: (extra?: { ephemeral?: boolean }) => Promise<boolean>;
 }
 
 /** One autocomplete interaction. */
@@ -674,6 +676,7 @@ export class InteractionRouter {
         fields: modalFields(raw),
         // replyTo() already swallows its own errors, so this never rejects.
         reply: (content, extra) => replyTo(raw, content, extra),
+        defer: (extra) => deferTo(raw, extra),
       });
       return { ok: true, value };
     }

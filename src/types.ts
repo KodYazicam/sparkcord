@@ -111,6 +111,13 @@ export interface CommandContext {
   /** Subcommand group that was invoked (`/admin ban` -> `"admin"`), or null. */
   subcommandGroup: string | null;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown> | unknown;
+  /**
+   * Acknowledges a slash interaction so Discord stops its loading state;
+   * resolves to false for a prefix message or when it was already
+   * acknowledged or expired. A following `reply()` completes the deferred
+   * reply.
+   */
+  defer: (extra?: { ephemeral?: boolean }) => Promise<boolean>;
 }
 
 /** Fields shared by every command flavour. */
