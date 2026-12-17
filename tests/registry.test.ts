@@ -201,4 +201,13 @@ describe("registry entry shape", () => {
     }
     expect(reg.resolve("ping")?.definition.name).toBe("ping");
   });
+
+  it("rejects an entry without a run function at registration", () => {
+    const reg = new CommandRegistry();
+
+    expect(() =>
+      reg.register({ definition: { name: "ping", description: "x" } as never, path: "ping.ts" }),
+    ).toThrow(/Invalid run for ping: expected a function/);
+    expect(reg.all()).toEqual([]);
+  });
 });

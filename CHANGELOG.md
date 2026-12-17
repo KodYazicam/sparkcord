@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Registrations fail fast on a missing handler body: `CommandRegistry#register()`
+  rejects a command without a `run` function, and `InteractionRouter#onComponent()`
+  / `#onAutocomplete()` reject a handler without one, instead of accepting it
+  and failing only when a user invokes the command or opens the picker.
 - Autocomplete responses and component/autocomplete contexts tolerate
   unreadable payload fields: a choice entry with a throwing getter is dropped
   like any other invalid one instead of aborting the whole response (losing

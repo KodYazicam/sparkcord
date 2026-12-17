@@ -18,6 +18,12 @@ export class CommandRegistry {
       throw new Error(`Invalid command name: expected a non-empty string (got ${typeof rawName})`);
     }
     const name = rawName.toLowerCase();
+    // `run` is what every invocation calls: the loaders and validateDefinition
+    // already require it, so a hand-built or plugin-registered entry without a
+    // function must fail here at startup instead of when a user invokes it.
+    if (typeof command.definition.run !== "function") {
+      throw new Error(`Invalid run for ${name}: expected a function`);
+    }
     // Context menu commands are interactions only: a `kind: "prefix"` would
     // otherwise register a command that can never be typed, and prefixable()
     // would happily hand it a message with no user or message target.

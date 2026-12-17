@@ -54,4 +54,16 @@ describe("component handler registration", () => {
     );
     expect(router.autocomplete.size).toBe(1);
   });
+
+  it("rejects handlers without a run function", () => {
+    const router = new InteractionRouter();
+    expect(() => router.onComponent({ customId: "ticket" } as never)).toThrow(
+      /run must be a function/,
+    );
+    expect(() => router.onAutocomplete({ command: "ban" } as never)).toThrow(
+      /run must be a function/,
+    );
+    expect(router.components.size).toBe(0);
+    expect(router.autocomplete.size).toBe(0);
+  });
 });
