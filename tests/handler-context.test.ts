@@ -203,7 +203,7 @@ describe("autocomplete handler context", () => {
       command: "ping",
       run: async (ctx) => {
         await expect(ctx.respond("nope" as never)).resolves.toBeUndefined();
-        return ctx.respond(["x"]);
+        return ctx.respond([{ name: "x", value: "x" }]);
       },
     });
     await router.dispatch(
@@ -218,9 +218,10 @@ describe("autocomplete handler context", () => {
       },
       null,
     );
-    // Non-array choices are normalised to [] and the throwing respond is
-    // swallowed, so both calls reach it without rejecting the router.
-    expect(sent).toEqual([[], ["x"]]);
+    // Non-array choices are normalised to [] (and malformed entries dropped),
+    // while the throwing respond is swallowed, so both calls reach it without
+    // rejecting the router.
+    expect(sent).toEqual([[], [{ name: "x", value: "x" }]]);
   });
 });
 

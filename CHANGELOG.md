@@ -20,6 +20,10 @@ All notable changes to this project are documented here. The format follows
 - `CommandRegistry` rejects a command whose `kind` is not `slash`, `prefix` or
   `both`, or whose `guildOnly`, `ownerOnly` or `nsfw` flag is not a boolean,
   instead of registering a command whose routing and access checks disagree.
+- Autocomplete responses are filtered to what Discord accepts (at most 25
+  choices, 1-100 character names, string or finite number values) instead of
+  sending a handler's array verbatim, so one malformed entry no longer makes
+  Discord reject the whole response and close the picker empty.
 
 ## [1.4.0] - 2026-12-17
 

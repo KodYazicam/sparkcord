@@ -6,7 +6,7 @@ import { SparkBot } from "../src/client.js";
 
 type Respond = (choices: unknown[]) => unknown;
 
-function makeBot(run: () => unknown): SparkBot {
+function makeBot(run: (ctx: { respond: (choices: unknown[]) => Promise<unknown> }) => unknown): SparkBot {
   const bot = new SparkBot({
     commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-autocomplete-")),
     autoRegister: false,
@@ -114,5 +114,60 @@ describe("autocomplete return values", () => {
 
     expect(result).toEqual({ ok: false, reason: "boom" });
     expect(sent).toEqual([[]]);
+  });
+
+  it("caps choices at Discord's 25-entry limit", async () => {
+    const many = Array.from({ length: 30 }, (_, index) => ({ name: `choice${index}`, value: String(index) }));
+    const sent: unknown[][] = [];
+    const bot = makeBot(() => many);
+
+    await bot.handleInteraction(interaction((value) => sent.push(value)));
+
+    expect(sent[0]).toEqual(many.slice(0, 25));
+  });
+
+  it("drops malformed choices instead of failing the whole response", async () => {
+    const mixed = [
+      { name: "ok", value: "1" },
+      null,
+      { name: "", value: "x" },
+      { name: "x".repeat(101), value: "x" },
+      { name: "empty value", value: "" },
+      { name: "not finite", value: Number.POSITIVE_INFINITY },
+      { name: "object value", value: {} },
+      { name: "number", value: 7 },
+    ];
+    const sent: unknown[][] = [];
+    const bot = makeBot(() => mixed);
+
+    await bot.handleInteraction(interaction((value) => sent.push(value)));
+
+    expect(sent[0]).toEqual([
+      { name: "ok", value: "1" },
+      { name: "number", value: 7 },
+    ]);
+  });
+
+  it("keeps valid choice localizations and drops unknown locales", async () => {
+    const sent: unknown[][] = [];
+    const bot = makeBot(() => [
+      { name: "lemon", value: "1", name_localizations: { tr: "limon", "not-a-locale": "nope", de: 7 } },
+    ]);
+
+    await bot.handleInteraction(interaction((value) => sent.push(value)));
+
+    expect(sent[0]).toEqual([{ name: "lemon", value: "1", name_localizations: { tr: "limon" } }]);
+  });
+
+  it("normalizes choices passed to ctx.respond", async () => {
+    const many = Array.from({ length: 30 }, (_, index) => ({ name: `choice${index}`, value: String(index) }));
+    const sent: unknown[][] = [];
+    const bot = makeBot(({ respond }) => {
+      void respond(many);
+    });
+
+    await bot.handleInteraction(interaction((value) => sent.push(value)));
+
+    expect(sent[0]).toHaveLength(25);
   });
 });
