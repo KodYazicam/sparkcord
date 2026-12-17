@@ -153,7 +153,7 @@ use the canonical `name` - localizations are display-only in Discord's UI.
 
 ```ts
 interface CommandContext {
-  bot: unknown;
+  bot: SparkBot;
   command: CommandDefinition<CommandContext>;
   userId: string;
   guildId: string | null;
@@ -880,7 +880,7 @@ interface ComponentContext extends HandlerContextBase {
   args: string[];
   values: string[];
   fields: Record<string, string>;
-  bot: unknown;
+  bot: SparkBot;
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
   defer: (extra?: { ephemeral?: boolean }) => Promise<boolean>;
 }
@@ -912,7 +912,7 @@ interface AutocompleteContext extends HandlerContextBase {
   subcommandGroup: string | null;
   focused: string;
   focusedOption: { name: string; type: number | null; value: string } | null;
-  bot: unknown;
+  bot: SparkBot;
   respond: (choices: unknown[]) => Promise<unknown>;
 }
 ```
