@@ -52,8 +52,10 @@ export function commandLimitIssues(counts: CommandTypeCounts): string[] {
   return issues;
 }
 
-const NAME_PATTERN = /^[a-z0-9_-]{1,32}$/;
-// Discord's name rule for CHAT_INPUT commands, their options and every
+// Aliases are a sparkcord-only prefix shortcut and are never sent to Discord,
+// so they keep the simple ASCII form the prefix parser and docs describe.
+const ALIAS_PATTERN = /^[a-z0-9_-]{1,32}$/;
+// Discord's name rule for CHAT_INPUT command names, their options and every
 // `name_localizations` value: letters, numbers, Devanagari, Thai, "-", "_" and
 // U+02BC, 1-32 characters, and lowercase whenever a lowercase variant exists.
 // https://discord.com/developers/docs/interactions/application-commands#application-command-object-application-command-naming
@@ -143,9 +145,8 @@ function describeError(error: unknown): string {
 /**
  * Discord's name rule: the documented character set plus the lowercase
  * requirement ("if there is a lowercase variant of any letters used, you must
- * use those"). Option names and every localized command name share it (the
- * canonical command name keeps the stricter ASCII rule); USER/MESSAGE command
- * names are free-form titles instead.
+ * use those"). Command names, option names and every localized name share it;
+ * USER/MESSAGE command names are free-form titles instead.
  */
 function isDiscordName(value: string): boolean {
   return DISCORD_NAME_PATTERN.test(value) && value === value.toLowerCase();
@@ -688,7 +689,7 @@ function validateDefinitionUnchecked(definition: CommandDefinition, path: string
   // checked for the fields a slash command needs.
   const commandType = rawType === "user" || rawType === "message" ? rawType : "chat";
   const isContextMenu = commandType !== "chat";
-  const nameMessage = `name must be 1-32 chars of [a-z0-9_-] (got ${show(definition.name)})`;
+  const nameMessage = `name must be a Discord name of 1-32 lowercase letters, numbers, "-", "_" or "ʼ" (got ${show(definition.name)})`;
   if (typeof definition.name !== "string") {
     issues.push({
       path,
@@ -703,7 +704,7 @@ function validateDefinitionUnchecked(definition: CommandDefinition, path: string
         message: `context menu name must be 1-32 characters (got ${definition.name.length})`,
       });
     }
-  } else if (!definition.name || !NAME_PATTERN.test(definition.name)) {
+  } else if (!definition.name || !isDiscordName(definition.name)) {
     issues.push({ path, message: nameMessage });
   }
   if (!isContextMenu) {
@@ -885,7 +886,7 @@ function validateDefinitionUnchecked(definition: CommandDefinition, path: string
     const seenAliases = new Set<string>();
     const commandName = typeof definition.name === "string" ? definition.name.toLowerCase() : "";
     for (const alias of definition.aliases) {
-      if (typeof alias !== "string" || !NAME_PATTERN.test(alias)) {
+      if (typeof alias !== "string" || !ALIAS_PATTERN.test(alias)) {
         issues.push({
           path,
           message: `alias ${show(alias)} must be a lowercase name of 1-32 chars [a-z0-9_-]`,

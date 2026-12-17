@@ -15,6 +15,14 @@ All notable changes to this project are documented here. The format follows
   plugin with a duplicate name or non-function hook is reported in CI instead
   of at startup. The positional argument (and its output) is unchanged.
 
+### Fixed
+
+- Chat-input command names follow Discord's documented Unicode rule instead of
+  an ASCII-only pattern: names such as `yardım`, `помощь`, `नमस्ते` or `ทดสอบ`
+  now validate, reach the slash payload, and are no longer skipped at
+  registration with a console error. The lowercase requirement still applies,
+  and prefix aliases stay `[a-z0-9_-]`.
+
 ## [1.5.0] - 2026-12-17
 
 A prefix and interaction-hardening minor. A mention of the bot now works as a
