@@ -297,18 +297,36 @@ interface SlashOptionData {
   options?: unknown;
 }
 
+/**
+ * Reads one property, treating a throwing getter as a missing field.
+ *
+ * These helpers accept any payload (`unknown` from the gateway, a mock, or a
+ * plain JavaScript caller). A malformed object with a hostile getter must be
+ * read like an absent field instead of turning the helper into a TypeError,
+ * the same rule interactionKind() and customIdHead() follow.
+ */
+function readField(target: unknown, key: string): unknown {
+  if (target === null || typeof target !== "object") return undefined;
+  try {
+    return (target as Record<string, unknown>)[key];
+  } catch {
+    return undefined;
+  }
+}
+
 function optionData(raw: unknown): SlashOptionData[] {
-  if (raw === null || typeof raw !== "object") return [];
-  const data = (raw as { options?: { data?: unknown } }).options?.data;
+  const data = readField(readField(raw, "options"), "data");
   return Array.isArray(data) ? (data as SlashOptionData[]) : [];
 }
 
 function childData(entry: SlashOptionData): SlashOptionData[] {
-  return Array.isArray(entry.options) ? (entry.options as SlashOptionData[]) : [];
+  const options = readField(entry, "options");
+  return Array.isArray(options) ? (options as SlashOptionData[]) : [];
 }
 
 function isSubcommandEntry(entry: SlashOptionData | undefined): boolean {
-  return entry?.type === 1 || entry?.type === 2;
+  const type = readField(entry, "type");
+  return type === 1 || type === 2;
 }
 
 /**
@@ -347,9 +365,11 @@ export function subcommandsFromSlash(raw: unknown): {
   let subcommand: string | null = null;
   let subcommandGroup: string | null = null;
   for (const entry of descendSubcommands(raw).chain) {
-    if (typeof entry.name === "string" && entry.name) {
-      if (entry.type === 2) subcommandGroup = entry.name;
-      else subcommand = entry.name;
+    const name = readField(entry, "name");
+    const type = readField(entry, "type");
+    if (typeof name === "string" && name) {
+      if (type === 2) subcommandGroup = name;
+      else subcommand = name;
     }
   }
   return { subcommand, subcommandGroup };
@@ -361,7 +381,8 @@ export function optionsFromSlash(raw: unknown): Record<string, unknown> {
   // under it, and the flat map should hold those leaves, not the subcommand
   // object itself.
   for (const item of descendSubcommands(raw).entries) {
-    if (typeof item?.name === "string" && item.name) setOption(out, item.name, item.value);
+    const name = readField(item, "name");
+    if (typeof name === "string" && name) setOption(out, name, readField(item, "value"));
   }
   return out;
 }
@@ -377,6 +398,22 @@ export function optionsFromSlash(raw: unknown): Record<string, unknown> {
  */
 function setOption(out: Record<string, unknown>, name: string, value: unknown): void {
   Object.defineProperty(out, name, { value, enumerable: true, writable: true, configurable: true });
+}
+
+/**
+ * Text of an untyped value without trusting its toString.
+ *
+ * Prefix arguments are typed string[], but the helper is exported to plain
+ * JavaScript: an object with a throwing toString must map to an empty word
+ * instead of aborting the invocation.
+ */
+function asText(value: unknown): string {
+  if (typeof value === "string") return value;
+  try {
+    return String(value);
+  } catch {
+    return "";
+  }
 }
 
 export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): Record<string, unknown> {
@@ -398,8 +435,9 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
     if (value === undefined) return;
     // Positional args are typed string[], but the helper is exported to plain
     // JavaScript: boolean coercion used to call toLowerCase() on a number and
-    // abort the whole invocation. String() covers every primitive.
-    const raw = typeof value === "string" ? value : String(value);
+    // abort the whole invocation. asText() covers every primitive and never
+    // trusts a hostile toString.
+    const raw = asText(value);
     if (option.type === "integer" || option.type === "number") {
       // Number("") is 0: an empty quoted argument must not fabricate a zero.
       const n = raw.trim() === "" ? Number.NaN : Number(raw);
