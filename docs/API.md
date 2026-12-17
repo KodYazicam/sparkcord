@@ -661,12 +661,14 @@ toSlashPayload(command: CommandDefinition): Record<string, unknown>
 The Discord application-command payload for one command. It maps option types,
 keeps `autocomplete` when set, sends a choice's `name_localizations` when set,
 maps `contexts` / `integrationTypes` to Discord's numeric `contexts` /
-`integration_types` when set, sets `dm_permission: false` for `guildOnly` or a
-non-empty `permissions` list (unless the command declares its own `contexts`,
-which supersede the deprecated field), and sets `default_member_permissions`
-from `permissions` (throwing on an unknown permission name). Context menu
-commands (`type: "user"` / `"message"`) become Discord types 2 / 3 with just a
-name and type - description, options and subcommands are omitted - while
+`integration_types` when set, sets `dm_permission: false` for `guildOnly`, a
+non-empty `permissions` list, or a non-empty `botPermissions` list (unless the
+command declares its own `contexts`, which supersede the deprecated field), and
+sets `default_member_permissions` from `permissions` (throwing on an unknown
+permission name). A malformed `permissions` or `botPermissions` value throws
+instead of registering the command with a gate that cannot be checked. Context
+menu commands (`type: "user"` / `"message"`) become Discord types 2 / 3 with
+just a name and type - description, options and subcommands are omitted - while
 keeping the `contexts` / `dm_permission` / `default_member_permissions` rules
 above.
 
