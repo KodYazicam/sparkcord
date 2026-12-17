@@ -207,7 +207,9 @@ Permission names resolve case-insensitively and by Discord bit, and
 `Administrator` satisfies every entry, matching Discord's own rule. That also
 means the slash payload sets `default_member_permissions` and
 `dm_permission: false` for you, so the command is hidden from members who
-cannot use it instead of failing only at runtime.
+cannot use it instead of failing only at runtime. (A command that declares its
+own `contexts` list replaces the deprecated `dm_permission` flag - list the DM
+contexts there if it should stay usable outside servers.)
 
 ## 4. Cooldowns
 

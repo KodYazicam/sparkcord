@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The migration guide notes that a command's own `contexts` list replaces the
+  deprecated `dm_permission` flag.
+
 ## [1.4.0] - 2026-12-17
 
 A commands and packaging minor. A command can declare Discord's `contexts` and
