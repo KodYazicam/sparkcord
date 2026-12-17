@@ -4,7 +4,15 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.0] - 2026-12-17
+
+A commands and packaging minor. A command can declare Discord's `contexts` and
+`integration_types` (explicit guild/DM visibility and user-installable apps),
+and the package is ready for its first npm publish: `publishConfig` requests
+public access, `./package.json` is exported, and a tag-triggered Release
+workflow verifies the tag, runs the suite and publishes with provenance.
+
+Related: [#190 - feat(commands): support Discord's contexts and integration_types](https://github.com/KodYazicam/sparkcord/pull/190), [#192 - chore(release): make the package publishable to npm](https://github.com/KodYazicam/sparkcord/pull/192).
 
 ### Added
 
