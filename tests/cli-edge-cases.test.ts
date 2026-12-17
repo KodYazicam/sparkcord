@@ -13,6 +13,19 @@ function writeCommand(file: string): void {
 }
 
 describe("CLI path edge cases", () => {
+  it("treats a missing or non-array argv as an empty one", () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      expect(run(undefined as never)).toBe(0);
+      expect(run(null as never)).toBe(0);
+      // A bare string must not be read as a list of single-character arguments.
+      expect(run("init" as never)).toBe(0);
+      expect(log).toHaveBeenCalledTimes(3);
+    } finally {
+      log.mockRestore();
+    }
+  });
+
   it("rejects a file as the validate target instead of reporting 0 commands OK", async () => {
     const dir = tempDir();
     const file = join(dir, "ping.js");
