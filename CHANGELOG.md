@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows
 - The migration guide notes that a command's own `contexts` list replaces the
   deprecated `dm_permission` flag.
 
+### Fixed
+
+- Autocomplete responses are filtered to what Discord accepts (at most 25
+  choices, 1-100 character names, string or finite number values) instead of
+  sending a handler's array verbatim, so one malformed entry no longer makes
+  Discord reject the whole response and close the picker empty.
+
 ## [1.4.0] - 2026-12-17
 
 A commands and packaging minor. A command can declare Discord's `contexts` and
