@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Publishing needs the OIDC token for provenance (and npm trusted publishing);
+# the repository itself is only read.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm provenance / trusted publishing
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - run: npm ci
+      # A tag that does not name the version in package.json would publish the
+      # wrong release (or fail halfway), so stop before running anything else.
+      - name: Verify the tag matches package.json
+        run: |
+          node -e '
+            const { version } = require("./package.json");
+            if (process.env.GITHUB_REF_NAME !== `v${version}`) {
+              console.error(`tag ${process.env.GITHUB_REF_NAME} does not match package.json v${version}`);
+              process.exit(1);
+            }
+          '
+      - run: npm test
+      # The first publish needs an npm token; afterwards the package can use
+      # npm trusted publishing with the OIDC token above. Until one of them is
+      # configured, a tag push must not leave a red run behind.
+      - name: Publish to npm
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::warning::NPM_TOKEN is not configured; skipping npm publish. Configure it (or trusted publishing) to release $GITHUB_REF_NAME."
+            exit 0
+          fi
+          npm publish --provenance --access public

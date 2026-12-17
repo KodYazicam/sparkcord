@@ -99,3 +99,24 @@ when you can.
    force-push without the maintainer's approval.
 
 Draft PRs are welcome for work in progress.
+
+## Releasing (maintainers)
+
+The package publishes to npm as `sparkcord` through the tag-triggered Release
+workflow (`.github/workflows/release.yml`):
+
+1. Move the `Unreleased` entries of `CHANGELOG.md` into a new version section
+   and bump the version everywhere:
+   `npm version <patch|minor|major> --no-git-tag-version`.
+2. `npm test && npm run build`.
+3. Commit as `chore(release): vX.Y.Z` and merge it to `main`.
+4. Tag the merge commit and push the tag:
+   `git tag vX.Y.Z && git push origin vX.Y.Z`.
+5. The workflow checks that the tag matches `package.json`, runs the suite and
+   publishes with provenance.
+
+The first publish needs an `NPM_TOKEN` repository secret (an npm token with
+publish rights). After the package exists, configure npm trusted publishing
+for this repository and workflow, and the OIDC token replaces the secret.
+Without either, the workflow skips the publish with a warning instead of
+failing the tag.
