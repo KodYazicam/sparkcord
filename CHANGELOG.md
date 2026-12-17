@@ -4,7 +4,11 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.6.0] - 2026-12-17
+
+A validation and permission minor. `sparkcord validate` now lints components, events, and plugins with the same loader and registry the runtime uses, a command can declare the permissions the bot itself must hold, and chat-input command names follow Discord's Unicode rule instead of an ASCII-only pattern.
+
+Related: [#221 - feat(cli): validate components, events and plugins too](https://github.com/KodYazicam/sparkcord/pull/221), [#223 - fix(validate): accept Discord's Unicode command names](https://github.com/KodYazicam/sparkcord/pull/223), [#225 - feat(commands): add botPermissions for the bot's own permission gate](https://github.com/KodYazicam/sparkcord/pull/225).
 
 ### Added
 
@@ -15,12 +19,16 @@ All notable changes to this project are documented here. The format follows
   missing one replies `I am missing permission: ...` instead of letting the
   command fail inside the discord.js call. `validate` and `register()` reject
   malformed values, and a DM context combined with it is reported.
+  ([#225](https://github.com/KodYazicam/sparkcord/pull/225), closes
+  [#224](https://github.com/KodYazicam/sparkcord/issues/224))
 - `sparkcord validate` accepts `--components`, `--events` and `--plugins` to
   lint the other module kinds the bot loads. Each directory goes through the
   same loader and registry/router the runtime uses, so a handler without
   `run`, an invalid or duplicate `customId`, a malformed event module, or a
   plugin with a duplicate name or non-function hook is reported in CI instead
   of at startup. The positional argument (and its output) is unchanged.
+  ([#221](https://github.com/KodYazicam/sparkcord/pull/221), closes
+  [#220](https://github.com/KodYazicam/sparkcord/issues/220))
 
 ### Fixed
 
@@ -29,6 +37,8 @@ All notable changes to this project are documented here. The format follows
   now validate, reach the slash payload, and are no longer skipped at
   registration with a console error. The lowercase requirement still applies,
   and prefix aliases stay `[a-z0-9_-]`.
+  ([#223](https://github.com/KodYazicam/sparkcord/pull/223), closes
+  [#222](https://github.com/KodYazicam/sparkcord/issues/222))
 
 ## [1.5.0] - 2026-12-17
 
