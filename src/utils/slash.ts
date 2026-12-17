@@ -428,8 +428,11 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
   // member's word; the cursor advances only for options that actually map one.
   let cursor = 0;
   spec.forEach((option) => {
-    if (!option || typeof option !== "object") return;
-    if (typeof option.name !== "string" || !option.name) return;
+    // An entry of an untyped .js definition can be a primitive or expose a
+    // throwing getter: read every field once through readField() and skip the
+    // entry exactly like a non-object one instead of aborting the invocation.
+    const name = readField(option, "name");
+    if (typeof name !== "string" || !name) return;
     const value: unknown = args[cursor];
     cursor += 1;
     if (value === undefined) return;
@@ -438,14 +441,15 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
     // abort the whole invocation. asText() covers every primitive and never
     // trusts a hostile toString.
     const raw = asText(value);
-    if (option.type === "integer" || option.type === "number") {
+    const type = readField(option, "type");
+    if (type === "integer" || type === "number") {
       // Number("") is 0: an empty quoted argument must not fabricate a zero.
       const n = raw.trim() === "" ? Number.NaN : Number(raw);
-      if (option.type === "integer") {
+      if (type === "integer") {
         // Discord's INTEGER is a safe integer. A bigger token cannot be
         // represented exactly, so keep the raw text and let
         // checkPrefixInvocation() report it instead of silently rounding.
-        setOption(out, option.name, Number.isSafeInteger(n) ? n : raw);
+        setOption(out, name, Number.isSafeInteger(n) ? n : raw);
       } else {
         // Discord's NUMBER is a double bounded by ±2^53. Number() rounds an
         // integer literal beyond the boundary onto it, so compare those
@@ -456,21 +460,21 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
           const exact = BigInt(trimmed);
           inRange = exact >= -(2n ** 53n) && exact <= 2n ** 53n;
         }
-        setOption(out, option.name, inRange ? n : raw);
+        setOption(out, name, inRange ? n : raw);
       }
       return;
     }
-    if (option.type === "boolean") {
+    if (type === "boolean") {
       // An unrecognised token stays a string instead of silently becoming
       // `false`: checkPrefixInvocation() can then report it, and a handler that
       // receives "maybe" sees the member's typo rather than a wrong `false`.
       const lower = raw.toLowerCase();
-      if (["1", "true", "yes", "on"].includes(lower)) setOption(out, option.name, true);
-      else if (["0", "false", "no", "off"].includes(lower)) setOption(out, option.name, false);
-      else setOption(out, option.name, raw);
+      if (["1", "true", "yes", "on"].includes(lower)) setOption(out, name, true);
+      else if (["0", "false", "no", "off"].includes(lower)) setOption(out, name, false);
+      else setOption(out, name, raw);
       return;
     }
-    setOption(out, option.name, raw);
+    setOption(out, name, raw);
   });
   return out;
 }
@@ -493,48 +497,45 @@ export function parsePrefixInvocation(
   if (!Array.isArray(args) || !Array.isArray(spec)) {
     return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
   }
-  const groups = spec.filter(
-    (option) => option && typeof option === "object" && option.type === "subcommandGroup",
-  );
-  const subcommands = spec.filter(
-    (option) => option && typeof option === "object" && option.type === "subcommand",
-  );
+  // Spec entries come from untyped .js modules and may expose throwing
+  // getters: read every field through readField() so one unreadable entry is
+  // simply not a group/subcommand instead of aborting the invocation.
+  const groups = spec.filter((option) => readField(option, "type") === "subcommandGroup");
+  const subcommands = spec.filter((option) => readField(option, "type") === "subcommand");
   if (!groups.length && !subcommands.length) {
     return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
   }
   const [first = "", ...rest] = args;
   const token = typeof first === "string" ? first.toLowerCase() : "";
-  const group = groups.find(
-    (option) => typeof option.name === "string" && option.name.toLowerCase() === token,
-  );
+  const nameOf = (option: unknown): string | null => {
+    const name = readField(option, "name");
+    return typeof name === "string" ? name : null;
+  };
+  const group = groups.find((option) => nameOf(option)?.toLowerCase() === token);
   if (group) {
     const [second = "", ...tail] = rest;
     // Untyped JS callers can pass a non-string token here: only the first
     // token was guarded, so a number used to throw from toLowerCase().
     const wanted = typeof second === "string" ? second.toLowerCase() : "";
-    const subcommand = (Array.isArray(group.options) ? group.options : []).find(
-      (option) =>
-        option &&
-        typeof option === "object" &&
-        option.type === "subcommand" &&
-        typeof option.name === "string" &&
-        option.name.toLowerCase() === wanted,
+    const children = readField(group, "options");
+    const subcommand = (Array.isArray(children) ? children : []).find(
+      (option) => readField(option, "type") === "subcommand" && nameOf(option)?.toLowerCase() === wanted,
     );
-    if (!subcommand) return { subcommand: null, subcommandGroup: group.name, options: {} };
+    if (!subcommand) {
+      return { subcommand: null, subcommandGroup: nameOf(group), options: {} };
+    }
     return {
-      subcommand: subcommand.name,
-      subcommandGroup: group.name,
-      options: optionsFromPrefix(tail, subcommand.options),
+      subcommand: nameOf(subcommand),
+      subcommandGroup: nameOf(group),
+      options: optionsFromPrefix(tail, readField(subcommand, "options") as CommandOption[]),
     };
   }
-  const subcommand = subcommands.find(
-    (option) => typeof option.name === "string" && option.name.toLowerCase() === token,
-  );
+  const subcommand = subcommands.find((option) => nameOf(option)?.toLowerCase() === token);
   if (!subcommand) return { subcommand: null, subcommandGroup: null, options: {} };
   return {
-    subcommand: subcommand.name,
+    subcommand: nameOf(subcommand),
     subcommandGroup: null,
-    options: optionsFromPrefix(rest, subcommand.options),
+    options: optionsFromPrefix(rest, readField(subcommand, "options") as CommandOption[]),
   };
 }
 
@@ -549,11 +550,12 @@ export interface PrefixInvocationCheck extends PrefixInvocation {
 }
 
 /** Case-insensitive option-name match that keeps untyped specs total. */
-function hasName(option: CommandOption, name: string): boolean {
+function hasName(option: unknown, name: string): boolean {
+  const optionName = readField(option, "name");
   return (
-    Boolean(option && typeof option === "object") &&
-    typeof option.name === "string" &&
-    option.name.toLowerCase() === name.toLowerCase()
+    typeof optionName === "string" &&
+    typeof name === "string" &&
+    optionName.toLowerCase() === name.toLowerCase()
   );
 }
 
@@ -563,16 +565,26 @@ function invokedOptionSpec(
   subcommandGroup: string | null,
   subcommand: string | null,
 ): CommandOption[] {
+  const optionsOf = (value: unknown): CommandOption[] => {
+    const options = readField(value, "options");
+    return Array.isArray(options) ? (options as CommandOption[]) : [];
+  };
   if (subcommandGroup) {
-    const group = spec.find((option) => option?.type === "subcommandGroup" && hasName(option, subcommandGroup));
-    const children = Array.isArray(group?.options) ? group.options : [];
+    const group = spec.find(
+      (option) => readField(option, "type") === "subcommandGroup" && hasName(option, subcommandGroup),
+    );
+    const children = optionsOf(group);
     if (!subcommand) return [];
-    const sub = children.find((option) => option?.type === "subcommand" && hasName(option, subcommand));
-    return Array.isArray(sub?.options) ? sub.options : [];
+    const sub = children.find(
+      (option) => readField(option, "type") === "subcommand" && hasName(option, subcommand),
+    );
+    return optionsOf(sub);
   }
   if (subcommand) {
-    const sub = spec.find((option) => option?.type === "subcommand" && hasName(option, subcommand));
-    return Array.isArray(sub?.options) ? sub.options : [];
+    const sub = spec.find(
+      (option) => readField(option, "type") === "subcommand" && hasName(option, subcommand),
+    );
+    return optionsOf(sub);
   }
   return spec;
 }
@@ -612,12 +624,10 @@ export function checkPrefixInvocation(
   // string where an array was expected.
   if (!Array.isArray(args) || !Array.isArray(spec)) return { ...parsed, issues };
   const words = args.filter((arg): arg is string => typeof arg === "string");
-  const hasSubcommands = spec.some(
-    (option) =>
-      option &&
-      typeof option === "object" &&
-      (option.type === "subcommand" || option.type === "subcommandGroup"),
-  );
+  const hasSubcommands = spec.some((option) => {
+    const type = readField(option, "type");
+    return type === "subcommand" || type === "subcommandGroup";
+  });
   if (hasSubcommands && parsed.subcommand === null) {
     // A command that only declares subcommands has nothing to run at the root:
     // a typo'd word used to fall through and run the root handler silently.
@@ -630,25 +640,29 @@ export function checkPrefixInvocation(
     }
   }
   for (const option of invokedOptionSpec(spec, parsed.subcommandGroup, parsed.subcommand)) {
-    if (!option || typeof option !== "object") continue;
-    if (option.type === "subcommand" || option.type === "subcommandGroup") continue;
-    const name = typeof option.name === "string" && option.name ? option.name : "";
+    // Spec entries are untyped at the edges: read each field once and skip an
+    // entry whose fields cannot be read, like the non-object guard did.
+    const type = readField(option, "type");
+    if (type === "subcommand" || type === "subcommandGroup") continue;
+    const rawName = readField(option, "name");
+    const name = typeof rawName === "string" && rawName ? rawName : "";
     if (!name) continue;
     // Read only own properties: `__proto__` is a legal option name, and a
     // plain lookup would return Object.prototype instead of "not provided".
     const value = Object.hasOwn(parsed.options, name) ? parsed.options[name] : undefined;
     if (value === undefined) {
-      if (option.required) issues.push(`Missing required option: ${name}`);
+      if (readField(option, "required")) issues.push(`Missing required option: ${name}`);
       continue;
     }
-    const choices = Array.isArray(option.choices) ? option.choices : [];
-    if (choices.length && !choices.some((choice) => choice && choice.value === value)) {
+    const rawChoices = readField(option, "choices");
+    const choices = Array.isArray(rawChoices) ? rawChoices : [];
+    if (choices.length && !choices.some((choice) => readField(choice, "value") === value)) {
       issues.push(
-        `Option ${name} must be one of: ${choices.map((choice) => showChoiceValue(choice?.value)).join(", ")}`,
+        `Option ${name} must be one of: ${choices.map((choice) => showChoiceValue(readField(choice, "value"))).join(", ")}`,
       );
       continue;
     }
-    if (option.type === "integer") {
+    if (type === "integer") {
       if (typeof value !== "number" || !Number.isInteger(value)) {
         // A whole-number token that stayed a string was kept raw because it
         // is outside the safe-integer range optionsFromPrefix() accepts.
@@ -660,7 +674,7 @@ export function checkPrefixInvocation(
             : `Option ${name} must be an integer (got ${showChoiceValue(value)})`;
         issues.push(message);
       }
-    } else if (option.type === "number") {
+    } else if (type === "number") {
       if (typeof value !== "number" || !Number.isFinite(value)) {
         // Same reasoning as integer: a finite numeric string was rejected by
         // optionsFromPrefix() for exceeding Discord's ±2^53 range.
@@ -670,7 +684,7 @@ export function checkPrefixInvocation(
             : `Option ${name} must be a number (got ${showChoiceValue(value)})`;
         issues.push(message);
       }
-    } else if (option.type === "boolean") {
+    } else if (type === "boolean") {
       if (typeof value !== "boolean") {
         issues.push(
           `Option ${name} must be a boolean (true/false/yes/no/on/off/1/0), got ${showChoiceValue(value)}`,
@@ -679,19 +693,23 @@ export function checkPrefixInvocation(
     }
     // Same bounds Discord enforces for slash options, applied to the mapped
     // prefix value: a string's length or a number's range.
+    const minLength = readField(option, "minLength");
+    const maxLength = readField(option, "maxLength");
+    const minValue = readField(option, "minValue");
+    const maxValue = readField(option, "maxValue");
     if (typeof value === "string") {
-      if (typeof option.minLength === "number" && value.length < option.minLength) {
-        issues.push(`Option ${name} must be at least ${option.minLength} characters`);
+      if (typeof minLength === "number" && value.length < minLength) {
+        issues.push(`Option ${name} must be at least ${minLength} characters`);
       }
-      if (typeof option.maxLength === "number" && value.length > option.maxLength) {
-        issues.push(`Option ${name} must be at most ${option.maxLength} characters`);
+      if (typeof maxLength === "number" && value.length > maxLength) {
+        issues.push(`Option ${name} must be at most ${maxLength} characters`);
       }
     } else if (typeof value === "number") {
-      if (typeof option.minValue === "number" && value < option.minValue) {
-        issues.push(`Option ${name} must be at least ${option.minValue}`);
+      if (typeof minValue === "number" && value < minValue) {
+        issues.push(`Option ${name} must be at least ${minValue}`);
       }
-      if (typeof option.maxValue === "number" && value > option.maxValue) {
-        issues.push(`Option ${name} must be at most ${option.maxValue}`);
+      if (typeof maxValue === "number" && value > maxValue) {
+        issues.push(`Option ${name} must be at most ${maxValue}`);
       }
     }
   }

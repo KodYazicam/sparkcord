@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Prefix option parsing stays total for unreadable spec entries:
+  `optionsFromPrefix()`, `parsePrefixInvocation()` and
+  `checkPrefixInvocation()` treat a throwing option getter as a missing field
+  and skip that entry instead of aborting the whole invocation. An unreadable
+  entry still consumes no positional word, exactly like a nameless one.
 - `sparkcord init` no longer writes through symlinks inside the target
   directory: a link to an outside directory (or a dangling file link) is kept
   untouched instead of being followed, and the command refuses to target the
