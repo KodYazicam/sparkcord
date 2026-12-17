@@ -285,7 +285,23 @@ export class SparkBot {
     if (!client?.application?.commands) {
       throw new Error("client.application.commands is not available yet. Wait for ready.");
     }
-    const payload = this.slashPayload();
+    await this.registerSlashPayload(client, this.slashPayload());
+  }
+
+  /**
+   * Registers an already-built payload.
+   *
+   * `attach()`'s ready handler reuses the payload it validated for the
+   * emptiness check instead of building it twice, which used to log every
+   * invalid command file twice.
+   */
+  private async registerSlashPayload(
+    client: SparkClientLike,
+    payload: Record<string, unknown>[],
+  ): Promise<void> {
+    if (!client?.application?.commands) {
+      throw new Error("client.application.commands is not available yet. Wait for ready.");
+    }
     // Discord rejects the whole bulk overwrite past a per-type cap, so fail
     // with a message that names the limit instead of a generic 50035.
     const counts: CommandTypeCounts = { chat: 0, user: 0, message: 0 };
@@ -332,11 +348,14 @@ export class SparkBot {
           // Discord's bulk overwrite replaces the whole command list, so an
           // empty payload deletes every registered command. An empty commands
           // dir (or a bot with only prefix commands) must not wipe them on ready;
-          // registerSlash() stays available for a deliberate clear.
-          if (!this.slashPayload().length) {
-            console.warn("[sparkcord] no slashable commands loaded; skipping slash registration");
+          // registerSlash() stays available for a deliberate clear. Build the
+          // payload once: registerSlashPayload() reuses it, so an invalid
+          // command file is reported once instead of once per call.
+          const payload = this.slashPayload();
+          if (!payload.length) {
+            console.warn("[sparkcord] no valid slashable commands loaded; skipping slash registration");
           } else {
-            await this.registerSlash(client);
+            await this.registerSlashPayload(client, payload);
           }
         } catch (error) {
           // A nullish rejection must not turn this handler into an unhandled

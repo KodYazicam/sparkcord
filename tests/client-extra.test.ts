@@ -155,6 +155,44 @@ describe("SparkBot lifecycle", () => {
     expect(registrations).toHaveLength(1);
   });
 
+  it("validates the slash payload once per ready", async () => {
+    const bot = new SparkBot({ commandsDir: commandsDir() });
+    bot.commands.register({ definition: ping, path: "ping.ts" });
+    // The registry accepts it; validate (inside slashPayload) rejects it.
+    bot.commands.register({
+      definition: { ...ping, name: "Bad Name" },
+      path: "bad.ts",
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const registrations: unknown[] = [];
+    let ready: (() => unknown) | undefined;
+    const client = {
+      user: null,
+      on: () => client,
+      once: (event: string, listener: () => unknown) => {
+        if (event === "clientReady") ready = listener;
+        return client;
+      },
+      application: {
+        commands: {
+          set: async (payload: unknown) => {
+            registrations.push(payload);
+            return [];
+          },
+        },
+      },
+    };
+
+    bot.attach(client);
+    await ready?.();
+
+    // The invalid file is reported once, not once for the emptiness check and
+    // once for the registration, and the valid command is still registered.
+    expect(error.mock.calls.filter((args) => String(args[0]).includes("bad.ts"))).toHaveLength(1);
+    expect(registrations).toHaveLength(1);
+    expect(registrations[0]).toEqual([expect.objectContaining({ name: "ping" })]);
+  });
+
   it("can listen for the legacy ready event instead of clientReady", async () => {
     const bot = new SparkBot({ commandsDir: commandsDir(), readyEvent: "ready" });
     bot.commands.register({ definition: ping, path: "ping.ts" });

@@ -13,6 +13,9 @@ All notable changes to this project are documented here. The format follows
   untouched instead of being followed, and the command refuses to target the
   sparkcord package checkout itself, where it would have scaffolded over the
   framework and pointed its dependency at `file:.`.
+- The ready handler builds the slash payload once and reuses it, so an invalid
+  command file is no longer reported twice, and the skip warning now says that
+  no *valid* slashable command was loaded instead of claiming none were.
 
 ## [1.4.1] - 2026-12-17
 
