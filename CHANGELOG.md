@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Module discovery no longer follows a symlink out of the configured directory
+  (`commandsDir`, `eventsDir`, `componentsDir`, `pluginsDir`): only files whose
+  canonical path is inside it are imported. A directory that is itself reached
+  through a symlink still works, and broken links or cycles are still skipped.
 - `CommandRegistry` rejects a command whose `kind` is not `slash`, `prefix` or
   `both`, or whose `guildOnly`, `ownerOnly` or `nsfw` flag is not a boolean,
   instead of registering a command whose routing and access checks disagree.
