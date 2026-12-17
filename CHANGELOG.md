@@ -4,12 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.4.1] - 2026-12-17
+
+A hardening patch for the framework runtime. Module discovery is confined to
+the configured module directories, the command registry rejects invalid kinds
+and non-boolean flags, autocomplete responses are filtered to what Discord
+accepts, the exported entry points tolerate nullish arguments, and
+interaction/message routing stays total on malformed payloads. The migration
+guide now notes that a command's own `contexts` list replaces the deprecated
+`dm_permission` flag.
+
+Related: [#193 - docs(migration): note that contexts replace dm_permission](https://github.com/KodYazicam/sparkcord/pull/193), [#198 - fix(loaders): confine module discovery to the module directory](https://github.com/KodYazicam/sparkcord/pull/198), [#199 - fix(registry): reject invalid kind and non-boolean flags](https://github.com/KodYazicam/sparkcord/pull/199), [#200 - fix(autocomplete): cap and validate choices before responding](https://github.com/KodYazicam/sparkcord/pull/200), [#201 - fix(client): keep interaction and message routing total](https://github.com/KodYazicam/sparkcord/pull/201), [#203 - fix(runtime): tolerate nullish arguments at exported entry points](https://github.com/KodYazicam/sparkcord/pull/203).
 
 ### Changed
 
 - The migration guide notes that a command's own `contexts` list replaces the
   deprecated `dm_permission` flag.
+  ([#193](https://github.com/KodYazicam/sparkcord/pull/193))
 
 ### Fixed
 
@@ -17,21 +28,26 @@ All notable changes to this project are documented here. The format follows
   (`commandsDir`, `eventsDir`, `componentsDir`, `pluginsDir`): only files whose
   canonical path is inside it are imported. A directory that is itself reached
   through a symlink still works, and broken links or cycles are still skipped.
+  ([#198](https://github.com/KodYazicam/sparkcord/pull/198))
 - `CommandRegistry` rejects a command whose `kind` is not `slash`, `prefix` or
   `both`, or whose `guildOnly`, `ownerOnly` or `nsfw` flag is not a boolean,
   instead of registering a command whose routing and access checks disagree.
+  ([#199](https://github.com/KodYazicam/sparkcord/pull/199))
 - Autocomplete responses are filtered to what Discord accepts (at most 25
   choices, 1-100 character names, string or finite number values) instead of
   sending a handler's array verbatim, so one malformed entry no longer makes
   Discord reject the whole response and close the picker empty.
+  ([#200](https://github.com/KodYazicam/sparkcord/pull/200))
 - `new SparkBot(...)`, `runCli()` and `listModules()` name or tolerate a
   nullish argument instead of throwing a native TypeError: the constructor
   reports the options object it needs, the CLI treats a missing argv as an
   empty one, and module discovery returns `[]` for a non-string path.
+  ([#203](https://github.com/KodYazicam/sparkcord/pull/203))
 - `handleInteraction` and `handleMessage` resolve to `{ ok: false, reason }`
   instead of rejecting when a malformed payload has a property getter that
   throws, and `interactionKind` / `customIdHead` treat such a read as a missing
   field.
+  ([#201](https://github.com/KodYazicam/sparkcord/pull/201))
 
 ## [1.4.0] - 2026-12-17
 
