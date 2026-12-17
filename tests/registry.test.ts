@@ -126,6 +126,43 @@ describe("registry name/alias collisions", () => {
   });
 });
 
+describe("registry definition flags", () => {
+  it("rejects an unknown command kind without registering the command", () => {
+    const reg = new CommandRegistry();
+    for (const kind of ["banana", null, 7]) {
+      const malformed = { ...command({ name: "oops" }), kind } as unknown as CommandDefinition;
+      expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(/Invalid kind/);
+      expect(reg.resolve("oops")).toBeUndefined();
+    }
+  });
+
+  it("rejects a non-boolean gate instead of routing it by truthiness", () => {
+    for (const field of ["guildOnly", "ownerOnly", "nsfw"] as const) {
+      const reg = new CommandRegistry();
+      const malformed = { ...command({ name: "oops" }), [field]: "yes" } as unknown as CommandDefinition;
+      expect(() => reg.register({ definition: malformed, path: "oops.ts" })).toThrow(
+        new RegExp(`Invalid ${field}`),
+      );
+      expect(reg.resolve("oops")).toBeUndefined();
+    }
+  });
+
+  it("keeps valid flags registered", () => {
+    const reg = new CommandRegistry();
+    reg.register({
+      definition: command({ name: "ok", kind: "prefix", guildOnly: true, ownerOnly: false, nsfw: true }),
+      path: "ok.ts",
+    });
+
+    expect(reg.resolve("ok")?.definition).toMatchObject({
+      kind: "prefix",
+      guildOnly: true,
+      ownerOnly: false,
+      nsfw: true,
+    });
+  });
+});
+
 describe("validate name/alias collisions", () => {
   it("reports a command name that shadows an earlier alias and fails the CLI", async () => {
     const dir = mkdtempSync(join(tmpdir(), "sparkcord-alias-collision-"));

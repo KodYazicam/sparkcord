@@ -26,6 +26,20 @@ export class CommandRegistry {
       throw new Error(`Invalid command type for ${name}: expected "chat", "user", or "message"`);
     }
     const type: CommandType = rawType === "user" || rawType === "message" ? rawType : "chat";
+    // `kind` decides both routing (prefixable/slashable) and the payload, and
+    // the boolean gates are read by checkCommandAccess(): a typo'd kind used to
+    // route as "both", and a truthy string such as guildOnly: "yes" denied the
+    // command in DMs while toSlashPayload() still advertised it there.
+    const rawKind: unknown = command.definition.kind;
+    if (rawKind !== undefined && rawKind !== "slash" && rawKind !== "prefix" && rawKind !== "both") {
+      throw new Error(`Invalid kind for ${name}: expected "slash", "prefix", or "both"`);
+    }
+    for (const field of ["guildOnly", "ownerOnly", "nsfw"] as const) {
+      const value: unknown = command.definition[field];
+      if (value !== undefined && typeof value !== "boolean") {
+        throw new Error(`Invalid ${field} for ${name}: expected a boolean`);
+      }
+    }
     if (type !== "chat" && command.definition.kind === "prefix") {
       throw new Error(`Invalid kind for ${name}: context menu commands are slash-only`);
     }
