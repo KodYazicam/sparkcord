@@ -32,6 +32,12 @@ Related: [#221 - feat(cli): validate components, events and plugins too](https:/
 
 ### Fixed
 
+- A command gated only with `botPermissions` is registered with
+  `dm_permission: false`, exactly like `permissions` and `guildOnly`: Discord
+  no longer offers it in DMs, where `checkCommandAccess()` always denies it
+  because guild permissions do not exist. `toSlashPayload()` also rejects a
+  malformed `botPermissions` value instead of registering the command as
+  DM-visible. ([#226](https://github.com/KodYazicam/sparkcord/issues/226))
 - Chat-input command names follow Discord's documented Unicode rule instead of
   an ASCII-only pattern: names such as `yardım`, `помощь`, `नमस्ते` or `ทดสอบ`
   now validate, reach the slash payload, and are no longer skipped at

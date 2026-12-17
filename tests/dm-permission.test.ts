@@ -38,9 +38,53 @@ describe("guild-only slash registration", () => {
     );
   });
 
+  it("hides bot-permission-gated commands from DMs too", () => {
+    // checkCommandAccess denies a botPermissions-gated command outside a guild
+    // exactly like a member-permission gate: guild permissions do not exist in
+    // DMs, so the picker must not offer it there either.
+    const gated = { ...guildOnly, guildOnly: false, botPermissions: ["BanMembers"] };
+    expect(toSlashPayload(gated).dm_permission).toBe(false);
+    expect(toSlashPayload({ ...gated, guildOnly: true }).dm_permission).toBe(false);
+  });
+
+  it("hides a bot-permission-gated context menu from DMs", () => {
+    const payload = toSlashPayload({
+      ...guildOnly,
+      type: "user",
+      guildOnly: false,
+      botPermissions: ["ManageMessages"],
+    });
+    expect(payload.type).toBe(2);
+    expect(payload.dm_permission).toBe(false);
+  });
+
+  it("keeps Discord's DM default when the bot permissions list is empty", () => {
+    expect(
+      toSlashPayload({ ...guildOnly, guildOnly: false, botPermissions: [] }),
+    ).not.toHaveProperty("dm_permission");
+  });
+
+  it("rejects a malformed bot permissions field while building the payload", () => {
+    // Same contract as `permissions`: the payload builder normalises the field
+    // instead of silently registering a command whose gate cannot be checked.
+    expect(() =>
+      toSlashPayload({ ...guildOnly, botPermissions: "BanMembers" as never }),
+    ).toThrow(/Invalid botPermissions/);
+  });
+
   it("keeps the flag when SparkBot builds the registration payload", () => {
     const bot = new SparkBot({ commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")), autoRegister: false });
     bot.commands.register({ definition: guildOnly, path: "ban.ts" });
+    const [payload] = bot.slashPayload();
+    expect(payload.dm_permission).toBe(false);
+  });
+
+  it("keeps the flag for a bot-permission gate in SparkBot's payload", () => {
+    const bot = new SparkBot({ commandsDir: mkdtempSync(join(tmpdir(), "sparkcord-")), autoRegister: false });
+    bot.commands.register({
+      definition: { ...guildOnly, guildOnly: false, botPermissions: ["BanMembers"] },
+      path: "ban.ts",
+    });
     const [payload] = bot.slashPayload();
     expect(payload.dm_permission).toBe(false);
   });

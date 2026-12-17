@@ -5,7 +5,7 @@ import type {
   IntegrationType,
   InteractionContext,
 } from "../types.js";
-import { defaultMemberPermissions } from "./discord-permissions.js";
+import { botPermissionNames, defaultMemberPermissions } from "./discord-permissions.js";
 
 /** Discord's ApplicationCommandType values for the three command flavours. */
 const COMMAND_TYPE_MAP: Record<CommandType, number> = { chat: 1, user: 2, message: 3 };
@@ -205,14 +205,16 @@ export function toSlashPayload(command: CommandDefinition): Record<string, unkno
   }
   // Discord defaults dm_permission to true. A command that can only run in a
   // guild must opt out or it stays visible in the DM picker and is only
-  // rejected at runtime. A permissions gate is guild-only too: guild
-  // permissions do not exist in DMs, so checkCommandAccess always denies it.
+  // rejected at runtime. Both permission gates are guild-only too: guild
+  // permissions do not exist in DMs, so checkCommandAccess always denies them.
   // `contexts` supersedes the deprecated dm_permission field: when the command
   // declares its own contexts, send them alone instead of a contradictory pair.
-  // `defaultMemberPermissions` also normalises the field, so a malformed
-  // `permissions` value throws here instead of registering the command public.
+  // `defaultMemberPermissions` / `botPermissionNames` also normalise their
+  // fields, so a malformed list throws here instead of registering the command
+  // as public (member gate) or DM-visible (bot gate).
   const gated = defaultMemberPermissions(command);
-  if (!contexts && (command.guildOnly === true || gated !== undefined)) {
+  const botGated = botPermissionNames(command).length > 0;
+  if (!contexts && (command.guildOnly === true || gated !== undefined || botGated)) {
     payload["dm_permission"] = false;
   }
   if (gated !== undefined) {
