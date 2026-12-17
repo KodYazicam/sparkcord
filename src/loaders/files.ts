@@ -1,5 +1,5 @@
 import { readdirSync, realpathSync, statSync } from "node:fs";
-import { join, extname } from "node:path";
+import { isAbsolute, join, extname, relative, resolve, sep } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { CommandDefinition, EventDefinition, LoadedCommand, LoadedEvent } from "../types.js";
 import type { AutocompleteHandler, ComponentHandler } from "../utils/interactions.js";
@@ -12,23 +12,43 @@ const CODE_EXT = new Set([".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"]);
 // Colocated unit tests and declarations must never be imported as command/event modules.
 const SKIP_MODULE = /\.d\.[cm]?ts$|\.(?:test|spec)\.[cm]?[jt]s$/;
 
+/** Canonical path of `path`, or null when it does not resolve (broken link, missing entry). */
+function realPath(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/** True when `candidate` is `root` itself or lives below it, on every platform. */
+function isInside(root: string, candidate: string): boolean {
+  const rel = relative(root, candidate);
+  if (rel === "") return true;
+  // A different Windows drive comes back absolute; ".." (or a ".." segment)
+  // means the candidate is above the root. A sibling merely *named* "..foo"
+  // is still inside, so compare whole segments instead of a prefix.
+  return !isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`);
+}
+
 export function listModules(dir: string): string[] {
   const out: string[] = [];
-  walk(dir, out, new Set());
+  // Compare every entry against the canonical root: a commands directory that
+  // is itself a symlink must still accept its own files, while a link inside
+  // it that points elsewhere must not.
+  const root = realPath(dir) ?? resolve(dir);
+  walk(dir, out, new Set(), root);
   return out.sort();
 }
 
-function walk(dir: string, out: string[], seen: Set<string>): void {
+function walk(dir: string, out: string[], seen: Set<string>, root: string): void {
   // Track the canonical directory, not the lexical path: a symlink that points
   // back into an ancestor would otherwise recurse until ENAMETOOLONG or a
   // stack overflow instead of stopping at the first repeat.
-  let real = dir;
-  try {
-    real = realpathSync(dir);
-  } catch {
-    // The directory may be unreadable or vanish mid-walk; the lexical path is
-    // still a safe key for this pass.
-  }
+  const real = realPath(dir) ?? dir;
+  // Never read or import outside the directory the caller pointed us at: a
+  // symlink in the tree can otherwise pull in arbitrary code from elsewhere.
+  if (!isInside(root, real)) return;
   if (seen.has(real)) return;
   seen.add(real);
   let entries;
@@ -52,11 +72,15 @@ function walk(dir: string, out: string[], seen: Set<string>): void {
       continue;
     }
     if (stat.isDirectory()) {
-      walk(abs, out, seen);
+      walk(abs, out, seen, root);
       continue;
     }
     if (!CODE_EXT.has(extname(name))) continue;
     if (SKIP_MODULE.test(name)) continue;
+    // statSync() followed the link; only hand import() a file that really lives
+    // inside the module directory.
+    const realFile = realPath(abs);
+    if (!realFile || !isInside(root, realFile)) continue;
     out.push(abs);
   }
 }

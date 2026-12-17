@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows
 - The migration guide notes that a command's own `contexts` list replaces the
   deprecated `dm_permission` flag.
 
+### Fixed
+
+- Module discovery no longer follows a symlink out of the configured directory
+  (`commandsDir`, `eventsDir`, `componentsDir`, `pluginsDir`): only files whose
+  canonical path is inside it are imported. A directory that is itself reached
+  through a symlink still works, and broken links or cycles are still skipped.
+
 ## [1.4.0] - 2026-12-17
 
 A commands and packaging minor. A command can declare Discord's `contexts` and
