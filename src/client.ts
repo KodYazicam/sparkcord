@@ -130,7 +130,14 @@ function normalizeInvocationContext(source: object): InvocationContext {
   };
   if (botPermissions !== undefined) normalized.botPermissions = permissionNameSet(botPermissions);
   if (Array.isArray(args)) {
-    normalized.args = args.filter((arg): arg is string => typeof arg === "string");
+    // A Proxy around an array is still an Array to Array.isArray, but reading
+    // its filter method can throw: an unreadable args array contributes no
+    // words instead of rejecting the whole invoke().
+    try {
+      normalized.args = args.filter((arg): arg is string => typeof arg === "string");
+    } catch {
+      // Keep args undefined, the documented "no prefix words" shape.
+    }
   }
   if (commandType === "chat" || commandType === "user" || commandType === "message") {
     normalized.commandType = commandType;

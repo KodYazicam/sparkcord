@@ -316,6 +316,39 @@ function readField(target: unknown, key: string): unknown {
   }
 }
 
+/**
+ * Entries of an untyped array, copied through guarded index reads.
+ *
+ * These helpers accept `string[]` / `CommandOption[]` from plain JavaScript
+ * callers, hand-built specs and raw payloads. A Proxy around an array is still
+ * an Array to `Array.isArray`, but reading one of its methods (`spec.filter`)
+ * or iterating it (`const [first] = args`) can throw from a trap. Reading the
+ * copy index by index turns an unreadable entry into a missing one, exactly
+ * like readField() does for object fields.
+ */
+function arrayEntries(value: unknown): unknown[] {
+  if (!Array.isArray(value)) return [];
+  const out: unknown[] = [];
+  let length: unknown;
+  try {
+    length = (value as unknown[]).length;
+  } catch {
+    return out;
+  }
+  if (typeof length !== "number" || !Number.isFinite(length)) return out;
+  // A Proxy can report any length; cap the copy so a hostile one cannot make
+  // the helper allocate without bound. Discord caps a command at 25 options.
+  const count = Math.min(Math.max(Math.trunc(length), 0), 10_000);
+  for (let index = 0; index < count; index += 1) {
+    try {
+      out.push((value as unknown[])[index]);
+    } catch {
+      // Unreadable entry: treated as missing, like a non-object one.
+    }
+  }
+  return out;
+}
+
 function optionData(raw: unknown): SlashOptionData[] {
   const data = readField(readField(raw, "options"), "data");
   return Array.isArray(data) ? (data as SlashOptionData[]) : [];
@@ -421,23 +454,25 @@ function asText(value: unknown): string {
 export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   // Same reasoning as toSlashPayload: keep the helper total for callers that
-  // pass an untyped .js definition instead of a validated one.
-  if (!Array.isArray(args) || !Array.isArray(spec)) return out;
+  // pass an untyped .js definition instead of a validated one. Copying both
+  // lists first means every read below is a plain array access.
+  const words = arrayEntries(args);
+  const specEntries = arrayEntries(spec);
   // A nameless entry cannot be addressed by a handler and is already reported
   // by validate: mapping it would store the argument under the literal key
   // "undefined" and shadow nothing useful. It must not consume a positional
   // argument either, or every option after it would receive the previous
   // member's word; the cursor advances only for options that actually map one.
   let cursor = 0;
-  spec.forEach((option) => {
+  for (const option of specEntries) {
     // An entry of an untyped .js definition can be a primitive or expose a
     // throwing getter: read every field once through readField() and skip the
     // entry exactly like a non-object one instead of aborting the invocation.
     const name = readField(option, "name");
-    if (typeof name !== "string" || !name) return;
-    const value: unknown = args[cursor];
+    if (typeof name !== "string" || !name) continue;
+    const value: unknown = words[cursor];
     cursor += 1;
-    if (value === undefined) return;
+    if (value === undefined) continue;
     // Positional args are typed string[], but the helper is exported to plain
     // JavaScript: boolean coercion used to call toLowerCase() on a number and
     // abort the whole invocation. asText() covers every primitive and never
@@ -464,7 +499,7 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
         }
         setOption(out, name, inRange ? n : raw);
       }
-      return;
+      continue;
     }
     if (type === "boolean") {
       // An unrecognised token stays a string instead of silently becoming
@@ -474,10 +509,10 @@ export function optionsFromPrefix(args: string[], spec: CommandOption[] = []): R
       if (["1", "true", "yes", "on"].includes(lower)) setOption(out, name, true);
       else if (["0", "false", "no", "off"].includes(lower)) setOption(out, name, false);
       else setOption(out, name, raw);
-      return;
+      continue;
     }
     setOption(out, name, raw);
-  });
+  }
   return out;
 }
 
@@ -496,18 +531,23 @@ export function parsePrefixInvocation(
   args: string[],
   spec: CommandOption[] = [],
 ): PrefixInvocation {
-  if (!Array.isArray(args) || !Array.isArray(spec)) {
-    return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
-  }
+  // Copy both untyped lists through guarded reads: the array methods and the
+  // destructuring below then work on plain arrays (see arrayEntries()).
+  const words = arrayEntries(args);
+  const specEntries = arrayEntries(spec);
   // Spec entries come from untyped .js modules and may expose throwing
   // getters: read every field through readField() so one unreadable entry is
   // simply not a group/subcommand instead of aborting the invocation.
-  const groups = spec.filter((option) => readField(option, "type") === "subcommandGroup");
-  const subcommands = spec.filter((option) => readField(option, "type") === "subcommand");
+  const groups = specEntries.filter((option) => readField(option, "type") === "subcommandGroup");
+  const subcommands = specEntries.filter((option) => readField(option, "type") === "subcommand");
   if (!groups.length && !subcommands.length) {
-    return { subcommand: null, subcommandGroup: null, options: optionsFromPrefix(args, spec) };
+    return {
+      subcommand: null,
+      subcommandGroup: null,
+      options: optionsFromPrefix(words as string[], specEntries as CommandOption[]),
+    };
   }
-  const [first = "", ...rest] = args;
+  const [first = "", ...rest] = words;
   const token = typeof first === "string" ? first.toLowerCase() : "";
   const nameOf = (option: unknown): string | null => {
     const name = readField(option, "name");
@@ -519,8 +559,8 @@ export function parsePrefixInvocation(
     // Untyped JS callers can pass a non-string token here: only the first
     // token was guarded, so a number used to throw from toLowerCase().
     const wanted = typeof second === "string" ? second.toLowerCase() : "";
-    const children = readField(group, "options");
-    const subcommand = (Array.isArray(children) ? children : []).find(
+    const children = arrayEntries(readField(group, "options"));
+    const subcommand = children.find(
       (option) => readField(option, "type") === "subcommand" && nameOf(option)?.toLowerCase() === wanted,
     );
     if (!subcommand) {
@@ -529,7 +569,10 @@ export function parsePrefixInvocation(
     return {
       subcommand: nameOf(subcommand),
       subcommandGroup: nameOf(group),
-      options: optionsFromPrefix(tail, readField(subcommand, "options") as CommandOption[]),
+      options: optionsFromPrefix(
+        tail as string[],
+        readField(subcommand, "options") as CommandOption[],
+      ),
     };
   }
   const subcommand = subcommands.find((option) => nameOf(option)?.toLowerCase() === token);
@@ -537,7 +580,7 @@ export function parsePrefixInvocation(
   return {
     subcommand: nameOf(subcommand),
     subcommandGroup: null,
-    options: optionsFromPrefix(rest, readField(subcommand, "options") as CommandOption[]),
+    options: optionsFromPrefix(rest as string[], readField(subcommand, "options") as CommandOption[]),
   };
 }
 
@@ -568,8 +611,9 @@ function invokedOptionSpec(
   subcommand: string | null,
 ): CommandOption[] {
   const optionsOf = (value: unknown): CommandOption[] => {
-    const options = readField(value, "options");
-    return Array.isArray(options) ? (options as CommandOption[]) : [];
+    // Same guarded copy as the other list reads: a malformed options field is
+    // an empty branch, not a throwing `.find` below.
+    return arrayEntries(readField(value, "options")) as CommandOption[];
   };
   if (subcommandGroup) {
     const group = spec.find(
@@ -619,14 +663,18 @@ export function checkPrefixInvocation(
   args: string[],
   spec: CommandOption[] = [],
 ): PrefixInvocationCheck {
-  const parsed = parsePrefixInvocation(args, spec);
+  // Copy both untyped lists first: every array method below (filter, some,
+  // map) then runs on a plain array instead of a Proxy that can throw.
+  const wordList = arrayEntries(args);
+  const specEntries = arrayEntries(spec);
+  const parsed = parsePrefixInvocation(wordList as string[], specEntries as CommandOption[]);
   const issues: string[] = [];
   // Both parameters reach this helper from untyped callers: keep the same
   // total behaviour as parsePrefixInvocation() instead of throwing on a
   // string where an array was expected.
   if (!Array.isArray(args) || !Array.isArray(spec)) return { ...parsed, issues };
-  const words = args.filter((arg): arg is string => typeof arg === "string");
-  const hasSubcommands = spec.some((option) => {
+  const words = wordList.filter((arg): arg is string => typeof arg === "string");
+  const hasSubcommands = specEntries.some((option) => {
     const type = readField(option, "type");
     return type === "subcommand" || type === "subcommandGroup";
   });
@@ -641,7 +689,7 @@ export function checkPrefixInvocation(
       issues.push(`Unknown subcommand: ${words[1]}`);
     }
   }
-  for (const option of invokedOptionSpec(spec, parsed.subcommandGroup, parsed.subcommand)) {
+  for (const option of invokedOptionSpec(specEntries as CommandOption[], parsed.subcommandGroup, parsed.subcommand)) {
     // Spec entries are untyped at the edges: read each field once and skip an
     // entry whose fields cannot be read, like the non-object guard did.
     const type = readField(option, "type");
@@ -657,7 +705,7 @@ export function checkPrefixInvocation(
       continue;
     }
     const rawChoices = readField(option, "choices");
-    const choices = Array.isArray(rawChoices) ? rawChoices : [];
+    const choices = arrayEntries(rawChoices);
     if (choices.length && !choices.some((choice) => readField(choice, "value") === value)) {
       issues.push(
         `Option ${name} must be one of: ${choices.map((choice) => showChoiceValue(readField(choice, "value"))).join(", ")}`,
@@ -727,7 +775,15 @@ export async function replyTo(raw: unknown, content: string, extra?: { ephemeral
     replied?: boolean;
     channel?: { send?: (payload: unknown) => unknown };
   };
-  const payload = extra?.ephemeral ? { content, ephemeral: true } : content;
+  // `extra` reaches this helper from plain JavaScript too: an object with a
+  // throwing `ephemeral` getter is a missing option, not a rejected reply.
+  let ephemeral = false;
+  try {
+    ephemeral = Boolean(extra?.ephemeral);
+  } catch {
+    ephemeral = false;
+  }
+  const payload = ephemeral ? { content, ephemeral: true } : content;
   try {
     // A deferred interaction must be completed with editReply(). followUp()
     // posts a second message and leaves the "Bot is thinking…" placeholder in

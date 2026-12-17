@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Exported helpers no longer throw for hostile collections. A `Proxy` around
+  an array passes `Array.isArray()` but can throw on any read: `optionsFromPrefix`,
+  `parsePrefixInvocation` and `checkPrefixInvocation` now copy their argument
+  and option lists through guarded index reads instead of trusting array
+  methods, elements or destructuring, and an unreadable `choices` list is
+  empty. An iterator that throws from `next()` (or from `return()` when a
+  caller stops early) stops `groupCommandsByCategory` / `renderHelp` and the
+  permission helpers after the entries already yielded instead of escaping
+  from a helper documented to be total. `replyTo()` treats an unreadable
+  `extra` as no options, and `SparkBot#invoke()` treats an unreadable `args`
+  array as no words.
+  ([#234](https://github.com/KodYazicam/sparkcord/issues/234))
+
 ## [1.6.1] - 2026-12-17
 
 A contract and CLI-safety patch. `invoke()` keeps its documented context contract for untyped callers, `sparkcord init` refuses to write through a symlinked `package.json`, interaction helpers treat unreadable payload fields as missing, and a command gated only with `botPermissions` is registered as unavailable in DMs.
