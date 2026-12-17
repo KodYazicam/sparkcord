@@ -4,7 +4,9 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.7.0] - 2026-12-17
+
+A context and help minor. Handlers receive the invoking member's and guild's locale, a `defer()` helper for slow interactions, and a `SparkBot`-typed `bot`; the help lists a command's subcommands; prefix mentions resolve to ids exactly like slash values; and exported helpers stay total for hostile collections.
 
 ### Added
 
