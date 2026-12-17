@@ -280,7 +280,7 @@ export default {
 
 An event handler may throw or reject; sparkcord contains it. The listener logs `[sparkcord] event <name> failed: …` and returns normally, so one broken event module cannot become an unhandled rejection that terminates the process.
 
-Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched, and a second handler for the same id or command throws instead of silently replacing the first. Component handlers receive `{ raw, customId, args, values, fields, bot, guildId, inGuild, locale, guildLocale, memberPermissions, userId, reply }`: `values` holds a select menu's chosen values, `fields` maps a modal's submitted text inputs by customId, `reply()` never throws, and the permission fields work with the exported `hasPermission` / `isOwner` helpers.
+Button / any select menu (string, user, role, mentionable, channel) / modal / autocomplete: `bot.interactions.onComponent({ customId: "ticket", run })` and `onAutocomplete({ command: "ban", run })`. `customId` first segment is allowlisted (`[a-zA-Z0-9-]`); an invalid id is rejected by `onComponent()` and never dispatched, and a second handler for the same id or command throws instead of silently replacing the first. Component handlers receive `{ raw, customId, args, values, fields, bot, guildId, inGuild, locale, guildLocale, memberPermissions, userId, reply, defer }`: `values` holds a select menu's chosen values, `fields` maps a modal's submitted text inputs by customId, `reply()` never throws, and the permission fields work with the exported `hasPermission` / `isOwner` helpers.
 
 Prefer files? Pass `componentsDir` and drop one handler per file:
 
@@ -364,9 +364,10 @@ import type { CommandContext } from "sparkcord";
 // ctx.subcommand       invoked subcommand name, or null
 // ctx.subcommandGroup  invoked subcommand group name, or null
 // ctx.reply(text, { ephemeral })
+// ctx.defer({ ephemeral })  acknowledge first for slow commands
 ```
 
-`ctx.reply()` sends the first response. If the command acknowledged early with `ctx.raw.deferReply()`, the next `ctx.reply()` completes that deferred reply with `editReply()` instead of posting a second message, so the user never keeps a stale "Bot is thinking…" placeholder. After a reply was sent, further `ctx.reply()` calls use `followUp()`.
+`ctx.reply()` sends the first response. If the command acknowledged early with `ctx.raw.deferReply()` (or `ctx.defer()`), the next `ctx.reply()` completes that deferred reply with `editReply()` instead of posting a second message, so the user never keeps a stale "Bot is thinking…" placeholder. After a reply was sent, further `ctx.reply()` calls use `followUp()`. `ctx.defer()` resolves `false` when there is nothing to defer (a prefix message, an expired interaction), so a slow command can always fall back to a normal reply.
 
 If `run` throws, sparkcord catches it, replies (when `denyReplies` is on), and returns `{ ok: false, reason }` instead of crashing the process.
 
