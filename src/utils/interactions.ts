@@ -1,5 +1,6 @@
 import { deferTo, replyTo, subcommandsFromSlash } from "./slash.js";
 import { isDiscordLocale, type DiscordLocale } from "./locales.js";
+import type { SparkBot } from "../client.js";
 
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
 
@@ -385,7 +386,7 @@ export interface ComponentContext extends HandlerContextBase {
   values: string[];
   /** Submitted modal text inputs by customId; {} for buttons and select menus. */
   fields: Record<string, string>;
-  bot: unknown;
+  bot: SparkBot;
   /** Replies through the same never-throwing helper as the command context. */
   reply: (content: string, extra?: { ephemeral?: boolean }) => Promise<unknown>;
   /** Acknowledges the interaction; false when it cannot (already acknowledged, expired). */
@@ -408,7 +409,7 @@ export interface AutocompleteContext extends HandlerContextBase {
    * type number (3 string, 4 integer, 10 number) and typed value.
    */
   focusedOption: { name: string; type: number | null; value: string } | null;
-  bot: unknown;
+  bot: SparkBot;
   /** Acknowledges the picker; an expired or already-acknowledged call is ignored. */
   respond: (choices: unknown[]) => Promise<unknown>;
 }
@@ -643,7 +644,7 @@ export class InteractionRouter {
         raw,
         focused: focused.value,
         focusedOption: focused.option,
-        bot,
+        bot: bot as SparkBot,
         commandName,
         subcommand,
         subcommandGroup,
@@ -670,7 +671,7 @@ export class InteractionRouter {
         raw,
         customId,
         args,
-        bot,
+        bot: bot as SparkBot,
         ...handlerContextOf(raw),
         values: selectValues(raw),
         fields: modalFields(raw),

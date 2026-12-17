@@ -1,4 +1,5 @@
 import type { SparkPlugin } from "./plugins.js";
+import type { SparkBot } from "./client.js";
 import type { DiscordLocale } from "./utils/locales.js";
 
 export type CommandKind = "slash" | "prefix" | "both";
@@ -81,7 +82,7 @@ export interface CommandOption {
 }
 
 export interface CommandContext {
-  bot: unknown;
+  bot: SparkBot;
   command: CommandDefinition<CommandContext>;
   userId: string;
   /** Guild the interaction/message came from, or null in DMs. */

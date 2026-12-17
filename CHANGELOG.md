@@ -35,6 +35,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `CommandContext.bot`, `ComponentContext.bot` and `AutocompleteContext.bot`
+  are typed `SparkBot` instead of `unknown`: the runtime always passes the bot
+  instance, and the README already documented it that way. Handlers no longer
+  need a cast to reach `bot.commands`, `bot.options` or `bot.plugins`.
+  `InteractionRouter#dispatch(raw, bot)` keeps its opaque `unknown` parameter.
+  ([#244](https://github.com/KodYazicam/sparkcord/issues/244))
 - Prefix `user`, `role`, `channel` and `mentionable` options resolve a Discord
   mention to its id (`<@123>` / `<@!123>` / `<@&123>` / `<#123>` -> `"123"`),
   the same value Discord sends for that option on a slash invocation.
