@@ -766,6 +766,34 @@ describe("loader robustness", () => {
 
     expect(listModules(dir).some((p) => p.endsWith("ping.js"))).toBe(true);
   });
+
+  it.skipIf(process.platform === "win32")("does not follow a file symlink outside the module directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-outside-file-"));
+    const outside = mkdtempSync(join(tmpdir(), "sparkcord-outside-target-"));
+    writeFileSync(join(dir, "ping.js"), "export default {}");
+    writeFileSync(join(outside, "evil.js"), "export default {}");
+    symlinkSync(join(outside, "evil.js"), join(dir, "evil.js"));
+
+    expect(listModules(dir)).toEqual([join(dir, "ping.js")]);
+  });
+
+  it.skipIf(process.platform === "win32")("does not follow a directory symlink outside the module directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-outside-dir-"));
+    const outside = mkdtempSync(join(tmpdir(), "sparkcord-outside-target-"));
+    writeFileSync(join(dir, "ping.js"), "export default {}");
+    writeFileSync(join(outside, "evil.js"), "export default {}");
+    symlinkSync(outside, join(dir, "linked"), "dir");
+
+    expect(listModules(dir)).toEqual([join(dir, "ping.js")]);
+  });
+
+  it.skipIf(process.platform === "win32")("keeps following a symlink that stays inside the module directory", () => {
+    const dir = mkdtempSync(join(tmpdir(), "sparkcord-inside-link-"));
+    writeFileSync(join(dir, "real.js"), "export default {}");
+    symlinkSync(join(dir, "real.js"), join(dir, "alias.js"));
+
+    expect(listModules(dir)).toEqual([join(dir, "alias.js"), join(dir, "real.js")]);
+  });
 });
 
 describe("factory loading", () => {

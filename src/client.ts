@@ -19,6 +19,7 @@ import {
   interactionKind,
   memberPermissionsOf,
   messageMemberPermissions,
+  normalizeAutocompleteChoices,
 } from "./utils/interactions.js";
 import { commandLimitIssues, validateDefinition, type CommandTypeCounts } from "./validate.js";
 import type {
@@ -465,10 +466,10 @@ export class SparkBot {
       // picker pending until it timed out, while a denied member already got an
       // empty list. Close it the same way; a second acknowledgement (the
       // handler already responded) throws and is ignored.
-      const acknowledgeAutocomplete = async (choices: unknown[] = []): Promise<void> => {
+      const acknowledgeAutocomplete = async (choices: unknown = []): Promise<void> => {
         if (kind !== "autocomplete") return;
         try {
-          await ix.respond?.(choices);
+          await ix.respond?.(normalizeAutocompleteChoices(choices));
         } catch {
           // Expired or already acknowledged: nothing left to answer.
         }
@@ -480,7 +481,7 @@ export class SparkBot {
         // return value, or a non-array) still closes the picker with an empty
         // list. When the handler already answered, the second acknowledgement
         // throws and the helper ignores it, so the result is unchanged.
-        await acknowledgeAutocomplete(Array.isArray(result.value) ? result.value : []);
+        await acknowledgeAutocomplete(result.value);
         return result;
       } catch (error) {
         const message = (error as Error)?.message || "interaction-error";

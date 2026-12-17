@@ -13,6 +13,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Module discovery no longer follows a symlink out of the configured directory
+  (`commandsDir`, `eventsDir`, `componentsDir`, `pluginsDir`): only files whose
+  canonical path is inside it are imported. A directory that is itself reached
+  through a symlink still works, and broken links or cycles are still skipped.
+- `CommandRegistry` rejects a command whose `kind` is not `slash`, `prefix` or
+  `both`, or whose `guildOnly`, `ownerOnly` or `nsfw` flag is not a boolean,
+  instead of registering a command whose routing and access checks disagree.
+- Autocomplete responses are filtered to what Discord accepts (at most 25
+  choices, 1-100 character names, string or finite number values) instead of
+  sending a handler's array verbatim, so one malformed entry no longer makes
+  Discord reject the whole response and close the picker empty.
 - `handleInteraction` and `handleMessage` resolve to `{ ok: false, reason }`
   instead of rejecting when a malformed payload has a property getter that
   throws, and `interactionKind` / `customIdHead` treat such a read as a missing

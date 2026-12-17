@@ -1,6 +1,12 @@
 import { replyTo, subcommandsFromSlash } from "./slash.js";
+import { isDiscordLocale } from "./locales.js";
 
 export type InteractionKind = "slash" | "button" | "select" | "modal" | "autocomplete" | "unknown";
+
+/** Discord's cap on choices in one autocomplete response. */
+const MAX_AUTOCOMPLETE_CHOICES = 25;
+/** Discord's cap on a choice name and on a string choice value. */
+const MAX_CHOICE_LENGTH = 100;
 
 /**
  * Calls one discord.js predicate, treating a missing or throwing function as
@@ -157,6 +163,68 @@ export function messageMemberPermissions(source: {
   return memberPermissionsOf(fallback);
 }
 
+/** One autocomplete choice, shaped like Discord's ApplicationCommandOptionChoice. */
+export interface AutocompleteChoice {
+  name: string;
+  value: string | number;
+  name_localizations?: Record<string, string>;
+}
+
+/** Only the localized names Discord accepts for a choice. */
+function choiceLocalizations(value: unknown): Record<string, string> | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const out: Record<string, string> = {};
+  for (const [locale, text] of Object.entries(value)) {
+    if (
+      isDiscordLocale(locale) &&
+      typeof text === "string" &&
+      text.length > 0 &&
+      text.length <= MAX_CHOICE_LENGTH
+    ) {
+      out[locale] = text;
+    }
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Keeps a handler's autocomplete result within what Discord accepts.
+ *
+ * Handlers are untyped at runtime and Discord rejects the whole response for
+ * one bad entry: a list over 25, a choice without a 1-100 char name, or a value
+ * that is not a 1-100 char string or finite number. Invalid entries are dropped
+ * and the rest truncated, so a slightly wrong list still shows the picker
+ * instead of failing it silently. Both the returned array and `ctx.respond()`
+ * go through this, so a handler cannot bypass it.
+ */
+export function normalizeAutocompleteChoices(value: unknown): AutocompleteChoice[] {
+  if (!Array.isArray(value)) return [];
+  const out: AutocompleteChoice[] = [];
+  for (const entry of value) {
+    if (out.length >= MAX_AUTOCOMPLETE_CHOICES) break;
+    if (!entry || typeof entry !== "object") continue;
+    const { name, value: rawValue, name_localizations: localizations } = entry as {
+      name?: unknown;
+      value?: unknown;
+      name_localizations?: unknown;
+    };
+    if (typeof name !== "string" || !name || name.length > MAX_CHOICE_LENGTH) continue;
+    let choiceValue: string | number;
+    if (typeof rawValue === "string") {
+      if (!rawValue || rawValue.length > MAX_CHOICE_LENGTH) continue;
+      choiceValue = rawValue;
+    } else if (typeof rawValue === "number" && Number.isFinite(rawValue)) {
+      choiceValue = rawValue;
+    } else {
+      continue;
+    }
+    const choice: AutocompleteChoice = { name, value: choiceValue };
+    const localized = choiceLocalizations(localizations);
+    if (localized) choice.name_localizations = localized;
+    out.push(choice);
+  }
+  return out;
+}
 /** Guild, member and user facts shared by every handler context. */
 export interface HandlerContextBase {
   /** Guild the interaction came from, or null in DMs. */
@@ -252,7 +320,7 @@ async function respondTo(raw: unknown, choices: unknown[]): Promise<unknown> {
   const respond = (raw as { respond?: (value: unknown[]) => unknown } | null)?.respond;
   if (typeof respond !== "function") return undefined;
   try {
-    return await respond.call(raw, choices);
+    return await respond.call(raw, normalizeAutocompleteChoices(choices));
   } catch {
     // Expired or already acknowledged: nothing left to answer.
     return undefined;
