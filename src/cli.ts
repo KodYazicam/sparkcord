@@ -12,7 +12,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadEvents, loadInteractionHandlers, loadPlugins } from "./loaders/files.js";
+import { loadEvents, loadInteractionHandlers, loadPlugins, type LoadErrorHandler } from "./loaders/files.js";
 import { InteractionRouter } from "./utils/interactions.js";
 import { PluginRegistry } from "./plugins.js";
 import { validateCommands, type ValidationIssue } from "./validate.js";
@@ -202,17 +202,20 @@ interface ModuleValidation {
   label: string;
 }
 
+/** Shape shared by every module loader: directory, optional importer, error sink. */
+type ModuleLoader<T> = (
+  dir: string,
+  importer?: (url: string) => Promise<unknown>,
+  onError?: LoadErrorHandler,
+) => Promise<T[]>;
+
 /**
  * Loads a module directory with the runtime loader and keeps going after one
  * bad file, exactly like validateCommands() does for commands.
  */
 async function loadForValidation<T>(
   dir: string,
-  load: (
-    dir: string,
-    importer: undefined,
-    onError: (file: string, error: unknown) => void,
-  ) => Promise<T[]>,
+  load: ModuleLoader<T>,
   issues: ValidationIssue[],
 ): Promise<T[]> {
   try {
