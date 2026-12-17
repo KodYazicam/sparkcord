@@ -225,6 +225,8 @@ Slash: `ctx.options` is filled from `interaction.options.data`.
 
 Prefix: arguments are mapped **in order** onto `command.options` (`!ban 123 spam` → `{ user: "123", reason: "spam" }` if those are the first two options). Integer and number words are coerced within Discord's range; booleans accept true/false/yes/no/on/off/1/0. `ctx.args` keeps every word after the command name; mapping options does not consume them. Quote an argument to keep spaces in it: `!say "hello world"` → `args: ["hello world"]` (single quotes work at the start of an argument, and `\"` escapes inside double quotes).
 
+A message that starts with a mention of the bot is routed like a prefix invocation too: `<@id> ping` (and the legacy `<@!id>` nickname form) works next to the configured prefix. Only a mention of this bot counts, and `mentionPrefix: false` turns it off.
+
 Required options, `choices`, and numeric/boolean types are enforced for prefix invocations too: a missing required option, a value outside the declared choices, a non-numeric number, or a typo'd subcommand replies with one aggregated usage error and does **not** start a cooldown. Set `denyReplies: false` to handle that reply yourself; the invocation resolves to `{ ok: false, reason: "usage" }` either way.
 
 ### Subcommands

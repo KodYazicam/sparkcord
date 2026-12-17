@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A message that starts with a mention of the bot (`<@id> ping`, or the legacy
+  `<@!id>` nickname form) is routed like a prefix command, next to the
+  configured prefix. Only a mention of this bot counts; `mentionPrefix: false`
+  disables it.
+
 ### Fixed
 
 - `sparkcord init` no longer writes through symlinks inside the target

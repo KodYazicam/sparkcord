@@ -1113,6 +1113,7 @@ interface SparkOptions {
   commandsDir: string;
   eventsDir?: string;
   prefix?: string;
+  mentionPrefix?: boolean;
   owners?: string[];
   devGuildId?: string;
   client?: SparkClientLike;
@@ -1126,7 +1127,10 @@ interface SparkOptions {
 ```
 
 Constructor options. `prefix` defaults to `"!"`, `autoRegister` and
-`denyReplies` default to `true`. `commandsDir`, `eventsDir`, `componentsDir`
+`denyReplies` default to `true`. `mentionPrefix` (default `true`) also routes a
+message that starts with a mention of this bot, in both Discord forms
+(`<@id>` and `<@!id>`), like a prefix invocation; set it to `false` to only
+answer the literal `prefix`. `commandsDir`, `eventsDir`, `componentsDir`
 and `pluginsDir` must be filesystem paths, not `file://` URLs. `componentsDir`
 loads component and autocomplete handler modules (see
 [`loadInteractionHandlers`](#loadinteractionhandlers)) into the interaction
@@ -1136,8 +1140,8 @@ during `load()`. `readyEvent` defaults to `"clientReady"`; set it to `"ready"`
 for clients that only emit the deprecated pre-14.16 event. `load()` rejects a
 malformed value - a non-string `prefix`, an `owners` list that is not an array
 of id strings, an empty `devGuildId`, an unknown `readyEvent`, or a
-non-boolean `autoRegister` / `denyReplies` - instead of silently disabling
-the feature it configures.
+non-boolean `autoRegister` / `denyReplies` / `mentionPrefix` - instead of
+silently disabling the feature it configures.
 
 ### `SparkClientLike` **type**
 

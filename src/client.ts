@@ -87,6 +87,20 @@ function applicationCommandTypeOf(source: {
   return "chat";
 }
 
+/**
+ * Rest of a message that starts with a mention of `botId`, or null.
+ *
+ * Discord writes a user mention as `<@id>` and the guild-nickname form as
+ * `<@!id>`; both name the same user, so both are accepted for the bot itself.
+ * A mention of anybody else is not a prefix.
+ */
+function stripMention(content: string, botId: string | undefined): string | null {
+  if (!botId) return null;
+  const match = /^<@!?([^>]+)>/.exec(content);
+  if (!match || match[1] !== botId) return null;
+  return content.slice(match[0].length);
+}
+
 export class SparkBot {
   readonly options: Required<Pick<SparkOptions, "commandsDir" | "prefix">> & SparkOptions;
   readonly commands = new CommandRegistry();
@@ -109,6 +123,7 @@ export class SparkBot {
     this.options = {
       autoRegister: true,
       denyReplies: true,
+      mentionPrefix: true,
       ...options,
       prefix: options.prefix ?? "!",
       commandsDir: options.commandsDir,
@@ -155,6 +170,10 @@ export class SparkBot {
     const denyReplies: unknown = this.options.denyReplies;
     if (denyReplies !== undefined && typeof denyReplies !== "boolean") {
       throw new Error("denyReplies must be a boolean");
+    }
+    const mentionPrefix: unknown = this.options.mentionPrefix;
+    if (mentionPrefix !== undefined && typeof mentionPrefix !== "boolean") {
+      throw new Error("mentionPrefix must be a boolean");
     }
     // A missing or non-directory commandsDir used to load zero commands and
     // then bulk-overwrite Discord's command list with an empty payload on
@@ -591,6 +610,19 @@ export class SparkBot {
     }
   }
 
+  /**
+   * This bot's user id from the attached client, or undefined when the client
+   * is absent or its id is unreadable (a mock can expose a throwing getter).
+   */
+  private botUserId(): string | undefined {
+    try {
+      const id = this.options.client?.user?.id;
+      return typeof id === "string" && id ? id : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   private async routeMessage(message: unknown): Promise<InvokeResult> {
     // Same reasoning as handleInteraction(): only a real message object can be
     // a prefix command, and a malformed payload must not throw here.
@@ -605,7 +637,15 @@ export class SparkBot {
       member?: { permissions?: { toArray?: () => string[] } };
     };
     if (msg.author?.bot) return { ok: false, reason: "bot" };
-    const parsed = parsePrefixArgs(msg.content ?? "", this.options.prefix);
+    const content = typeof msg.content === "string" ? msg.content : "";
+    let parsed = parsePrefixArgs(content, this.options.prefix);
+    if (!parsed && this.options.mentionPrefix !== false) {
+      // A mention is an explicit address, so it works next to the configured
+      // prefix instead of replacing it. Strip the bot mention and parse the
+      // rest with no prefix left; another user's mention does not match.
+      const rest = stripMention(content, this.botUserId());
+      if (rest !== null) parsed = parsePrefixArgs(rest, "");
+    }
     if (!parsed) return { ok: false, reason: "not-command" };
     const loaded = this.commands.prefixable(parsed.name);
     if (!loaded) return { ok: false, reason: "unknown" };

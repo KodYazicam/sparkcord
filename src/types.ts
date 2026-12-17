@@ -171,6 +171,12 @@ export interface SparkOptions {
   commandsDir: string;
   eventsDir?: string;
   prefix?: string;
+  /**
+   * Also treat a leading mention of this bot (`@bot ping`, including the
+   * legacy `<@!id>` nickname form) as a prefix. Defaults to true; set false
+   * to only answer the literal `prefix`.
+   */
+  mentionPrefix?: boolean;
   owners?: string[];
   devGuildId?: string;
   client?: SparkClientLike;
