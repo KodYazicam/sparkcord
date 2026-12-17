@@ -159,6 +159,8 @@ interface CommandContext {
   guildId: string | null;
   inGuild: boolean;
   channelId: string | null;
+  locale: DiscordLocale | null;
+  guildLocale: DiscordLocale | null;
   memberPermissions: Set<string>;
   raw: unknown;
   args?: string[];
@@ -181,7 +183,10 @@ the id of the right-clicked user or message (`null` otherwise). `options` is fil
 `args` keeps every prefix word after the command name (mapping options does
 not consume them). `subcommand` / `subcommandGroup` name the invoked
 subcommand branch (`/admin ban` -> `"ban"`, group `"admin"`) or are `null` for
-a flat command.
+a flat command. `locale` and `guildLocale` are the invoking user's and the
+guild's Discord locales (values from [`DISCORD_LOCALES`](#discord_locales)),
+normalised to `null` for a prefix message, a DM, an unknown code, or an
+unreadable field.
 
 ### `CommandKind` **type**
 
@@ -902,6 +907,8 @@ interface HandlerContextBase {
   guildId: string | null;
   inGuild: boolean;
   channelId: string | null;
+  locale: DiscordLocale | null;
+  guildLocale: DiscordLocale | null;
   memberPermissions: Set<string>;
   userId: string | null;
 }
@@ -909,7 +916,9 @@ interface HandlerContextBase {
 
 The facts every handler context shares. `guildId` is `null` in DMs,
 `inGuild` mirrors it, `channelId` is the channel of the interaction (`null`
-when the payload has none), `memberPermissions` comes from the interaction payload
+when the payload has none), `locale` / `guildLocale` are the interacting user's
+and the guild's Discord locales (a value from `DISCORD_LOCALES`, or `null` for a
+DM, an unknown code, or an unreadable field), `memberPermissions` comes from the interaction payload
 (channel overwrites included, failing closed on a malformed value), and
 `userId` is the member who triggered the interaction. The exported
 `hasPermission`, `hasAnyPermission`, `hasAllPermissions` and `isOwner` helpers

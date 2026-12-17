@@ -89,6 +89,10 @@ export interface CommandContext {
   inGuild: boolean;
   /** Channel the invocation happened in, or null when the payload has none. */
   channelId: string | null;
+  /** Discord locale of the invoking user, or null when the payload has none (prefix messages). */
+  locale: DiscordLocale | null;
+  /** Discord locale of the guild, or null in DMs and for prefix messages. */
+  guildLocale: DiscordLocale | null;
   memberPermissions: Set<string>;
   raw: unknown;
   args?: string[];

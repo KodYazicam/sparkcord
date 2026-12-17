@@ -25,12 +25,14 @@ import {
   normalizeAutocompleteChoices,
 } from "./utils/interactions.js";
 import { commandLimitIssues, validateDefinition, type CommandTypeCounts } from "./validate.js";
+import { isDiscordLocale } from "./utils/locales.js";
 import type {
   CommandType,
   LoadedEvent,
   SparkClientLike,
   SparkOptions,
 } from "./types.js";
+import type { DiscordLocale } from "./utils/locales.js";
 
 export interface InvokeResult {
   ok: boolean;
@@ -44,6 +46,10 @@ type InvocationContext = {
   userId: string;
   guildId?: string | null;
   channelId?: string | null;
+  /** Discord locale of the invoking user, when the payload provides a known one. */
+  locale?: DiscordLocale | null;
+  /** Discord locale of the guild, when the payload provides a known one. */
+  guildLocale?: DiscordLocale | null;
   inGuild: boolean;
   memberPermissions: Set<string>;
   /** Permissions held by the bot itself; absent means none are known. */
@@ -107,6 +113,8 @@ function normalizeInvocationContext(source: object): InvocationContext {
   const userId = read("userId");
   const guildId = read("guildId");
   const channelId = read("channelId");
+  const locale = read("locale");
+  const guildLocale = read("guildLocale");
   const botPermissions = read("botPermissions");
   const args = read("args");
   const kind = read("kind");
@@ -129,6 +137,10 @@ function normalizeInvocationContext(source: object): InvocationContext {
         : {},
   };
   if (botPermissions !== undefined) normalized.botPermissions = permissionNameSet(botPermissions);
+  // Only a locale this package knows the meaning of survives; a number, a
+  // made-up code or an unreadable value is the documented null.
+  if (isDiscordLocale(locale)) normalized.locale = locale;
+  if (isDiscordLocale(guildLocale)) normalized.guildLocale = guildLocale;
   if (Array.isArray(args)) {
     // A Proxy around an array is still an Array to Array.isArray, but reading
     // its filter method can throw: an unreadable args array contributes no
@@ -193,6 +205,24 @@ function stripMention(content: string, botId: string | undefined): string | null
   const match = /^<@!?([^>]+)>/.exec(content);
   if (!match || match[1] !== botId) return null;
   return content.slice(match[0].length);
+}
+
+/**
+ * A Discord locale from an untyped interaction field, or null.
+ *
+ * The payload is `unknown` at the edges: a mock can return a number or an
+ * unknown code, and a throwing getter must read like a missing field.
+ */
+function localeOf(
+  source: { locale?: unknown; guildLocale?: unknown },
+  key: "locale" | "guildLocale",
+): DiscordLocale | null {
+  try {
+    const value = source[key];
+    return isDiscordLocale(value) ? value : null;
+  } catch {
+    return null;
+  }
 }
 
 export class SparkBot {
@@ -560,6 +590,8 @@ export class SparkBot {
       user?: { id: string };
       guildId?: string | null;
       channelId?: string | null;
+      locale?: unknown;
+      guildLocale?: unknown;
       memberPermissions?: { toArray?: () => string[] } | null;
       member?: { permissions?: { toArray?: () => string[] } };
       appPermissions?: { toArray?: () => string[] } | null;
@@ -645,6 +677,8 @@ export class SparkBot {
         userId: ix.user?.id ?? "",
         guildId: ix.guildId ?? null,
         channelId: ix.channelId ?? null,
+        locale: localeOf(ix, "locale"),
+        guildLocale: localeOf(ix, "guildLocale"),
         inGuild: Boolean(ix.guildId),
         memberPermissions: memberPermissionsOf(ix),
         botPermissions: appPermissionsOf(ix),
@@ -680,6 +714,8 @@ export class SparkBot {
       userId: ix.user?.id ?? "",
       guildId: ix.guildId ?? null,
       channelId: ix.channelId ?? null,
+      locale: localeOf(ix, "locale"),
+      guildLocale: localeOf(ix, "guildLocale"),
       inGuild: Boolean(ix.guildId),
       memberPermissions: memberPermissionsOf(ix),
       botPermissions: appPermissionsOf(ix),
@@ -885,6 +921,8 @@ export class SparkBot {
         ...ctx,
         guildId: ctx.guildId ?? null,
         channelId: typeof ctx.channelId === "string" ? ctx.channelId : null,
+        locale: ctx.locale ?? null,
+        guildLocale: ctx.guildLocale ?? null,
         bot: this,
         command: loaded.definition,
         commandType,

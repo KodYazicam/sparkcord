@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `CommandContext`, `ComponentContext` and `AutocompleteContext` expose
+  `locale` and `guildLocale`: the invoking user's and the guild's Discord
+  locales, typed as `DiscordLocale` or `null`. The runtime half of the
+  localization support: a handler can now answer in the member's language
+  instead of only localizing what Discord renders. A prefix message, a DM, an
+  unknown code, or an unreadable field reads `null`, and `SparkBot#invoke()`
+  normalises a hand-built context the same way.
+  ([#236](https://github.com/KodYazicam/sparkcord/issues/236))
+
 ### Fixed
 
 - Exported helpers no longer throw for hostile collections. A `Proxy` around
