@@ -52,14 +52,14 @@
     "node": ">=20"
   },
   "peerDependencies": {
-    "discord.js": "^14.28.1"
+    "discord.js": "^14.29.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
-    "discord.js": "^14.28.1",
-    "marked": "^18.4.2",
-    "typescript": "^7.0.2",
+    "discord.js": "^14.29.0",
+    "marked": "^18.4.4",
+    "typescript": "^7.1.2",
     "vitest": "^5.1.0"
   },
   "scripts": {
